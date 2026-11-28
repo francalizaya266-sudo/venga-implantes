@@ -451,6 +451,8 @@ class ConsultationForm
                                 ->outlined()
                                 // Antes de agregarlo, no después: si no le conviene, el doctor lo confirma.
                                 ->requiresConfirmation(fn () => self::snippetWarnings($record, $snippet) !== [])
+                                // Con título propio, el cuadro se abriría siempre: sin avisos, se agrega de un toque.
+                                ->modalHidden(fn () => self::snippetWarnings($record, $snippet) === [])
                                 ->modalHeading(fn () => "¿Agregar {$snippet->label} igual?")
                                 ->modalDescription(fn () => implode(' ', self::snippetWarnings($record, $snippet)))
                                 ->modalSubmitActionLabel('Agregar igual')

@@ -562,6 +562,27 @@ class ClinicalPanelTest extends TestCase
             ->assertDontSee('Cuidado con');
     }
 
+    public function test_a_quick_medication_is_added_with_one_tap_and_only_asks_when_it_clashes(): void
+    {
+        [$doctor, $appointment] = $this->appointmentToday();
+        $appointment->patient->medicalBackground()->create(['allergies' => 'Penicilina']);
+        $consultation = app(ConsultationService::class)->startFromAppointment($appointment, $doctor->user);
+        $ibuprofen = TextSnippet::where('shortcut', 'ibu')->firstOrFail();
+        $amoxicillin = TextSnippet::where('shortcut', 'amoxi')->firstOrFail();
+        $this->actingAs($doctor->user);
+
+        $page = Livewire::test(EditConsultation::class, ['record' => $consultation->getRouteKey()])
+            ->mountAction(TestAction::make('addMedication'.$ibuprofen->id)->schemaComponent('prescription'))
+            ->assertActionNotMounted(TestAction::make('addMedication'.$ibuprofen->id)->schemaComponent('prescription'))
+            ->assertSchemaStateSet(fn (array $state) => $this->assertSame(['Ibuprofeno 400 mg'], array_column($state['prescription_items'], 'medication')) ?? []);
+
+        $page->mountAction(TestAction::make('addMedication'.$amoxicillin->id)->schemaComponent('prescription'))
+            ->assertActionMounted(TestAction::make('addMedication'.$amoxicillin->id)->schemaComponent('prescription'))
+            ->assertMountedActionModalSee('Cuidado con Amoxicilina: el paciente tiene alergia a la penicilina.')
+            ->callMountedAction()
+            ->assertSchemaStateSet(fn (array $state) => $this->assertSame(['Ibuprofeno 400 mg', 'Amoxicilina 500 mg'], array_column($state['prescription_items'], 'medication')) ?? []);
+    }
+
     private function appointmentToday(?string $treatmentSlug = null): array
     {
         $treatment = $treatmentSlug ? Treatment::where('slug', $treatmentSlug)->firstOrFail() : Treatment::factory()->create();
