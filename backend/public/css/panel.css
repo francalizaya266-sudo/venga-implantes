@@ -748,7 +748,7 @@ button.agenda-slot:focus-visible { outline: 2px solid var(--primary-600); outlin
 /* Cada bloque en su tarjeta, con su título chico arriba. */
 .appt-panel-card { border: 1px solid var(--gray-200); border-radius: .75rem; padding: .75rem .85rem; display: grid; gap: .5rem; }
 .dark .appt-panel-card { border-color: rgb(255 255 255 / .1); }
-.appt-panel-card h3 { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--gray-500); margin: 0; }
+.appt-panel-card h3 { font-size: .8125rem; font-weight: 600; color: var(--gray-600); margin: 0; }
 .appt-panel-card p { margin: 0; overflow-wrap: anywhere; }
 .appt-panel-card-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .appt-panel-empty { color: var(--gray-500); }
@@ -1258,7 +1258,7 @@ a.pt-plan:focus-visible { outline: 2px solid var(--primary-500); outline-offset:
 
 .pt-timeline { display: grid; gap: 1rem; }
 .pt-day { display: grid; gap: .35rem; }
-.pt-day h4 { margin: 0; font-size: .75rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--gray-500); }
+.pt-day h4 { margin: 0; font-size: .8125rem; font-weight: 600; color: var(--gray-600); }
 .pt-event { display: grid; grid-template-columns: 2rem 1fr auto; gap: .6rem; align-items: start; padding: .5rem .6rem; border-radius: .6rem; text-decoration: none; color: inherit; }
 a.pt-event:hover { background: var(--gray-50); }
 .dark a.pt-event:hover { background: rgb(255 255 255 / .04); }
@@ -1360,13 +1360,13 @@ button.pt-chip { transition: transform 160ms ease-out; }
 .pt-profile > .fi-section > .fi-section-content-ctn > .fi-section-content > .fi-grid-col + .fi-grid-col { padding-top: 1rem; border-top: 1px solid var(--gray-100); }
 .dark .pt-profile > .fi-section > .fi-section-content-ctn > .fi-section-content > .fi-grid-col + .fi-grid-col { border-color: rgb(255 255 255 / .06); }
 .pt-profile .fi-section-not-contained .fi-section-content { row-gap: .75rem; }
-.pt-profile .fi-section-not-contained .fi-section-header-heading { font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--gray-500); }
+.pt-profile .fi-section-not-contained .fi-section-header-heading { font-size: .8125rem; font-weight: 600; color: var(--gray-600); }
 .dark .pt-profile .fi-section-not-contained .fi-section-header-heading { color: var(--gray-400); }
 .pt-profile > .fi-section-header .fi-section-header-description { font-weight: 500; color: var(--gray-600); }
 .dark .pt-profile > .fi-section-header .fi-section-header-description { color: var(--gray-300); }
 .pt-step-buttons { flex: none; display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; }
 @media (max-width: 40rem) { .pt-step-buttons { flex-basis: 100%; justify-content: flex-start; margin-left: 2rem; } .pt-step-buttons .pt-step-button { margin-left: 0; } }
-.pt-list-heading { margin: 0 0 .5rem; font-size: .75rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--gray-500); }
+.pt-list-heading { margin: 0 0 .5rem; font-size: .8125rem; font-weight: 600; color: var(--gray-600); }
 .pt-plans + .pt-list-heading, .fi-sc-component + .fi-sc-component .pt-list-heading { margin-top: .75rem; }
 .pt-side { display: flex; align-items: center; gap: .15rem; }
 /* La alerta médica de la ficha en una franja: el texto a la izquierda y su botón a la derecha. */
@@ -1715,7 +1715,7 @@ details[open] > summary.dash-task::after { transform: rotate(-135deg) translate(
 /* Los dos bloques, "Resolver hoy" y "Seguimiento": un rótulo chico en gris, sin color; lo urgente ya lo dice su
    número. "Seguimiento" se pliega cuando es largo y hay algo que resolver. */
 .dash-block + .dash-block { margin-top: .9rem; }
-.dash-block-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .5rem; margin: 0 0 .1rem; font-size: .75rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-500); }
+.dash-block-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .5rem; margin: 0 0 .1rem; font-size: .8125rem; font-weight: 600; color: var(--gray-600); }
 .dark .dash-block-title { color: var(--gray-400); }
 .dash-block-title small { font-size: .75rem; font-weight: 400; letter-spacing: 0; text-transform: none; }
 summary.dash-block-title { margin: 0 -.5rem; padding: .45rem .5rem; border-radius: .5rem; cursor: pointer; list-style: none; }
@@ -1887,7 +1887,7 @@ a.dash-name:hover { color: var(--primary-600); }
 /* Botones de una opción (ChoiceChips): días, horarios libres y los tratamientos más pedidos. Son radios con forma
    de botón; el elegido queda azul, y el recomendado lleva borde verde y su línea chica. */
 .choice-chips { display: grid; gap: .75rem; }
-.choice-chips-group-title { margin: 0 0 .35rem; font-size: .75rem; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--gray-500); }
+.choice-chips-group-title { margin: 0 0 .35rem; font-size: .8125rem; font-weight: 600; color: var(--gray-600); }
 .choice-chips-row { display: flex; flex-wrap: wrap; gap: .5rem; }
 .choice-chip {
     position: relative; display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
@@ -2436,15 +2436,26 @@ a.ap-visit:hover { background: var(--gray-50); }
  * tarjeta en un cuadrito de color, cabeceras de tabla con tono y un inicio de sesión con la marca. Los colores que
  * avisan algo (ámbar, rojo, verde) siguen reservados para eso: lo nuevo es azul y gris.
  */
+/*
+ * Porcelana y azul del recetario. El fondo es el blanco frío de la porcelana dental (casi blanco, apenas azulado):
+ * las tarjetas blancas se despegan por un paso de tono y una sombra larga y suave, no por un fondo gris. Los títulos
+ * van en el azul tinta del recetario y con la Poppins de la página web, para que el panel y la web sean la misma
+ * marca. El menú es el azul marino del recetario, liso, con un filo de luz a la derecha.
+ */
 .fi-body {
-    --app-bg: color-mix(in oklab, var(--primary-100) 34%, var(--gray-100));
-    --app-card-shadow: 0 1px 2px rgb(15 23 42 / .05), 0 8px 24px -12px rgb(15 23 42 / .16), 0 0 0 1px rgb(15 23 42 / .05);
-    --menu-from: var(--primary-800);
-    --menu-to: var(--primary-950);
+    --app-bg: #f3f6fa;
+    --app-ink: var(--primary-900);
+    --app-line: #e3e9f1;
+    --app-card-shadow: 0 0 0 1px rgb(16 41 79 / .06), 0 1px 2px rgb(16 41 79 / .04), 0 12px 32px -20px rgb(16 41 79 / .28);
+    --menu-from: #123361;
+    --menu-to: #0b1f3a;
     --menu-accent: #8fc7ff;
+    --display: "Poppins", "Inter", system-ui, sans-serif;
     background: var(--app-bg);
 }
 .dark .fi-body, .fi-body:where(.dark, .dark *) {
+    --app-ink: #fff;
+    --app-line: rgb(255 255 255 / .08);
     --app-bg: color-mix(in oklab, var(--gray-950) 62%, var(--gray-900));
     --app-card-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 0 0 1px rgb(255 255 255 / .08);
     --menu-from: color-mix(in oklab, var(--primary-950) 78%, var(--gray-900));
@@ -2467,8 +2478,7 @@ a.ap-visit:hover { background: var(--gray-50); }
 .brand-name { font-size: 1.125rem; line-height: 1.15; letter-spacing: -.02em; }
 
 /* El menú: azul marino de arriba abajo, letras claras y la sección abierta marcada con una barra celeste. */
-.fi-main-sidebar { background: linear-gradient(180deg, var(--menu-from), var(--menu-to)); }
-.dark .fi-main-sidebar { box-shadow: inset -1px 0 0 rgb(255 255 255 / .06); }
+.fi-main-sidebar { background: linear-gradient(180deg, var(--menu-from), var(--menu-to) 70%); box-shadow: inset -1px 0 0 rgb(255 255 255 / .07); }
 .fi-main-sidebar .fi-sidebar-nav { padding-block: 1.5rem; scrollbar-color: rgb(255 255 255 / .25) transparent; }
 .fi-main-sidebar .fi-sidebar-item-label { color: rgb(255 255 255 / .84); }
 .fi-main-sidebar .fi-sidebar-item-btn > .fi-icon { color: rgb(255 255 255 / .58); }
@@ -2484,7 +2494,7 @@ a.ap-visit:hover { background: var(--gray-50); }
 .fi-main-sidebar .fi-sidebar-item-grouped-border-part-not-last { background: rgb(255 255 255 / .18); }
 .fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-grouped-border-part { background: var(--menu-accent); }
 /* Dentro de "Configuración", el nombre del grupo (Consultorio, Catálogo, Equipo, Textos) va sobre su primera entrada. */
-.fi-main-sidebar .fi-sidebar-item[data-menu-group]::before { content: attr(data-menu-group); display: block; padding: .7rem .75rem .2rem 3.1rem; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgb(255 255 255 / .5); }
+.fi-main-sidebar .fi-sidebar-item[data-menu-group]::before { content: attr(data-menu-group); display: block; padding: .7rem .75rem .2rem 3.1rem; font-size: .8125rem; font-weight: 600; color: rgb(255 255 255 / .55); }
 .fi-main-sidebar .fi-sidebar-item[data-menu-group]:first-child::before { padding-top: .3rem; }
 .fi-main-sidebar .fi-sidebar-item[data-menu-group="Consultorio"] ~ .fi-sidebar-item[data-menu-group="Consultorio"]::before,
 .fi-main-sidebar .fi-sidebar-item[data-menu-group="Catálogo"] ~ .fi-sidebar-item[data-menu-group="Catálogo"]::before,
@@ -2719,3 +2729,93 @@ a.ap-visit:hover { background: var(--gray-50); }
 /* "Otros textos: Mensajes de WhatsApp · …": los enlaces se leen como enlaces. */
 .fi-header-subheading a { color: var(--primary-600); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
 .dark .fi-header-subheading a { color: var(--primary-300); }
+
+/* ---------- Estética: porcelana, azul del recetario y la Poppins de la web ---------- */
+
+/*
+ * La misma letra de títulos que la página web (Poppins, ya está en public/fonts): el nombre de la clínica arriba y el
+ * título de cada pantalla. El resto sigue en Inter, que se lee mejor en tamaños chicos y en tablas.
+ */
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("../fonts/poppins-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 700; font-display: swap; src: url("../fonts/poppins-latin-700.woff2") format("woff2"); }
+
+.fi-header-heading,
+.fi-simple-header-heading,
+.brand-name { font-family: var(--display); font-weight: 700; letter-spacing: -.015em; color: var(--app-ink); }
+.fi-header-heading { font-size: 1.625rem; line-height: 2.125rem; }
+.today-page .fi-header-heading, .agenda-page .fi-header-heading { font-weight: 700; letter-spacing: -.015em; }
+.fi-header-subheading { color: var(--gray-500); }
+@media (max-width: 40rem) { .fi-header-heading { font-size: 1.375rem; line-height: 1.85rem; } }
+
+/* Los títulos de cada tarjeta, en el azul tinta del recetario (en oscuro, blancos). */
+.fi-section-header-heading { color: var(--app-ink); }
+.fi-section:not(.fi-section-not-contained, .fi-aside) > .fi-section-header { border-bottom-color: var(--app-line); }
+
+/*
+ * El marco: la barra de arriba y el menú en el azul del recetario, y el contenido como una hoja de porcelana con la
+ * esquina de arriba redondeada, metida en ese marco. En oscuro todo ya es azul noche y queda como estaba.
+ */
+:root:not(.dark) .fi-topbar { background: var(--menu-from); box-shadow: none; }
+:root:not(.dark) .fi-topbar :is(.fi-logo, .brand-name) { color: #fff; }
+:root:not(.dark) .fi-topbar .brand-mark { background: rgb(255 255 255 / .12); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+:root:not(.dark) .fi-topbar .fi-icon-btn { color: rgb(255 255 255 / .78); }
+:root:not(.dark) .fi-topbar .fi-icon-btn:is(:hover, :focus-visible) { background: rgb(255 255 255 / .1); color: #fff; }
+:root:not(.dark) .fi-topbar .user-badge strong { color: #fff; }
+:root:not(.dark) .fi-topbar .user-badge small { color: rgb(255 255 255 / .68); }
+:root:not(.dark) .fi-topbar .fi-user-avatar { box-shadow: 0 0 0 2px rgb(255 255 255 / .22); }
+/* El buscador: un campo translúcido sobre el azul, que al escribir se marca en celeste. */
+:root:not(.dark) .fi-topbar .fi-global-search-field .fi-input-wrp { background-color: rgb(255 255 255 / .09); --tw-ring-color: rgb(255 255 255 / .16); }
+:root:not(.dark) .fi-topbar .fi-global-search-field .fi-input-wrp:focus-within { --tw-ring-color: var(--menu-accent); }
+:root:not(.dark) .fi-topbar .fi-global-search-field input { color: #fff; }
+:root:not(.dark) .fi-topbar .fi-global-search-field input::placeholder { color: rgb(255 255 255 / .62); }
+:root:not(.dark) .fi-topbar .fi-global-search-field :is(.fi-input-wrp-prefix, .fi-input-wrp-suffix) { color: rgb(255 255 255 / .62); }
+:root:not(.dark) .fi-topbar .fi-global-search-field :is(.fi-input-wrp-prefix, .fi-input-wrp-suffix) .fi-icon { color: rgb(255 255 255 / .62); }
+@media (min-width: 64rem) {
+    :root:not(.dark) .fi-body.fi-body-has-navigation.fi-body-has-topbar { background: var(--menu-from); }
+    :root:not(.dark) .fi-body-has-navigation.fi-body-has-topbar .fi-main-ctn { background: var(--app-bg); border-start-start-radius: 1.25rem; min-height: calc(100dvh - 4rem); }
+}
+.brand-mark { border-radius: .75rem; background: linear-gradient(150deg, #2a64ad, var(--primary-700) 60%, var(--primary-900)); box-shadow: 0 1px 0 rgb(255 255 255 / .25) inset, 0 4px 12px -4px rgb(16 41 79 / .55); }
+
+/* El menú: la opción abierta como una pastilla con un filo de luz, y su ícono en celeste. */
+.fi-main-sidebar .fi-sidebar-item-btn { border-radius: .7rem; }
+.fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: linear-gradient(90deg, rgb(143 199 255 / .2), rgb(143 199 255 / .07)); box-shadow: inset 3px 0 0 var(--menu-accent), inset 0 0 0 1px rgb(143 199 255 / .12); }
+
+/* Las listas: la fila de títulos sin relleno, con su línea; los nombres de columna en gris y semibold. */
+.fi-ta-table > thead > tr { background: transparent; box-shadow: inset 0 -1px 0 var(--app-line); }
+.fi-ta-header-cell { font-weight: 600; }
+
+/* Los botones de cada pantalla: esquinas un poco más redondas; el principal con un brillo apenas visible arriba. */
+.fi-btn { border-radius: .65rem; }
+.fi-btn.fi-color-primary:not(.fi-outlined) { background-image: linear-gradient(180deg, rgb(255 255 255 / .1), transparent); }
+.fi-btn.fi-outlined:not(.fi-color-primary, .fi-color-danger, .fi-color-success, .fi-color-warning, .fi-color-info) { box-shadow: 0 0 0 1px var(--app-line), 0 1px 2px rgb(16 41 79 / .05); }
+
+/* Las pastillas de estado: un poco más de aire y esquinas de pastilla. */
+.fi-badge { border-radius: 999px; padding-inline: .55rem; }
+
+/* ---------- Inicio de sesión: la marca a la izquierda y el formulario a la derecha ---------- */
+
+/*
+ * En la computadora la pantalla se parte en dos: a la izquierda el azul marino del recetario con el nombre de la clínica,
+ * su frase y el dibujo de un implante con su corona (las mismas formas del odontograma), y a la derecha el formulario
+ * sobre porcelana. En el celular la marca queda como una franja arriba. Vale para todas las pantallas de entrada
+ * (entrar, olvidé mi contraseña, elegir contraseña y la doble verificación).
+ */
+.fi-simple-layout:has(> .auth-aside) { background: var(--app-bg); }
+.auth-aside { position: relative; align-self: stretch; display: flex; flex-direction: column; gap: 1.25rem; overflow: hidden; padding: 1.25rem 1.5rem; background: linear-gradient(165deg, #123361, #0b1f3a 72%); color: #fff; }
+.auth-aside-brand { display: flex; align-items: center; gap: .75rem; }
+.auth-aside-brand .brand-mark { width: 2.5rem; height: 2.5rem; background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .18); }
+.auth-aside-name { font-family: var(--display); font-size: 1.25rem; font-weight: 700; letter-spacing: -.015em; }
+.auth-aside-art, .auth-aside-text { display: none; }
+.auth-aside-slogan { margin: 0; font-family: var(--display); font-size: 2rem; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.auth-aside-note { margin: .75rem 0 0; max-width: 30rem; font-size: 1rem; line-height: 1.6; color: rgb(255 255 255 / .72); }
+.auth-aside-address { margin: 0; font-size: .875rem; color: rgb(255 255 255 / .6); }
+@media (min-width: 64rem) {
+    .fi-simple-layout:has(> .auth-aside) { display: grid; grid-template-columns: minmax(22rem, 44%) minmax(0, 1fr); min-height: 100dvh; }
+    .fi-simple-layout:has(> .auth-aside) > .fi-simple-main-ctn { grid-column: 2; grid-row: 1; align-self: center; }
+    .auth-aside { grid-column: 1; grid-row: 1; min-height: 100dvh; padding: 2.5rem 3rem; }
+    .auth-aside-art { display: flex; flex: 1 1 auto; min-height: 0; align-items: center; justify-content: center; margin: 0; pointer-events: none; }
+    .auth-aside-art svg { display: block; width: 100%; max-width: 24rem; height: 100%; max-height: 24rem; }
+    .auth-aside-text { display: block; max-width: 28rem; }
+    .fi-simple-layout:has(> .auth-aside) .fi-simple-main { box-shadow: var(--app-card-shadow); }
+}
+.dark .fi-simple-layout:has(> .auth-aside) { background: var(--app-bg); }

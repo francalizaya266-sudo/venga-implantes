@@ -15,6 +15,7 @@ use App\Enums\OdontogramType;
 use App\Enums\PatientRelationship;
 use App\Enums\PaymentMethod;
 use App\Enums\PlanItemStatus;
+use App\Enums\Sex;
 use App\Enums\StockMovementType;
 use App\Enums\ToothState;
 use App\Enums\TreatmentPlanStatus;
@@ -228,6 +229,7 @@ class DemoSeeder extends Seeder
 
         $this->history($vega, $treatments->all(), $reception);
         $this->inventory($admin, $reception);
+        $this->implantCase($vega, $treatments->all(), $reception, $files, $consents, $workday(0)->setTime(16, 30));
 
         $this->command?->info("Demo lista. Entra a /panel con {$admin->email} / password");
     }
@@ -416,6 +418,138 @@ class DemoSeeder extends Seeder
         // La resina ya se pidió; las ligaduras quedan para "Pedir lo que falta".
         $order = $inventory->placeOrder($suppliers['sur'], [['supply_id' => Supply::where('name', 'Resina compuesta A2')->value('id'), 'quantity' => 12]], $reception, 'Entregar por la mañana.');
         $order->update(['sent_at' => CarbonImmutable::today()->subDay()->setTime(10, 15), 'created_at' => CarbonImmutable::today()->subDay()->setTime(10, 15)]);
+    }
+
+    /**
+     * Un paciente de implante a medio camino, el caso de todos los días en la clínica: la evaluación con su
+     * tomografía, la cirugía con el implante del inventario (lote y serie) y hoy la cita del pilar, la segunda de
+     * tres sesiones. Muestra el avance del plan, el carné del implante y el paso a paso al explicarle.
+     *
+     * @param  array<string, Treatment>  $treatments
+     */
+    private function implantCase(Doctor $doctor, array $treatments, User $reception, ClinicalFileService $files, ConsentService $consents, CarbonImmutable $todayAt): void
+    {
+        $today = CarbonImmutable::today();
+        $implant = $treatments['implante'];
+        $conditions = OdontogramCondition::all()->keyBy('code');
+
+        $account = Account::factory()->verified()->create(['phone' => '+51951444777']);
+        $patient = Patient::factory()->create([
+            'account_id' => $account->id,
+            'first_name' => 'Víctor Hugo',
+            'last_name' => 'Condori Apaza',
+            'birth_date' => '1968-05-14',
+            'sex' => Sex::Male,
+            'document_type' => DocumentType::Dni,
+            'document_number' => '01334567',
+        ]);
+        $patient->medicalBackground()->create(['conditions' => [], 'medications' => 'Ninguno', 'updated_by_user_id' => $doctor->user_id]);
+
+        // La evaluación: le falta la 36 desde hace dos años y quiere un implante.
+        $first = $this->appointment($patient, $doctor, $treatments['evaluacion-o-primera-consulta'], $today->subDays(62)->setTime(10, 0), AppointmentStatus::Completed);
+        $evaluation = Consultation::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_id' => $first->id,
+            'attended_at' => $first->starts_at,
+            'chief_complaint' => 'Le falta la muela de abajo a la izquierda desde hace dos años y quiere un implante.',
+            'clinical_exam' => 'Brecha en 36 con encía sana. Caries en 17. Restauración antigua en 46 en buen estado.',
+            'procedures' => 'Evaluación completa. Se pide tomografía de la zona de 36.',
+            'next_steps' => 'Implante en 36 en tres sesiones: cirugía, pilar y corona. Resina en 17.',
+            'closed_at' => $first->starts_at->addMinutes(40),
+        ]);
+        $missingTooth = Icd10Code::where('code', 'K08.1')->value('id');
+
+        if ($missingTooth) {
+            $evaluation->diagnoses()->create(['icd10_code_id' => $missingTooth, 'tooth' => '36']);
+        }
+
+        $patient->odontograms()->create([
+            'consultation_id' => $evaluation->id,
+            'doctor_id' => $doctor->id,
+            'type' => OdontogramType::Initial,
+            'dentition' => Dentition::Permanent,
+        ])->entries()->createMany([
+            ['tooth' => 36, 'odontogram_condition_id' => $conditions['ausente']->id, 'state' => ToothState::Good],
+            ['tooth' => 17, 'surface' => 'O', 'odontogram_condition_id' => $conditions['caries']->id, 'state' => ToothState::Bad, 'abbreviation' => 'CE'],
+            ['tooth' => 46, 'surface' => 'O', 'odontogram_condition_id' => $conditions['restauracion']->id, 'state' => ToothState::Good, 'abbreviation' => 'AM'],
+        ]);
+
+        $plan = $patient->treatmentPlans()->create([
+            'doctor_id' => $doctor->id,
+            'consultation_id' => $evaluation->id,
+            'title' => 'Implante en la pieza 36',
+            'status' => TreatmentPlanStatus::Accepted,
+            'accepted_at' => $first->starts_at->addHour(),
+        ]);
+        [$fixture] = $plan->items()->createMany([
+            ['treatment_id' => $implant->id, 'description' => 'Implante', 'tooth' => '36', 'unit_price' => 3600, 'sessions_planned' => 3, 'sessions_done' => 1, 'session_interval_days' => 60, 'status' => PlanItemStatus::InProgress, 'accepted_at' => $first->starts_at, 'sort_order' => 1],
+            ['treatment_id' => $treatments['curacion-con-resina']->id, 'description' => 'Curación con resina', 'tooth' => '17', 'surfaces' => 'O', 'unit_price' => 150, 'status' => PlanItemStatus::Pending, 'accepted_at' => $first->starts_at, 'sort_order' => 2],
+        ]);
+
+        // La cirugía: implante de 4.1 × 10 mm en 36, con su serie del inventario.
+        $surgery = $this->appointment($patient, $doctor, $implant, $today->subDays(45)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
+        $surgery->update(['treatment_plan_item_id' => $fixture->id]);
+        $surgeryVisit = Consultation::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_id' => $surgery->id,
+            'attended_at' => $surgery->starts_at,
+            'chief_complaint' => 'Cirugía del implante en 36.',
+            'procedures' => 'Anestesia local. Colocación de implante de 4.1 × 10 mm en 36 con buena estabilidad. Tapa de cicatrización y sutura.',
+            'indications' => 'Frío las primeras horas, dieta blanda por 3 días, no fumar y no tocar la zona con la lengua.',
+            'next_steps' => 'Control a los 7 días para retirar puntos. Pilar en 6 semanas.',
+            'closed_at' => $surgery->starts_at->addMinutes(80),
+        ]);
+        $surgeryVisit->planItems()->attach($fixture->id);
+        $patient->odontograms()->create([
+            'consultation_id' => $surgeryVisit->id,
+            'doctor_id' => $doctor->id,
+            'type' => OdontogramType::Evolution,
+            'dentition' => Dentition::Permanent,
+        ])->entries()->createMany([
+            ['tooth' => 36, 'odontogram_condition_id' => $conditions['implante']->id, 'state' => ToothState::Good, 'abbreviation' => 'IMP'],
+            ['tooth' => 17, 'surface' => 'O', 'odontogram_condition_id' => $conditions['caries']->id, 'state' => ToothState::Bad, 'abbreviation' => 'CE'],
+            ['tooth' => 46, 'surface' => 'O', 'odontogram_condition_id' => $conditions['restauracion']->id, 'state' => ToothState::Good, 'abbreviation' => 'AM'],
+        ]);
+
+        $serial = SupplyBatch::query()->where('serial', 'ST-48214')->first();
+
+        if ($serial) {
+            app(InventoryService::class)->take($serial->supply, 1, StockMovementType::Use, $doctor->user, ['patient_id' => $patient->id, 'consultation_id' => $surgeryVisit->id, 'appointment_id' => $surgery->id], $serial);
+            StockMovement::query()->where('consultation_id', $surgeryVisit->id)->update(['created_at' => $surgery->ends_at, 'updated_at' => $surgery->ends_at]);
+        }
+
+        $prescription = $surgeryVisit->prescriptions()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'issued_at' => $surgeryVisit->closed_at,
+            'indications' => $surgeryVisit->indications,
+        ]);
+        $prescription->items()->createMany([
+            ['medication' => 'Amoxicilina 500 mg', 'instructions' => '1 cápsula cada 8 horas por 7 días', 'sort_order' => 1],
+            ['medication' => 'Ibuprofeno 400 mg', 'instructions' => '1 tableta cada 8 horas por 3 días, después de comer', 'sort_order' => 2],
+        ]);
+        $files->store($patient, $this->demoImage('periapical-36.jpg'), ClinicalFileType::Xray, $doctor->user, $surgeryVisit, 'Control del implante en 36', $surgery->starts_at->addMinutes(70));
+        $consents->sign($patient, $consents->templateFor($implant), $implant, $consents->defaultSigner($patient), $this->demoSignature(), $doctor->user);
+        $patient->forceFill(['first_visit_at' => $first->starts_at, 'last_visit_at' => $surgery->starts_at])->save();
+
+        foreach ([[$first, $treatments['evaluacion-o-primera-consulta'], null, 'Evaluación', 50, PaymentMethod::Yape], [$surgery, $implant, $fixture->id, 'Implante · sesión 1 de 3', 1200, PaymentMethod::Transfer]] as [$visit, $treatment, $itemId, $description, $amount, $method]) {
+            Charge::create([
+                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_plan_item_id' => $itemId, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $description, 'amount' => $amount, 'charged_at' => $visit->starts_at, 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => $amount, 'method' => $method, 'paid_at' => $visit->starts_at->addHours(2), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+
+        // Hoy le toca el pilar: la segunda de las tres sesiones.
+        if ($todayAt->isToday()) {
+            $this->appointment($patient, $doctor, $implant, $todayAt, AppointmentStatus::Confirmed, BookingChannel::Reception)
+                ->update(['treatment_plan_item_id' => $fixture->id]);
+        }
     }
 
     /**

@@ -224,6 +224,8 @@ class AdminPanelProvider extends PanelProvider
                     ->visible(fn () => self::firstUrl(self::WEB) !== null),
             ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.panel-styles'))
+            // Las pantallas de entrada (entrar, olvidé mi contraseña) llevan la marca de la clínica a la izquierda.
+            ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => auth()->check() ? '' : view('filament.auth-aside'))
             // Quién está conectado y con qué rol: junto a la foto y al abrir su menú.
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => auth()->check() ? view('filament.user-badge', ['user' => auth()->user()]) : '')
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_BEFORE, fn () => auth()->check() ? view('filament.user-menu-header', ['user' => auth()->user()]) : '')

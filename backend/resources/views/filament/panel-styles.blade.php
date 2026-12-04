@@ -1,16 +1,16 @@
 {{--
     En el celular la página llega hasta los bordes (viewport-fit=cover): así valen las reglas de panel.css que dejan libre
     la franja de abajo del iPhone ("safe-area-inset"). Va después del meta de Filament, que no lo trae, y lo reemplaza.
-    La barra del navegador toma el color de la barra de arriba del panel, en claro y en oscuro.
+    La barra del navegador toma el color de la barra de arriba del panel (el azul del recetario en claro).
 --}}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#123361" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0b1327" media="(prefers-color-scheme: dark)">
 {{-- Si se eligió claro u oscuro a mano en el menú, la barra sigue al panel y no al celular. --}}
 <script>
     (function () {
         var paint = function () {
-            var color = document.documentElement.classList.contains('dark') ? '#0b1327' : '#ffffff';
+            var color = document.documentElement.classList.contains('dark') ? '#0b1327' : '#123361';
 
             document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) { meta.setAttribute('content', color); });
         };
