@@ -237,6 +237,8 @@ main, .site-footer { container-type: inline-size; }
     main .how li { grid-template-columns: minmax(0, 1fr); }
     main .how img { grid-row: auto; }
     main .promo-art { display: none; }
+    /* En el presupuesto del enlace, el monto de cada renglón y el total bajan debajo de su texto. */
+    main :is(.offer-lines > li, .offer-total) { display: grid; gap: 2px; }
     /* Las notas de la encuesta, de a cuatro: de a seis, el «10» quedaba justo en su botón. */
     main .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     main .promo-band .promo-text { padding-right: 24px; }
@@ -663,6 +665,31 @@ details.more[open] > summary::after { transform: translateY(.06em) rotate(225deg
     .plan-body { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
     .plan-part { padding: 20px; }
 }
+
+/* El presupuesto del enlace de WhatsApp: hasta cuándo vale, cada opción con lo que incluye y su precio, el total
+   en grande (es lo que el paciente busca primero) y cómo se paga. Lo que incluye va uno debajo de otro, con el monto
+   a la derecha, como en la hoja impresa. */
+.offer-state { display: inline-block; padding: 6px 14px; border-radius: 999px; font-weight: 650; line-height: 1.4; background: var(--sky-band); color: var(--accent); }
+.offer-state.accepted { background: var(--ok-bg); color: var(--ok); }
+.offer-state.expired { background: var(--warn-bg); color: var(--warn); }
+.offer-state.closed { background: var(--surface); color: var(--muted); }
+/* Entre una opción y la otra, aire: pegadas se leían como una sola. */
+.offer + .offer { margin-top: 20px; }
+.offer .plan-head { display: grid; gap: 4px; }
+.offer .plan-head h2 { font-size: 1.25rem; line-height: 1.2; }
+.offer .plan-part h3 { margin: 0; font-family: var(--font); font-size: .9375rem; font-weight: 650; letter-spacing: 0; color: var(--muted); }
+.offer-lines { list-style: none; margin: 0; padding: 0; display: grid; }
+.offer-lines > li { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding: 12px 0; border-top: 1px solid var(--line); line-height: 1.4; }
+.offer-lines > li:first-child { padding-top: 0; border-top: 0; }
+.offer-lines .what { min-width: 0; overflow-wrap: anywhere; }
+.offer-lines .what ul { margin: 6px 0 0; padding-left: 18px; font-size: .9375rem; color: var(--muted); }
+.offer-lines .amount { flex: none; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.offer-total { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 16px; padding-top: 14px; border-top: 2px solid var(--ink); font-weight: 650; }
+.offer-total strong { font-family: var(--display); font-size: 1.625rem; line-height: 1.1; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.offer-pay { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.45; }
+.offer-pay li::marker { color: var(--accent); }
+.offer-ask { display: grid; justify-items: start; gap: 14px; padding: 18px; border-radius: var(--radius); background: var(--sky-band); }
+.offer-ask p { margin: 0; font-weight: 600; }
 
 /* Inicio para quien vuelve: lo suyo arriba (su cita, sus sesiones, su control), cada cosa con su botón. */
 .welcome { margin: 8px 0 48px; padding: 16px; border-radius: 24px; background: var(--surface); display: grid; gap: 16px; }

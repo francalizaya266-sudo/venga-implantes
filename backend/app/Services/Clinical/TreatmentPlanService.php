@@ -984,6 +984,21 @@ final class TreatmentPlanService
      */
     public function text(TreatmentPlan $plan): string
     {
+        return $this->patientLines($plan)
+            ->map(fn (array $line, int $i) => ($i + 1).'. '.$line['label'].': '.Money::format($line['price'])
+                .($line['includes'] !== [] ? '. Incluye:'."\n".collect($line['includes'])->map(fn (string $included) => '   - '.$included)->implode("\n") : ''))
+            ->implode("\n");
+    }
+
+    /**
+     * Lo que incluye el presupuesto como se le cuenta al paciente (en WhatsApp y en la página de su enlace): un
+     * renglón por procedimiento con la pieza por su nombre, el diagnóstico que lo justifica y las sesiones; un
+     * paquete, en un renglón con su precio y lo que trae.
+     *
+     * @return Collection<int, array{label: string, price: float, includes: list<string>}>
+     */
+    public function patientLines(TreatmentPlan $plan): Collection
+    {
         $diagnoses = $plan->diagnosesByTooth();
         $describe = function (TreatmentPlanItem $item, int $quantity) use ($diagnoses): string {
             $name = Teeth::nameOf($item->tooth);
@@ -1001,18 +1016,21 @@ final class TreatmentPlanService
         };
 
         return TreatmentPlan::lines($plan->items->reject(fn (TreatmentPlanItem $item) => $item->status === PlanItemStatus::Cancelled)->values())
-            ->map(fn (array $line, int $i) => ($i + 1).'. '.($line['package']
-                ? $line['label'].': '.Money::format($line['price']).'. Incluye:'."\n".$line['items']
-                    ->groupBy(fn (TreatmentPlanItem $item) => $describe($item, 1))
-                    ->map(fn (Collection $same) => '   - '.$describe($same->first(), (int) $same->sum('quantity')))
-                    ->implode("\n")
-                : $describe($line['items']->first(), (int) $line['items']->first()->quantity).': '.Money::format($line['price'])))
-            ->implode("\n");
+            ->map(fn (array $line) => [
+                'label' => $line['package'] ? $line['label'] : $describe($line['items']->first(), (int) $line['items']->first()->quantity),
+                'price' => $line['price'],
+                'includes' => $line['package']
+                    ? array_values($line['items']
+                        ->groupBy(fn (TreatmentPlanItem $item) => $describe($item, 1))
+                        ->map(fn (Collection $same) => $describe($same->first(), (int) $same->sum('quantity')))
+                        ->all())
+                    : [],
+            ]);
     }
 
     /**
      * Presupuesto para el celular del paciente (o del titular). Null si no tiene celular. Si tiene opciones para
-     * elegir (implante, puente o prótesis), van todas en el mismo mensaje.
+     * elegir (implante, puente o prótesis), van todas en el mismo mensaje y en la página de su enlace.
      */
     public function whatsappDraft(TreatmentPlan $plan): ?WhatsappMessage
     {
@@ -1025,6 +1043,7 @@ final class TreatmentPlanService
 
         $options = $plan->optionsToChooseFrom();
 
+        // El aviso sabe de qué presupuesto habla: su {enlace} abre esta hoja, con todas sus opciones.
         return $this->outbox->draftForAccount($account, MessageTemplateKey::TreatmentPlan, [
             'nombre' => $plan->patient->first_name,
             'paciente' => $plan->patient->full_name,
@@ -1037,7 +1056,7 @@ final class TreatmentPlanService
                 ? Arr::join($options->map(fn (TreatmentPlan $option) => Money::format($option->total()).' con la opción '.$option->optionNumber())->all(), ', ', ' o ')
                 : Money::format($plan->total()),
             'vigencia' => ($until = $plan->validUntil()) ? ' (vale hasta el '.$until->translatedFormat('j \d\e F').')' : '',
-        ], $plan->patient_id);
+        ], $plan->patient_id)->fill(['treatment_plan_id' => $plan->getKey()]);
     }
 
     /**

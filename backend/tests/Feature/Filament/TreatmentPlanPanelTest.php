@@ -364,15 +364,15 @@ class TreatmentPlanPanelTest extends TestCase
             ->assertSeeInOrder(['Curación con resina', 'Por: Caries de la dentina', 'Primer molar inferior izquierdo · cara oclusal', 'Limpieza dental', 'Endodoncia', '2 sesiones', 'Primer molar inferior derecho'])
             ->assertSee('Presupuesto referencial, válido hasta el 2 de diciembre de 2026.');
 
-        // El WhatsApp dice lo mismo, en el mismo orden.
-        $body = app(WhatsAppOutbox::class)->draft(app(TreatmentPlanService::class)->whatsappDraft($plan->fresh()));
-        $this->assertStringContainsString(implode("\n", [
+        // El WhatsApp lleva el total y hasta cuándo vale, con el enlace; lo que incluye dice lo mismo, en el mismo orden
+        // (en la página del enlace y en {plan}, para quien prefiera el presupuesto entero en el mensaje).
+        $message = app(TreatmentPlanService::class)->whatsappDraft($plan->fresh());
+        $this->assertStringContainsString("Total: S/ 880.00 (vale hasta el 2 de diciembre)\n\nMíralo completo aquí, con lo que incluye y las formas de pago:\n{enlace}", app(WhatsAppOutbox::class)->draft($message));
+        $this->assertSame(implode("\n", [
             '1. Curación con resina en el primer molar inferior izquierdo (pieza 36), cara oclusal, por caries de la dentina: S/ 150.00',
             '2. Limpieza dental: S/ 80.00',
             '3. Endodoncia en el primer molar inferior derecho (pieza 46) · 2 sesiones: S/ 650.00',
-            '',
-            'Total: S/ 880.00 (vale hasta el 2 de diciembre)',
-        ]), $body);
+        ]), $message->params['plan']);
     }
 
     public function test_marking_a_planned_finding_treated_marks_it_worked_today(): void

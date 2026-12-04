@@ -209,11 +209,14 @@ class TreatmentPlanAndPrescriptionTest extends TestCase
         $plan->items()->create(['description' => 'Curación con resina', 'tooth' => '36', 'surfaces' => 'MO', 'unit_price' => 150, 'quantity' => 2, 'discount' => 50]);
         $plan->items()->create(['description' => 'Blanqueamiento', 'unit_price' => 450, 'status' => PlanItemStatus::Cancelled]);
 
-        $body = app(WhatsAppOutbox::class)->render($this->plans()->whatsappDraft($plan));
+        $message = $this->plans()->whatsappDraft($plan);
+        $body = app(WhatsAppOutbox::class)->render($message);
 
-        $this->assertStringContainsString('1. Curación con resina × 2 en el primer molar inferior izquierdo (pieza 36), caras mesial y oclusal: S/ 250.00', $body);
+        // El mensaje lleva el total y el enlace al presupuesto; lo que incluye va en {plan} (y en la página del enlace).
         $this->assertStringContainsString('Total: S/ 250.00 (vale hasta el 2 de diciembre)', $body);
-        $this->assertStringNotContainsString('Blanqueamiento', $body);
+        $this->assertMatchesRegularExpression('#\n'.preg_quote(url('/c/'), '#').'/[A-Za-z0-9]{32}\n#', $body);
+        $this->assertStringContainsString('1. Curación con resina × 2 en el primer molar inferior izquierdo (pieza 36), caras mesial y oclusal: S/ 250.00', $message->params['plan']);
+        $this->assertStringNotContainsString('Blanqueamiento', $message->params['plan']);
 
         // Sin celular no hay a dónde enviarlo.
         $patient->update(['account_id' => null]);

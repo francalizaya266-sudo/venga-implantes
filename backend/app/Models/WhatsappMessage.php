@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /** Aviso en la bandeja de WhatsApp: recepción lo envía con un clic o, con la API, sale solo. */
-#[Fillable(['account_id', 'patient_id', 'appointment_id', 'template_key', 'phone', 'params', 'status', 'channel', 'due_at', 'opened_at', 'opened_by_user_id', 'sent_at', 'pushed_at', 'sent_by_user_id', 'provider_message_id', 'error'])]
+#[Fillable(['account_id', 'patient_id', 'appointment_id', 'treatment_plan_id', 'template_key', 'phone', 'params', 'status', 'channel', 'due_at', 'opened_at', 'opened_by_user_id', 'sent_at', 'pushed_at', 'sent_by_user_id', 'provider_message_id', 'error'])]
 class WhatsappMessage extends Model
 {
     /** Cuánto espera un aviso a mostrarse en el celular de quien eligió solo el celular, antes de ir por WhatsApp. */
@@ -54,6 +54,16 @@ class WhatsappMessage extends Model
     public function appointment(): BelongsTo
     {
         return $this->belongsTo(Appointment::class);
+    }
+
+    /**
+     * El presupuesto del que habla el aviso: su {enlace} abre ese presupuesto.
+     *
+     * @return BelongsTo<TreatmentPlan, $this>
+     */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(TreatmentPlan::class, 'treatment_plan_id');
     }
 
     public function openedBy(): BelongsTo

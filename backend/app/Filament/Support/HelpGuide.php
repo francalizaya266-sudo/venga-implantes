@@ -96,6 +96,10 @@ final class HelpGuide
                     'at' => 981,
                 ],
                 [
+                    'question' => '¿Cómo sé si vio su presupuesto?',
+                    'answer' => 'El presupuesto que envías por WhatsApp lleva un enlace que lo abre en su celular, con sus opciones. En Presupuestos y planes, debajo del estado, dice «lo vio hace 2 horas» o «no abrió el enlace». Si no lo abrió, mejor llámalo.',
+                ],
+                [
                     'question' => '¿Cómo cierro la caja?',
                     'answer' => 'Al final del día, entra a Caja › Cierre del día. Revisa lo que falta cobrar, cuenta el efectivo y toca «Cerrar el día».',
                     'video' => 'reception',

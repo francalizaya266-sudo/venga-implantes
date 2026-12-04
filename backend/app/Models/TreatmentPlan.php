@@ -48,6 +48,8 @@ class TreatmentPlan extends Model
             'status' => TreatmentPlanStatus::class,
             'payment_mode' => PlanPaymentMode::class,
             'proposed_at' => 'datetime',
+            'viewed_at' => 'datetime',
+            'last_viewed_at' => 'datetime',
             'accepted_at' => 'datetime',
             'completed_at' => 'datetime',
         ];

@@ -76,6 +76,7 @@ class TreatmentPlansTable
                     ->description(fn (TreatmentPlan $record) => collect([
                         self::since($record),
                         $record->last_contacted_at && $record->isOpen() ? 'le escribiste '.CarbonImmutable::parse($record->last_contacted_at)->diffForHumans() : null,
+                        self::seen($record),
                     ])->filter()->implode(' · ') ?: null)
                     ->wrap(),
                 TextColumn::make('total_amount')
@@ -257,6 +258,24 @@ class TreatmentPlansTable
         }
 
         return $labels->take(2)->implode(', ').($labels->count() > 2 ? ' y '.($labels->count() - 2).' más' : '');
+    }
+
+    /**
+     * Si vio el presupuesto que se le envió: "lo vio hace 2 horas" (la última vez que abrió su enlace) o "no abrió el
+     * enlace" (cuándo salió su último enlace lo trae la consulta de la lista). Solo mientras no responde: después ya
+     * no importa.
+     */
+    public static function seen(TreatmentPlan $plan): ?string
+    {
+        if (! $plan->hasStatus(...TreatmentPlan::CHOOSABLE_STATUSES)) {
+            return null;
+        }
+
+        return match (true) {
+            $plan->last_viewed_at !== null => 'lo vio '.CarbonImmutable::parse($plan->last_viewed_at)->diffForHumans(),
+            $plan->getAttribute('plan_link_sent_at') !== null => 'no abrió el enlace',
+            default => null,
+        };
     }
 
     /** Hace cuánto está así: lo que lleva sin respuesta, desde cuándo se trabaja o cuándo terminó. */

@@ -26,7 +26,6 @@ use App\Services\Clinical\OdontogramService;
 use App\Services\Clinical\OdontogramSuggestions;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Services\Patients\PatientInsights;
-use App\Services\WhatsApp\WhatsAppOutbox;
 use Database\Seeders\CatalogSeeder;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -114,7 +113,8 @@ class PackageAtTheVisitTest extends TestCase
         $this->assertSame($options, app(TreatmentPlanService::class)->paymentOptions($plan));
 
         // Al paciente el paquete le llega en un renglón, con su precio y lo que incluye: su precio no se reparte a la vista.
-        $whatsapp = app(WhatsAppOutbox::class)->draft(app(TreatmentPlanService::class)->whatsappDraft($plan));
+        // Es lo que pone {plan}, para quien prefiera el presupuesto entero en el mensaje en vez de su enlace.
+        $whatsapp = app(TreatmentPlanService::class)->whatsappDraft($plan)->params['plan'];
         $this->assertStringContainsString("1. Paquete Ortodoncia: S/ 1,000.00. Incluye:\n   - Curación con resina en el ", $whatsapp);
         $this->assertStringContainsString("   - Control de ortodoncia × 2, cada mes\n   - Colocación de brackets\n2. Curación con resina en el ", $whatsapp);
         $this->assertStringContainsString("Formas de pago:\n• ".implode("\n• ", $options), $whatsapp);

@@ -12,6 +12,7 @@ use App\Models\Appointment;
 use App\Models\MessageTemplate;
 use App\Models\Setting;
 use App\Models\Treatment;
+use App\Models\TreatmentPlan;
 use App\Models\User;
 use App\Models\WhatsappMessage;
 use App\Services\Access\MagicLinkService;
@@ -267,8 +268,8 @@ class WhatsAppOutbox
     }
 
     /**
-     * Enlace personal nuevo para quien recibe el aviso: a su cita, o a "Mi cuenta" (el aviso de su primera reserva
-     * también, para que entre directo a su cuenta).
+     * Enlace personal nuevo para quien recibe el aviso: a su presupuesto, a su cita, o a "Mi cuenta" (el aviso de su
+     * primera reserva también, para que entre directo a su cuenta).
      */
     private function linkFor(WhatsappMessage $message, ?User $by): ?string
     {
@@ -278,6 +279,17 @@ class WhatsAppOutbox
 
         /** @var MessageTemplateKey $key */
         $key = $message->template_key;
+
+        // El de un presupuesto abre esa hoja y nada más: no entra a Mi cuenta ni toca citas. El presupuesto se carga
+        // solo entonces: el envío automático trae los avisos sin él.
+        if ($message->treatment_plan_id !== null) {
+            /** @var Account $account */
+            $account = $message->account;
+            /** @var TreatmentPlan $plan */
+            $plan = $message->loadMissing('plan')->plan;
+
+            return $this->links->issueForPlan($account, $plan, $by);
+        }
 
         return $message->appointment && ! $key->opensMyAccount()
             ? $this->links->issue($message->account, MagicLinkPurpose::Appointment, $message->appointment, $by)

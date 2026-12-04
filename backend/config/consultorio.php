@@ -219,6 +219,8 @@ return [
         'links' => [
             'appointment_link_days_after' => 2,
             'access_link_hours' => 72,
+            // El enlace del presupuesto: más que lo que vale su precio, para que al abrirlo tarde diga que venció.
+            'plan_link_days' => 60,
         ],
 
         'security' => [

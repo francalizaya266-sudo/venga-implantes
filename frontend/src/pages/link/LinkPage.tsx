@@ -10,11 +10,12 @@ import { Loading } from '@/components/ui/Loading';
 import { useLeave } from '@/lib/leave';
 import { paths } from '@/lib/paths';
 import { ErrorPage } from '@/pages/ErrorPage';
+import { LinkPlan } from '@/pages/link/LinkPlan';
 
 /**
  * El enlace personal que llega por WhatsApp. El de una cita la muestra para confirmarla, cambiarla o cancelarla;
- * el de acceso abre Mi cuenta. Abrir el enlace no cambia nada (la vista previa de WhatsApp también lo abre):
- * solo los botones actúan.
+ * el de un presupuesto lo muestra con sus opciones; el de acceso abre Mi cuenta. Abrir el enlace no cambia nada (la
+ * vista previa de WhatsApp también lo abre): solo los botones actúan, y el presupuesto avisa que se vio al mostrarse.
  */
 export function LinkPage() {
   const { token = '' } = useParams();
@@ -40,12 +41,21 @@ export function LinkPage() {
       <SiteLayout>
         <section className="stack">
           <h1>Este enlace ya no está activo</h1>
-          <p className="lead">Puede que la cita ya haya pasado o que te hayamos enviado un enlace nuevo.</p>
+          <p className="lead">Puede que ya haya vencido o que te hayamos enviado un enlace nuevo.</p>
           <p>
             Si este celular está recordado, tus citas están en <AppLink href={paths.account}>Mi cuenta</AppLink>. Si no,
             escríbenos por WhatsApp y te ayudamos.
           </p>
         </section>
+      </SiteLayout>
+    );
+  }
+
+  // Sin la barra de abajo: el presupuesto trae su propio botón para escribir.
+  if (link.kind === 'plan') {
+    return (
+      <SiteLayout whatsappFloat={false}>
+        <LinkPlan token={token} title={link.title} plan={link.plan} clinic={site.clinic} />
       </SiteLayout>
     );
   }

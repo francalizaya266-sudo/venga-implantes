@@ -77,6 +77,7 @@ class TreatmentPlanInfolist
                                 ->formatStateUsing(fn ($state) => 'Le escribiste '.CarbonImmutable::parse($state)->diffForHumans())
                                 ->placeholder('Todavía no se le escribe')
                                 ->visible(fn (TreatmentPlan $record) => self::isFollowedUp($record)),
+                            self::seenEntry(),
                             TextEntry::make('next_appointment_at')
                                 ->label('Próxima cita')
                                 ->formatStateUsing(fn ($state) => ucfirst(CarbonImmutable::parse($state)->translatedFormat('D j M, H:i')))
@@ -136,6 +137,32 @@ class TreatmentPlanInfolist
                 default => 'Precio válido hasta el '.$until->format('d/m/Y'),
             },
         ])->filter()->implode(' · ') ?: null;
+    }
+
+    /** Si abrió el enlace del presupuesto que se le envió, mientras todavía elige. */
+    private static function seenEntry(): TextEntry
+    {
+        return TextEntry::make('viewed_at')
+            ->label('Lo vio en su celular')
+            ->state(fn (TreatmentPlan $record) => self::seenWhen($record))
+            ->placeholder('Todavía no abre el enlace que se le envió')
+            ->visible(fn (TreatmentPlan $record) => TreatmentPlansTable::seen($record) !== null);
+    }
+
+    /** "El 03/12 a las 20:15; la última vez, el 05/12 a las 09:02": cuándo abrió el enlace de su presupuesto. */
+    private static function seenWhen(TreatmentPlan $plan): ?string
+    {
+        if ($plan->viewed_at === null || $plan->last_viewed_at === null) {
+            return null;
+        }
+
+        $firstTime = CarbonImmutable::parse($plan->viewed_at);
+        $lastTime = CarbonImmutable::parse($plan->last_viewed_at);
+        $first = 'El '.$firstTime->format('d/m').' a las '.$firstTime->format('H:i');
+
+        return $lastTime->diffInMinutes($firstTime, absolute: true) < 30
+            ? $first
+            : $first.'; la última vez, el '.$lastTime->format('d/m').' a las '.$lastTime->format('H:i');
     }
 
     /** Se le escribe mientras no responde o mientras le falta cita; si ya se le escribió, se sigue viendo cuándo. */

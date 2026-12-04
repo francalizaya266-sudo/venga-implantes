@@ -300,6 +300,8 @@ final class FollowUps
             $params['control'] = (app(PatientInsights::class)->checkup($patient)['kind'] ?? TreatmentKind::Other)->checkupLabel();
         }
 
-        return $this->outbox->draftForAccount($patient->account, $key, $params, $patient->getKey());
+        // "¿Pudiste revisar tu plan?" lleva otra vez el enlace de ese presupuesto.
+        return $this->outbox->draftForAccount($patient->account, $key, $params, $patient->getKey())
+            ->fill(['treatment_plan_id' => $key === MessageTemplateKey::PlanFollowUp ? $plan?->getKey() : null]);
     }
 }

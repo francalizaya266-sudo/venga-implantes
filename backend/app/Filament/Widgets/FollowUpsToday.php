@@ -650,7 +650,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             'template' => $key->value,
             'rows' => $plans->map(fn (TreatmentPlan $plan) => $this->row(
                 $plan->patient,
-                collect([Money::format($plan->total()), $plan->doctor?->name, 'presentado '.$plan->proposed_at->diffForHumans()])->filter()->implode(' · '),
+                collect([Money::format($plan->total()), $plan->doctor?->name, 'presentado '.$plan->proposed_at->diffForHumans(), $plan->last_viewed_at ? 'lo vio '.CarbonImmutable::parse($plan->last_viewed_at)->diffForHumans() : null])->filter()->implode(' · '),
                 $contacted,
                 last: $last[$plan->patient_id] ?? null,
             ))->all(),

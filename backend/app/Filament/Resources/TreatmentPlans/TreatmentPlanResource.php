@@ -12,6 +12,7 @@ use App\Filament\Resources\TreatmentPlans\Pages\ViewTreatmentPlan;
 use App\Filament\Resources\TreatmentPlans\Schemas\TreatmentPlanInfolist;
 use App\Filament\Resources\TreatmentPlans\Tables\TreatmentPlansTable;
 use App\Models\Appointment;
+use App\Models\MagicLink;
 use App\Models\Patient;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
@@ -123,8 +124,8 @@ class TreatmentPlanResource extends Resource
     }
 
     /**
-     * Trae el total (sin lo cancelado), la próxima cita del paciente y el último WhatsApp sobre su plan,
-     * calculados en la base para poder ordenar y sumar.
+     * Trae el total (sin lo cancelado), la próxima cita del paciente, el último WhatsApp sobre su plan y el último
+     * enlace del presupuesto, calculados en la base para poder ordenar y sumar.
      */
     private static function withFollowUp(Builder $query): Builder
     {
@@ -146,6 +147,13 @@ class TreatmentPlanResource extends Resource
                     ->whereColumn('patient_id', 'treatment_plans.patient_id')
                     ->where('status', MessageStatus::Sent)
                     ->whereIn('template_key', self::CONTACT_TEMPLATES),
+                // Cuándo salió el último enlace de este presupuesto (o de otra de sus opciones): si no lo abrió, se dice.
+                'plan_link_sent_at' => MagicLink::query()
+                    ->selectRaw('max(magic_links.created_at)')
+                    ->join('treatment_plans as linked_plans', 'linked_plans.id', '=', 'magic_links.treatment_plan_id')
+                    ->where(fn (Builder $same) => $same
+                        ->whereColumn('linked_plans.id', 'treatment_plans.id')
+                        ->orWhereColumn('linked_plans.option_group', 'treatment_plans.option_group')),
             ]);
     }
 

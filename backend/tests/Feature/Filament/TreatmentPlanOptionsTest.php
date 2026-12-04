@@ -100,13 +100,13 @@ class TreatmentPlanOptionsTest extends TestCase
             ->assertSeeInOrder(['Implante dental · pieza 36', 'S/ 3,500.00', 'Corona sobre implante · pieza 36', 'S/ 1,200.00', 'Puente fijo de 3 piezas · pieza 35', 'Elijo la opción 1', 'Elijo la opción 2'])
             ->assertSee('Ya se lo entregué al paciente');
 
-        // Por WhatsApp van las dos en un mensaje, y con eso las dos quedan presentadas.
+        // Por WhatsApp van las dos en un mensaje (el total de cada una y el enlace que las muestra), y con eso las dos
+        // quedan presentadas.
         $component
             ->mountAction(TestAction::make('sendWhatsApp')->table($implant))
             ->assertSchemaStateSet(function (array $state) {
-                $this->assertStringContainsString("Opción 1: Implante: S/ 4,700.00 (4 a 6 meses, 4 sesiones)\n1. Implante dental", $state['body']);
-                $this->assertStringContainsString("Opción 2: Puente fijo: S/ 2,400.00 (3 semanas, 3 sesiones)\n1. Puente fijo de 3 piezas", $state['body']);
                 $this->assertStringContainsString('Total: S/ 4,700.00 con la opción 1 o S/ 2,400.00 con la opción 2', $state['body']);
+                $this->assertStringContainsString("Míralo completo aquí, con lo que incluye y las formas de pago:\n{enlace}", $state['body']);
 
                 return [];
             })
@@ -114,6 +114,11 @@ class TreatmentPlanOptionsTest extends TestCase
         $this->answerWhatsApp($component);
 
         $this->assertSame([TreatmentPlanStatus::Proposed, TreatmentPlanStatus::Proposed], [$implant->fresh()->status, $bridge->fresh()->status]);
+
+        // {plan}, para quien prefiera el presupuesto entero en el mensaje, también trae las dos.
+        $text = app(TreatmentPlanService::class)->whatsappDraft($implant->fresh())->params['plan'];
+        $this->assertStringContainsString("Opción 1: Implante: S/ 4,700.00 (4 a 6 meses, 4 sesiones)\n1. Implante dental", $text);
+        $this->assertStringContainsString("Opción 2: Puente fijo: S/ 2,400.00 (3 semanas, 3 sesiones)\n1. Puente fijo de 3 piezas", $text);
     }
 
     public function test_reception_prints_the_options_without_teeth_or_findings(): void

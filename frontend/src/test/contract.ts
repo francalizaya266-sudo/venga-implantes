@@ -175,6 +175,11 @@ export function contractErrors(method: string, url: string, status: number, body
     return [`${where}: ese estado no está documentado en docs/api/openapi.json.`];
   }
 
+  // Una respuesta documentada sin contenido (204) no lleva cuerpo.
+  if (documented && !documented.content) {
+    return body === null ? [] : [`${where}: no lleva cuerpo y la prueba le puso uno.`];
+  }
+
   const schema = documented?.content?.['application/json']?.schema ?? ERROR;
 
   return schemaErrors(schema, body, 'cuerpo').map((error) => `${where}: ${error}`);

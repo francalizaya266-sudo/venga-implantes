@@ -177,6 +177,8 @@ enum MessageTemplateKey: string implements HasLabel
     {
         preg_match_all('/\{(\w+)\}/', $this->defaultBody(), $used);
         $names = in_array($this, self::ABOUT_AN_APPOINTMENT, true) ? [...$used[1], ...self::APPOINTMENT_DATA] : $used[1];
+        // El presupuesto ya no lo trae en su texto (va en el enlace), pero sigue sabiendo ponerlo.
+        $names = $this === self::TreatmentPlan ? [...$names, 'plan'] : $names;
         $help = [...self::PLACEHOLDER_HELP, ...$this->ownPlaceholderHelp()];
 
         return collect($names)->unique()->mapWithKeys(fn (string $name) => ['{'.$name.'}' => $help[$name]])->all();
@@ -191,6 +193,7 @@ enum MessageTemplateKey: string implements HasLabel
     {
         return match ($this) {
             self::AccessLink, self::FirstWebBooking => ['enlace' => 'su enlace personal para entrar a Mi cuenta'],
+            self::TreatmentPlan, self::PlanFollowUp => ['enlace' => 'su enlace personal para ver el presupuesto en su celular, con sus opciones si tiene. Así sabes si lo abrió'],
             self::WaitlistOffer => [
                 'fecha' => 'el día del horario que se liberó',
                 'hora' => 'la hora del horario que se liberó',
@@ -224,11 +227,13 @@ enum MessageTemplateKey: string implements HasLabel
             self::RescheduleRejected => 'Hola {nombre}, no pudimos mover tu cita a los horarios que propusiste. Tu cita sigue el {fecha} a las {hora}. Escríbenos y buscamos otra opción.',
             self::AccessLink => "Hola, este es tu enlace para entrar a Mi cuenta en {consultorio}:\n{enlace}\n\nNo lo compartas con nadie.",
             self::Prescription => "Hola {nombre}, te enviamos tu receta e indicaciones de {doctor}:\n\n{receta}\n\nSi tienes alguna duda o una reacción al medicamento, escríbenos.",
-            self::TreatmentPlan => "Hola {nombre}, te enviamos tu plan de tratamiento con {doctor}:\n\n{plan}\n\nTotal: {total}{vigencia}\nEs un presupuesto referencial: si en el camino el tratamiento cambia, te lo explicamos antes. Cualquier duda, escríbenos.",
+            // Lo que incluye va en la página del enlace, con cada opción lado a lado: así también se sabe si lo vio. {plan}
+            // sigue sirviendo para quien prefiera el presupuesto entero en el mensaje.
+            self::TreatmentPlan => "Hola {nombre}, te enviamos tu plan de tratamiento con {doctor}.\nTotal: {total}{vigencia}\n\nMíralo completo aquí, con lo que incluye y las formas de pago:\n{enlace}\n\nEs un presupuesto referencial: si en el camino el tratamiento cambia, te lo explicamos antes. Cualquier duda, escríbenos.",
             self::WaitlistOffer => 'Hola {nombre}, se liberó un horario para {tratamiento} el {fecha} a las {hora} con {doctor}. Te lo guardamos hasta las {hasta}: ¿lo quieres? Respóndenos y te lo reservamos.',
             self::InstallmentReminder => "Hola {nombre}, te escribimos de {consultorio}.\nEl {fecha} vence tu {cuota} de {plan}: {monto}.\n\nPuedes pagarla en el consultorio con Yape, Plin, tarjeta o efectivo. Si ya la pagaste, no te preocupes.",
             self::InstallmentOverdue => "Hola {nombre}, te escribimos de {consultorio}.\nTu {cuota} de {plan} venció el {fecha} y queda {monto} por pagar.\n\nPuedes pagarla en el consultorio con Yape, Plin, tarjeta o efectivo. Si ya la pagaste, avísanos y lo revisamos.",
-            self::PlanFollowUp => "Hola {nombre}, te escribimos de {consultorio}.\n¿Pudiste revisar tu plan de tratamiento con {doctor}? Si tienes dudas sobre el tratamiento o las formas de pago, escríbenos y te ayudamos.\n\nCuando quieras, te reservamos la primera cita.",
+            self::PlanFollowUp => "Hola {nombre}, te escribimos de {consultorio}.\n¿Pudiste revisar tu plan de tratamiento con {doctor}? Aquí lo tienes otra vez:\n{enlace}\n\nSi tienes dudas sobre el tratamiento o las formas de pago, escríbenos y te ayudamos. Cuando quieras, te reservamos la primera cita.",
             self::PlanNextSession => "Hola {nombre}, te escribimos de {consultorio}.\nEn tu tratamiento queda pendiente: {pendiente}.\n\n¿Te reservamos tu próxima cita? Respóndenos con el día y la hora que te acomodan.",
             self::CheckupRecall => "Hola {nombre}, te escribimos de {consultorio}.\nYa es momento de tu {control}. ¿Te reservamos una cita? Respóndenos con el día y la hora que te acomodan.",
             self::Birthday => '¡Feliz cumpleaños, {nombre}! 🎂 Todo el equipo de {consultorio} te desea un gran día.',

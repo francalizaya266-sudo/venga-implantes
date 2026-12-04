@@ -97,7 +97,7 @@ Route::prefix('account')
         });
     });
 
-// Enlace personal que viaja por WhatsApp (de una cita o de acceso a Mi cuenta).
+// Enlace personal que viaja por WhatsApp (de una cita, de un presupuesto o de acceso a Mi cuenta).
 Route::controller(LinkController::class)
     ->prefix('links/{token}')
     ->name('links.')
@@ -105,6 +105,7 @@ Route::controller(LinkController::class)
     ->middleware('throttle:patient-api')
     ->group(function () {
         Route::get('/', 'show')->name('show');
+        Route::post('seen', 'seen')->name('seen');
         Route::post('confirm', 'confirm')->name('confirm');
         Route::post('cancel', 'cancel')->name('cancel');
         Route::post('enter', 'enter')->name('enter');

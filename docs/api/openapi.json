@@ -2500,6 +2500,59 @@
         }
       }
     },
+    "/links/{token}/seen": {
+      "post": {
+        "operationId": "links.seen",
+        "tags": [
+          "Enlaces de WhatsApp"
+        ],
+        "summary": "Avisar que vio su presupuesto",
+        "description": "La página del enlace de un presupuesto lo pide al mostrarse. No lo pide la vista previa de WhatsApp (no corre la página): así abrir el enlace no cuenta como que lo vio hasta que la página se muestra. Queda la primera y la última vez, para el seguimiento del consultorio.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Token"
+          },
+          {
+            "$ref": "#/components/parameters/Xsrf"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Anotado."
+          },
+          "404": {
+            "description": "El enlace no es de un presupuesto, venció o no tiene la forma de un enlace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "419": {
+            "description": "La sesión venció y la cabecera X-XSRF-TOKEN ya no vale: la web pide /site para renovarla y reintenta una vez.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados pedidos seguidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/links/{token}/confirm": {
       "post": {
         "operationId": "links.confirm",
@@ -5146,7 +5199,7 @@
         "additionalProperties": false
       },
       "LinkData": {
-        "description": "Qué abre el enlace: \"expired\" (ya no vale), \"access\" (entrar a Mi cuenta) o \"appointment\" (una cita).",
+        "description": "Qué abre el enlace: \"expired\" (ya no vale), \"access\" (entrar a Mi cuenta), \"plan\" (un presupuesto) o \"appointment\" (una cita).",
         "oneOf": [
           {
             "type": "object",
@@ -5168,6 +5221,26 @@
             "properties": {
               "kind": {
                 "const": "access"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "title",
+              "plan"
+            ],
+            "properties": {
+              "kind": {
+                "const": "plan"
+              },
+              "title": {
+                "type": "string"
+              },
+              "plan": {
+                "$ref": "#/components/schemas/PlanOffer"
               }
             },
             "additionalProperties": false
@@ -5752,6 +5825,118 @@
           },
           "label": {
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanOffer": {
+        "description": "El presupuesto que abre su enlace, como lo lee el paciente. Desde aquí no se acepta ni se firma: eso se hace en el consultorio.",
+        "type": "object",
+        "required": [
+          "who",
+          "doctor",
+          "date",
+          "state",
+          "state_text",
+          "options"
+        ],
+        "properties": {
+          "who": {
+            "type": "string",
+            "description": "El nombre completo del paciente del presupuesto (el celular puede ser de quien lo trae)."
+          },
+          "doctor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "description": "Cuándo se presentó: \"4 de diciembre de 2026\"."
+          },
+          "state": {
+            "enum": [
+              "open",
+              "expired",
+              "accepted",
+              "closed"
+            ],
+            "description": "\"open\": vale hasta tal día. \"expired\": su precio venció. \"accepted\": ya lo aceptó (o ya empezó). \"closed\": se cerró sin aceptarse."
+          },
+          "state_text": {
+            "type": "string",
+            "description": "Lo mismo, dicho al paciente: \"Vale hasta el 3 de enero.\""
+          },
+          "options": {
+            "description": "Sus opciones mientras elige (implante, puente o prótesis); si ya eligió, la que eligió; si no tiene opciones, una sola.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanOption"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PlanOption": {
+        "type": "object",
+        "required": [
+          "name",
+          "total",
+          "facts",
+          "lines",
+          "payment",
+          "signed"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "\"Opción 2: Puente fijo\"; sin opciones, el nombre del presupuesto."
+          },
+          "total": {
+            "type": "string"
+          },
+          "facts": {
+            "type": "string",
+            "description": "Cuánto dura y sus sesiones: \"4 a 6 meses · 3 sesiones\"."
+          },
+          "lines": {
+            "description": "Lo que incluye, renglón por renglón, con su precio. Un paquete trae en \"includes\" lo que lleva.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "price",
+                "includes"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "price": {
+                  "type": "string"
+                },
+                "includes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "payment": {
+            "description": "Si ya la firmó, la forma de pago que eligió; si no, las que puede elegir al firmar: las del paquete, con su inicial y sus cuotas, o por sesión, pago único y en cuotas.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "signed": {
+            "type": "boolean",
+            "description": "Ya la firmó: la forma de pago es la que eligió."
           }
         },
         "additionalProperties": false
