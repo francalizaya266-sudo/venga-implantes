@@ -8,7 +8,7 @@
 @use('App\Services\Clinical\ClinicalFileService')
 <x-print-layout title="Historia clínica" :doctor="$doctor" :patient="$patient">
     <style>
-        h2 { font-size: .95rem; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--brand); text-transform: uppercase; letter-spacing: .03em; break-after: avoid; }
+        h2 { font-family: var(--display); font-size: 1rem; font-weight: 700; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line); color: var(--brand-ink); letter-spacing: -.005em; break-after: avoid; }
         h3 { font-size: .9rem; margin: 0 0 6px; }
         dl { display: grid; grid-template-columns: 170px 1fr; gap: 3px 12px; margin: 0; }
         dt { color: var(--muted); font-size: .8rem; }

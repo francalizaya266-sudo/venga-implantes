@@ -3110,3 +3110,57 @@ a.ap-visit:hover { background: var(--gray-50); }
 .dark .hs mark { color: #fff; background: rgb(143 199 255 / .3); }
 @media (pointer: coarse) { .hs-tooth { min-height: 2.75rem; } }
 @media (prefers-reduced-motion: reduce) { .hs-body, .hs-tooth { transition: none; } }
+
+/* ---------- Estética: los últimos detalles (pestañas, botones de arriba, barra de arriba) ---------- */
+
+/*
+ * Las pestañas de cada lista, de Ajustes y de Página web, como el selector de la agenda (Día, Semana, Lista): una
+ * canaleta del gris azulado de la página y la elegida como una pastilla blanca en relieve, con su nombre en el azul
+ * tinta. Van alineadas a la izquierda, con el título y la tabla, en vez de flotar en el medio.
+ */
+.fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) { align-self: flex-start; width: fit-content; max-width: 100%; margin-inline: 0; gap: .2rem; padding: .3rem; border-radius: .9rem; background: color-mix(in oklab, var(--primary-100) 40%, var(--app-bg)); box-shadow: inset 0 0 0 1px rgb(16 41 79 / .06); }
+.fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item { padding: .45rem .85rem; border-radius: .65rem; transition: background-color 150ms ease, box-shadow 150ms ease; }
+.fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item:not(.fi-active):is(:hover, :focus-visible) { background: rgb(255 255 255 / .6); }
+.fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active { background: #fff; box-shadow: 0 1px 2px rgb(16 41 79 / .1), 0 0 0 1px rgb(16 41 79 / .05); }
+.fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active .fi-tabs-item-label { color: var(--app-ink); font-weight: 600; }
+.fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active > .fi-icon { color: var(--primary-600); }
+.dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) { background: rgb(255 255 255 / .04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item:not(.fi-active):is(:hover, :focus-visible) { background: rgb(255 255 255 / .05); }
+.dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active { background: rgb(255 255 255 / .1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active .fi-tabs-item-label { color: #fff; }
+.dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active > .fi-icon { color: var(--primary-300); }
+
+/*
+ * En el celular las pestañas siguen bajando a otra fila (no se esconden), pero como fichas sueltas: cada una con su
+ * borde y la elegida en el azul de la marca. Antes eran un recuadro blanco con filas desparejas.
+ */
+@media (max-width: 40rem) {
+    .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) { gap: .45rem; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+    .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item { border-radius: 999px; background: #fff; box-shadow: inset 0 0 0 1px var(--app-line), 0 1px 2px rgb(16 41 79 / .04); }
+    .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active { background: var(--primary-600); box-shadow: 0 2px 8px -2px rgb(30 79 145 / .45); }
+    .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active :is(.fi-tabs-item-label, .fi-icon) { color: #fff; }
+    .dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) { background: none; box-shadow: none; }
+    .dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item { background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+    .dark .fi-tabs:not(.fi-contained, .fi-vertical, .agenda-modes) .fi-tabs-item.fi-active { background: var(--primary-600); box-shadow: none; }
+}
+
+/*
+ * Los botones de arriba de cada pantalla en el celular: cuando bajan a otra fila, cada fila se llena de lado a lado
+ * (como teclas del mismo largo) en vez de quedar desparejas. Todos siguen a la vista; el "⋮" queda de su tamaño.
+ */
+@media (max-width: 40rem) {
+    .fi-header-actions-ctn { width: 100%; }
+    .fi-header-actions-ctn > .fi-ac { gap: .5rem; }
+    .fi-header-actions-ctn > .fi-ac > .fi-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* La barra de arriba: el número de la campana ya no se monta sobre el nombre de quien está conectado. */
+@media (min-width: 64rem) {
+    .user-badge { margin-inline-start: .85rem; }
+}
+
+/* Las cifras de las listas (montos, fechas, horas, cantidades) con números del mismo ancho: las columnas se alinean. */
+.fi-ta-table, .fi-in-entry, .fi-wi-stats-overview-stat-value, .dash-kpi { font-variant-numeric: tabular-nums; }
+
+/* El botón de filtros sin un "0" encima cuando no hay ninguno puesto: el número sale solo si filtra algo. */
+.fi-ta-ctn:not(:has(.fi-ta-filter-indicators)) .fi-ta-header-toolbar .fi-force-enabled > :is(.fi-btn-badge-ctn, .fi-icon-btn-badge-ctn) { display: none; }

@@ -25,7 +25,7 @@ abstract class ReportChart extends ChartWidget
     /** [claro, oscuro] de la serie 1 según lo que muestra el gráfico. */
     private const TONES = [
         'activity' => ['#1e4f91', '#5f87c2'],
-        'money' => ['#059669', '#10b981'],
+        'money' => ['#0f7a5c', '#10b981'],
         'loss' => ['#e11d48', '#f43f5e'],
     ];
 

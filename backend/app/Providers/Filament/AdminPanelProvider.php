@@ -60,7 +60,9 @@ use Filament\PanelProvider;
 use Filament\Resources\Resource;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\View\TablesIconAlias;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -144,9 +146,14 @@ class AdminPanelProvider extends PanelProvider
      * Una ventana sin botón para guardar (el panel de la cita en la agenda, el detalle de un cambio, un cronograma)
      * no tiene nada que se pierda: salir de la página con ella abierta ya no pregunta "¿Quieres salir del sitio
      * web?". Las que tienen algo por guardar siguen preguntando.
+     *
+     * Una lista vacía muestra una bandeja vacía (la de fábrica era una equis, que se leía como un error o un botón
+     * para cerrar); las listas que tienen su propio dibujo lo siguen usando.
      */
     public function boot(): void
     {
+        FilamentIcon::register([TablesIconAlias::EMPTY_STATE => Heroicon::OutlinedInbox]);
+
         CreateAction::configureUsing(fn (CreateAction $action) => $action
             ->modalHeading(fn (CreateAction $action): string => (string) $action->getLabel())
             ->modalSubmitActionLabel('Guardar'));
