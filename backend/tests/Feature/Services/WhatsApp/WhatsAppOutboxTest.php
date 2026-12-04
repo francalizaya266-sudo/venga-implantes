@@ -107,6 +107,19 @@ class WhatsAppOutboxTest extends TestCase
         $this->assertSame(0, MagicLink::count(), 'Sin {enlace} no se genera enlace.');
     }
 
+    public function test_a_sentence_that_ends_in_the_time_keeps_a_single_period(): void
+    {
+        $this->freezeMonday();
+        MessageTemplate::create(['key' => MessageTemplateKey::Reminder, 'name' => 'Recordatorio', 'body' => 'Mañana a las {hora}. Te esperamos, {nombre}.']);
+        $appointment = Appointment::factory()->at('2026-11-03 16:00')->create();
+        $appointment->patient->update(['first_name' => 'Jorge']);
+        $outbox = app(WhatsAppOutbox::class);
+
+        $body = $outbox->render($outbox->queueForAppointment($appointment, MessageTemplateKey::Reminder));
+
+        $this->assertSame("Mañana a las 4:00\u{00A0}p.\u{00A0}m. Te esperamos, Jorge.", $body);
+    }
+
     public function test_keeps_only_the_latest_pending_notice_of_each_kind(): void
     {
         $this->freezeMonday();

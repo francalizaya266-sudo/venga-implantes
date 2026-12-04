@@ -32,9 +32,11 @@ final class BlockNotices
         /** @var Doctor|null $doctor */
         $doctor = $block->doctor;
         $when = self::when($block);
+        // Si termina en la hora ("7:00 p. m."), ya lleva su punto.
+        $period = str_ends_with($when, '.') ? '' : '.';
 
         if ($doctor === null) {
-            return "El consultorio no atenderá {$when}.";
+            return "El consultorio no atenderá {$when}{$period}";
         }
 
         $article = match (true) {
@@ -43,7 +45,7 @@ final class BlockNotices
             default => '',
         };
 
-        return $article.$doctor->name." no podrá atender {$when}.";
+        return $article.$doctor->name." no podrá atender {$when}{$period}";
     }
 
     /**

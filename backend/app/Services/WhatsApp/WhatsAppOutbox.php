@@ -235,6 +235,8 @@ class WhatsAppOutbox
 
         // Un dato vacío (como {precio} si el tratamiento no muestra su precio) no deja líneas en blanco de más.
         $body = preg_replace("/\n{3,}/", "\n\n", strtr($body, $replacements));
+        // "a las {hora}." no deja "a. m..": la hora ya termina en punto.
+        $body = str_replace(["a.\u{00A0}m..", "p.\u{00A0}m.."], ["a.\u{00A0}m.", "p.\u{00A0}m."], $body);
 
         return ['body' => $body, 'params' => $params];
     }

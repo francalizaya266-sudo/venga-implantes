@@ -140,7 +140,7 @@ final class ScheduleBlockActions
     /**
      * "Avisar a los pacientes": si el doctor no puede venir, a cada cita que quedó dentro del bloqueo le llega su enlace
      * para elegir otro horario, en vez de moverlas una por una. Se dice a quiénes, con el porqué listo para retocar;
-     * a quien ya se le pidió no se le repite y a quien no tiene celular hay que llamarlo.
+     * a quien ya se le pidió no se le repite y a quien no tiene celular se le avisa aparte.
      */
     public static function notifyPatients(): Action
     {
@@ -195,7 +195,7 @@ final class ScheduleBlockActions
             $treatment = $appointment->treatment;
             $note = match (true) {
                 BlockNotices::alreadyAsked($appointment) => '<small>(ya se le pidió elegir otro)</small>',
-                $patient->account === null => '<small class="is-warning">(sin celular: hay que llamarlo)</small>',
+                $patient->account === null => '<small class="is-warning">(sin celular: avísale tú)</small>',
                 default => '',
             };
 
@@ -204,7 +204,7 @@ final class ScheduleBlockActions
     }
 
     /**
-     * Cuántos avisos quedaron listos y adónde ir a enviarlos; a quién hay que llamar.
+     * Cuántos avisos quedaron listos y adónde ir a enviarlos; a quién hay que avisarle aparte.
      *
      * @param  list<string>  $withoutPhone
      */
@@ -215,7 +215,7 @@ final class ScheduleBlockActions
             $withoutPhone === [] => 'A todos ya se les había pedido elegir otro horario.',
             default => '',
         };
-        $call = $withoutPhone === [] ? '' : 'Sin celular, hay que llamar a '.self::names($withoutPhone).'.';
+        $call = $withoutPhone === [] ? '' : 'Sin celular, '.(count($withoutPhone) === 1 ? 'avísale' : 'avísales').' tú a '.self::names($withoutPhone).'.';
 
         Notification::make()
             ->title(match ($queued) {

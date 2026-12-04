@@ -79,7 +79,7 @@ final class HelpGuide
                 ],
                 [
                     'question' => '¿Qué hago si el doctor no puede venir un día?',
-                    'answer' => 'Bloquea ese día: en la Agenda, «Más» › «Bloquear horario». Si había citas, toca «Avisar a los pacientes»: a cada uno le llega su enlace para elegir otro horario, y quien elige sale de ese día solo. Al que no tiene celular o no elige, llámalo.',
+                    'answer' => 'Bloquea ese día: en la Agenda, «Más» › «Bloquear horario». Si había citas, toca «Avisar a los pacientes»: a cada uno le llega su enlace para elegir otro horario, y quien elige sale de ese día solo. A quien no tiene celular, o no elige, avísale tú.',
                 ],
                 [
                     'question' => '¿Cómo marco que llegó?',

@@ -81,7 +81,7 @@ class ClosedDayNoticesTest extends TestCase
 
         $text = app(WhatsAppOutbox::class)->render($lucia->messages()->pending()->sole());
         $this->assertStringStartsWith(
-            "Hola Lucía, te escribimos de Consultorio Sonrisa. El Dr. Luis Ramos no podrá atender el martes 3 de noviembre.\nPor eso tenemos que cambiar tu cita de limpieza dental del martes 3 de noviembre a las ".Dates::time('10:00').'. Elige el horario que te quede mejor aquí, con un toque:',
+            "Hola Lucía, te escribimos de Consultorio Sonrisa. El Dr. Luis Ramos no podrá atender el martes 3 de noviembre.\nPor eso tenemos que cambiar tu cita de limpieza dental del martes 3 de noviembre a las ".Dates::time('10:00').' Elige el horario que te quede mejor aquí, con un toque:',
             $text,
         );
         // El enlace abre directo "Cambiar el horario".
@@ -167,11 +167,11 @@ class ClosedDayNoticesTest extends TestCase
 
         Livewire::test(ManageScheduleBlocks::class)
             ->mountAction(TestAction::make('notifyPatients')->table($block))
-            ->assertMountedActionModalSee(['Lucía Prueba', '(ya se le pidió elegir otro)', 'Bruno Prueba', '(sin celular: hay que llamarlo)', 'Diego Prueba'])
+            ->assertMountedActionModalSee(['Lucía Prueba', '(ya se le pidió elegir otro)', 'Bruno Prueba', '(sin celular: avísale tú)', 'Diego Prueba'])
             ->callMountedAction();
 
         $notice = $this->lastNotification();
-        $this->assertSame(['1 aviso listo en Avisos', 'Cada uno lleva su enlace para elegir otro horario. Quien elija, sale de este día solo y a recepción le llega el aviso. Sin celular, hay que llamar a Bruno Prueba.'], [$notice['title'], $notice['body']]);
+        $this->assertSame(['1 aviso listo en Avisos', 'Cada uno lleva su enlace para elegir otro horario. Quien elija, sale de este día solo y a recepción le llega el aviso. Sin celular, avísale tú a Bruno Prueba.'], [$notice['title'], $notice['body']]);
         $this->assertSame(1, WhatsappMessage::query()->where('appointment_id', $asked->id)->count());
         $this->assertSame([], $this->pendingNotices($withoutPhone));
     }
@@ -192,7 +192,7 @@ class ClosedDayNoticesTest extends TestCase
         $this->visit('Bruno', '2026-11-03 11:00', ['patient_id' => Patient::factory()->create(['first_name' => 'Bruno', 'last_name' => 'Prueba', 'account_id' => null])->id]);
         $notify();
         $notice = $this->lastNotification();
-        $this->assertSame(['No se preparó ningún aviso', 'Sin celular, hay que llamar a Bruno Prueba.'], [$notice['title'], $notice['body']]);
+        $this->assertSame(['No se preparó ningún aviso', 'Sin celular, avísale tú a Bruno Prueba.'], [$notice['title'], $notice['body']]);
     }
 
     public function test_who_moved_to_a_day_that_also_closes_is_asked_again(): void
@@ -242,7 +242,7 @@ class ClosedDayNoticesTest extends TestCase
     public function test_the_reason_says_who_does_not_attend_and_when(): void
     {
         $this->assertSame(
-            'El Dr. Luis Ramos no podrá atender el martes 3 de noviembre de '.Dates::time('15:00').' a '.Dates::time('19:00').'.',
+            'El Dr. Luis Ramos no podrá atender el martes 3 de noviembre de '.Dates::time('15:00').' a '.Dates::time('19:00'),
             BlockNotices::reason($this->block('2026-11-03 15:00', '2026-11-03 19:00', $this->doctor)),
         );
         $this->assertSame('El consultorio no atenderá del martes 3 al miércoles 4 de noviembre.', BlockNotices::reason($this->block('2026-11-03 00:00', '2026-11-05 00:00')));
