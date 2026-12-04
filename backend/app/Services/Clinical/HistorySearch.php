@@ -502,7 +502,10 @@ final class HistorySearch
         return trim($name.(filled($diagnosis->tooth) ? ' (pieza '.$diagnosis->tooth.')' : ''));
     }
 
-    /** Los datos propios del tratamiento en palabras: "Pieza 36 · Marca Straumann BLT · Lote ST-2291". */
+    /**
+     * Los datos propios del tratamiento en palabras: "Pieza 36 · Marca Straumann BLT · Lote ST-2291". En el orden de
+     * los campos de la ficha y no en el guardado: MySQL reordena las claves del JSON.
+     */
     private static function details(mixed $details): string
     {
         if (! is_array($details)) {
@@ -511,12 +514,12 @@ final class HistorySearch
 
         $fields = ['tooth' => ['label' => 'Pieza', 'type' => 'text']] + array_merge(...array_map(fn (TreatmentKind $kind) => $kind->detailFields(), TreatmentKind::cases()));
 
-        return collect($details)
-            ->map(function (mixed $value, string $key) use ($fields): ?string {
-                $field = $fields[$key] ?? null;
+        return collect($fields)
+            ->map(function (array $field, string $key) use ($details): ?string {
+                $value = $details[$key] ?? null;
 
                 return match (true) {
-                    $field === null, blank($value), $value === false => null,
+                    blank($value), $value === false => null,
                     $field['type'] === 'toggle' => $field['label'],
                     $field['type'] === 'select' => $field['label'].' '.mb_strtolower($field['options'][$value] ?? (string) $value),
                     default => $field['label'].' '.$value.(isset($field['suffix']) ? ' '.$field['suffix'] : ''),

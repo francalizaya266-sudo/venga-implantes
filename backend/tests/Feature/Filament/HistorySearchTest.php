@@ -51,7 +51,8 @@ class HistorySearchTest extends TestCase
 
     public function test_a_tooth_brings_its_diagnosis_its_plan_and_what_was_done_newest_first(): void
     {
-        $filling = $this->visit('2026-09-10 10:00', ['procedures' => 'Resina en oclusal, sin complicaciones.', 'procedure_details' => ['tooth' => '36', 'surfaces' => 'MO', 'shade' => 'A2']]);
+        // Los datos de la resina guardados en otro orden, como los devuelve MySQL: salen en el de la ficha.
+        $filling = $this->visit('2026-09-10 10:00', ['procedures' => 'Resina en oclusal, sin complicaciones.', 'procedure_details' => ['shade' => 'A2', 'tooth' => '36', 'surfaces' => 'MO']]);
         $evaluation = $this->visit('2026-08-20 10:00', ['clinical_exam' => 'Caries profunda en 36 y 46.']);
         $evaluation->diagnoses()->create(['icd10_code_id' => Icd10Code::where('code', 'K02.1')->value('id'), 'tooth' => '36']);
         $this->visit('2026-10-15 10:00', ['chief_complaint' => 'Control de la presión: 136/80.']);
