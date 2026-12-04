@@ -116,35 +116,7 @@ class TreatmentPlansRelationManager extends RelationManager
                     ->badge(),
             ])
             ->recordAction(fn (TreatmentPlan $record) => auth()->user()->can('update', $record) ? 'edit' : 'view')
-            ->headerActions([
-                // También arma otra opción de un presupuesto («Agregar otra opción»): llega con lo mismo de esa.
-                CreateAction::make()
-                    ->label('Nuevo presupuesto')
-                    ->icon(Heroicon::OutlinedPlus)
-                    ->modalHeading(fn (array $arguments) => $this->optionSource($arguments) ? 'Otra opción para el paciente' : 'Nuevo presupuesto')
-                    ->modalDescription(fn (array $arguments) => ($source = $this->optionSource($arguments))
-                        ? 'Viene con lo mismo de «'.$source->optionTitle().'»: cambia lo que es distinto y ponle un nombre que el paciente entienda. Las opciones se imprimen juntas en una hoja y el paciente firma la que elija.'
-                        : 'Ya vienen los hallazgos en rojo del último odontograma con el precio del catálogo. Ajusta lo que haga falta y guarda.')
-                    ->modalWidth(Width::FiveExtraLarge)
-                    ->modalSubmitActionLabel(fn (array $arguments) => $this->optionSource($arguments) ? 'Guardar opción' : 'Guardar plan')
-                    ->createAnother(false)
-                    ->visible(fn () => auth()->user()->can('updateClinical', $patient))
-                    ->mountUsing(fn (Schema $schema, array $arguments) => ($source = $this->optionSource($arguments)) ? $schema->fill(self::optionData($source)) : $schema->fill())
-                    ->mutateDataUsing(fn (array $data, array $arguments) => [
-                        ...$data,
-                        'doctor_id' => auth()->user()->doctorId(),
-                        'status' => TreatmentPlanStatus::Draft,
-                        ...(($source = $this->optionSource($arguments)) ? [
-                            'option_group' => app(TreatmentPlanService::class)->optionGroup($source),
-                            // Los diagnósticos que justifican cada procedimiento son los mismos.
-                            'consultation_id' => $source->consultation_id,
-                        ] : []),
-                    ])
-                    ->successNotificationTitle(fn (array $arguments) => $this->optionSource($arguments)
-                        ? 'Opción guardada. Al imprimir o enviar el presupuesto salen todas juntas.'
-                        : 'Plan guardado. Imprímelo o envíalo por WhatsApp al paciente.')
-                    ->after(fn (TreatmentPlan $record, CreateAction $action) => self::afterSaving($record, $action->getRawData()['companion_patient_id'] ?? null)),
-            ])
+            ->headerActions([$this->createAction($patient)])
             ->recordActions([
                 EditAction::make()
                     ->modalHeading('Plan de tratamiento')
@@ -180,6 +152,37 @@ class TreatmentPlansRelationManager extends RelationManager
             ])
             ->emptyStateHeading('Sin planes de tratamiento')
             ->emptyStateDescription('Toca "Nuevo plan": se arma solo con lo que está en rojo en el odontograma.');
+    }
+
+    /** «Nuevo presupuesto»; también arma otra opción de uno («Agregar otra opción»), que llega con lo mismo de ese. */
+    private function createAction(Patient $patient): CreateAction
+    {
+        return CreateAction::make()
+            ->label('Nuevo presupuesto')
+            ->icon(Heroicon::OutlinedPlus)
+            ->modalHeading(fn (array $arguments) => $this->optionSource($arguments) ? 'Otra opción para el paciente' : 'Nuevo presupuesto')
+            ->modalDescription(fn (array $arguments) => ($source = $this->optionSource($arguments))
+                ? 'Viene con lo mismo de «'.$source->optionTitle().'»: cambia lo que es distinto y ponle un nombre que el paciente entienda. Las opciones se imprimen juntas en una hoja y el paciente firma la que elija.'
+                : 'Ya vienen los hallazgos en rojo del último odontograma con el precio del catálogo. Ajusta lo que haga falta y guarda.')
+            ->modalWidth(Width::FiveExtraLarge)
+            ->modalSubmitActionLabel(fn (array $arguments) => $this->optionSource($arguments) ? 'Guardar opción' : 'Guardar plan')
+            ->createAnother(false)
+            ->visible(fn () => auth()->user()->can('updateClinical', $patient))
+            ->mountUsing(fn (Schema $schema, array $arguments) => ($source = $this->optionSource($arguments)) ? $schema->fill(self::optionData($source)) : $schema->fill())
+            ->mutateDataUsing(fn (array $data, array $arguments) => [
+                ...$data,
+                'doctor_id' => auth()->user()->doctorId(),
+                'status' => TreatmentPlanStatus::Draft,
+                ...(($source = $this->optionSource($arguments)) ? [
+                    'option_group' => app(TreatmentPlanService::class)->optionGroup($source),
+                    // Los diagnósticos que justifican cada procedimiento son los mismos.
+                    'consultation_id' => $source->consultation_id,
+                ] : []),
+            ])
+            ->successNotificationTitle(fn (array $arguments) => $this->optionSource($arguments)
+                ? 'Opción guardada. Al imprimir o enviar el presupuesto salen todas juntas.'
+                : 'Plan guardado. Imprímelo o envíalo por WhatsApp al paciente.')
+            ->after(fn (TreatmentPlan $record, CreateAction $action) => self::afterSaving($record, $action->getRawData()['companion_patient_id'] ?? null));
     }
 
     public static function printUrl(TreatmentPlan $plan): string
