@@ -47,6 +47,10 @@ final class TomographyLinkAction
                         ->maxLength(255),
                     DatePicker::make('taken_at')
                         ->label('Fecha')
+                        ->native(false)
+                        ->displayFormat('d/m/Y')
+                        ->firstDayOfWeek(1)
+                        ->closeOnDateSelection()
                         ->default(today())
                         ->maxDate(today())
                         ->required(),
