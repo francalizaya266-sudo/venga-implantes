@@ -10,7 +10,11 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-/** Radiografía, foto clínica o documento adjunto (disco privado). */
+/**
+ * Radiografía, foto clínica o documento adjunto (disco privado).
+ *
+ * @property ClinicalFileType $type
+ */
 #[Fillable(['patient_id', 'consultation_id', 'type', 'title', 'disk', 'path', 'mime_type', 'size_bytes', 'taken_at', 'uploaded_by_user_id'])]
 class ClinicalFile extends Model
 {

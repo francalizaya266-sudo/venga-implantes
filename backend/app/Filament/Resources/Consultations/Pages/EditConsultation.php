@@ -6,6 +6,7 @@ use App\Enums\DiagnosisType;
 use App\Enums\VisitType;
 use App\Exceptions\ClinicalException;
 use App\Filament\Actions\EditMedicalBackgroundAction;
+use App\Filament\Actions\HistorySearchAction;
 use App\Filament\Actions\PatientDocumentAction;
 use App\Filament\Actions\SendToLabAction;
 use App\Filament\Actions\SignConsentAction;
@@ -16,6 +17,7 @@ use App\Filament\Support\Notify;
 use App\Filament\Support\VisitCloseOut;
 use App\Models\ClinicalTemplate;
 use App\Models\Consultation;
+use App\Models\Patient;
 use App\Models\Supply;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\PrescriptionService;
@@ -172,6 +174,12 @@ class EditConsultation extends EditRecord
     public function patientDocumentAction(): Action
     {
         return PatientDocumentAction::make(fn () => $this->getConsultation());
+    }
+
+    /** Lo de una pieza, un medicamento o un tratamiento en toda su historia, sin salir de la atención. */
+    public function historySearchAction(): Action
+    {
+        return HistorySearchAction::make(fn () => Patient::query()->findOrFail($this->getConsultation()->patient_id));
     }
 
     /** Lo que sale al laboratorio en esta atención (la corona, la prótesis): se anota sin salir de ella. */

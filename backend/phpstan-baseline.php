@@ -3996,11 +3996,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cannot access property $value on string.',
-    'count' => 4,
-    'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Parameter #1 $callback of method Illuminate\\Database\\Eloquent\\Collection<int,Illuminate\\Database\\Eloquent\\Model>::map() expects callable(Illuminate\\Database\\Eloquent\\Model, int): string, Closure(App\\Models\\OdontogramEntry): string given.',
     'count' => 1,
     'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
@@ -5736,16 +5731,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Result of && is always false.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Strict comparison using === between string and App\\Enums\\ToothState::Bad will always evaluate to false.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$code.',
     'count' => 3,
     'path' => __DIR__.'/app/Services/Clinical/OdontogramSuggestions.php',
@@ -5782,16 +5767,6 @@ $ignoreErrors[] = [
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Parameter #1 $patient of method App\\Services\\Clinical\\TreatmentPlanService::workableItems() expects App\\Models\\Patient, Illuminate\\Database\\Eloquent\\Model|null given.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramSuggestions.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Strict comparison using !== between array{array{\'K08.1\', \'implante\'}} and null will always evaluate to true.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramSuggestions.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Strict comparison using === between string and App\\Enums\\ToothState::Bad will always evaluate to false.',
     'count' => 1,
     'path' => __DIR__.'/app/Services/Clinical/OdontogramSuggestions.php',
 ];

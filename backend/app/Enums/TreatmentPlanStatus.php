@@ -27,6 +27,17 @@ enum TreatmentPlanStatus: string implements HasColor, HasLabel
         };
     }
 
+    /** En qué va, dicho solo: "Presupuesto presentado", "Plan aceptado", "Plan en tratamiento", "Plan terminado". */
+    public function stage(): string
+    {
+        return match ($this) {
+            self::Draft, self::Proposed, self::Accepted => $this->getLabel(),
+            self::InProgress => 'Plan en tratamiento',
+            self::Completed => 'Plan terminado',
+            self::Cancelled => 'Plan cancelado',
+        };
+    }
+
     public function getColor(): string
     {
         return match ($this) {

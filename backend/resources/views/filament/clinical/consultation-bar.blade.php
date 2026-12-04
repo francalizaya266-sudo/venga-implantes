@@ -112,6 +112,7 @@
                 <x-filament::button size="xs" color="gray" icon="heroicon-o-document-duplicate" tooltip="Usar plantilla" aria-label="Usar plantilla" wire:click="mountAction('template')"><span class="cb-tool-label">Plantilla</span></x-filament::button>
                 @if ($historyUrl)
                     <x-filament::button size="xs" color="gray" icon="heroicon-o-folder-open" tooltip="Historia clínica (se abre en otra pestaña)" tag="a" :href="$historyUrl" aria-label="Historia clínica" target="_blank"><span class="cb-tool-label">Historia</span></x-filament::button>
+                    <x-filament::button size="xs" color="gray" icon="heroicon-o-magnifying-glass" tooltip="Buscar en su historia: una pieza, un medicamento, un tratamiento" aria-label="Buscar en su historia" wire:click="mountAction('historySearch')"><span class="cb-tool-label">Buscar</span></x-filament::button>
                 @endif
                 @if ($presentUrl)
                     <x-filament::button size="xs" color="gray" icon="heroicon-o-tv" tooltip="Mostrar al paciente: su odontograma, fotos y plan, sin notas internas (se abre en otra pestaña)" tag="a" :href="$presentUrl" aria-label="Mostrar al paciente" target="_blank"><span class="cb-tool-label">Mostrar</span></x-filament::button>
@@ -130,6 +131,7 @@
                     <x-filament::dropdown.list.item icon="heroicon-o-document-text" wire:click="mountAction('patientDocument')">Documento para el paciente</x-filament::dropdown.list.item>
                     @if ($historyUrl)
                         <x-filament::dropdown.list.item icon="heroicon-o-folder-open" tag="a" :href="$historyUrl" target="_blank">Historia clínica</x-filament::dropdown.list.item>
+                        <x-filament::dropdown.list.item icon="heroicon-o-magnifying-glass" wire:click="mountAction('historySearch')">Buscar en su historia</x-filament::dropdown.list.item>
                     @endif
                     @if ($presentUrl)
                         <x-filament::dropdown.list.item icon="heroicon-o-tv" tag="a" :href="$presentUrl" target="_blank">Mostrar al paciente</x-filament::dropdown.list.item>

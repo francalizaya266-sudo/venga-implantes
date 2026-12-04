@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Patients\Pages;
 
 use App\Enums\Sex;
+use App\Filament\Actions\HistorySearchAction;
 use App\Filament\Resources\Consultations\Pages\ListConsultations;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Resources\Patients\RelationManagers\ClinicalFilesRelationManager;
@@ -120,6 +121,7 @@ class ViewClinicalRecord extends ViewRecord
 
         return [
             ListConsultations::withoutAppointmentAction($patient),
+            HistorySearchAction::make(fn () => $patient),
             Action::make('print')
                 ->label('Imprimir (PDF)')
                 ->icon(Heroicon::OutlinedPrinter)
