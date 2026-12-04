@@ -48,15 +48,22 @@ final class PatientSummary
      */
     public static function viewData(Patient $patient, User $user, mixed $livewire = null, bool $withWhatsapp = true, bool $withProfile = false): array
     {
-        $withActions = $livewire !== null && in_array(HasPatientSummaryActions::class, class_uses_recursive($livewire), true);
+        $withActions = self::hasActions($livewire);
         $step = self::nextStep($patient, $user, $withActions);
         $contact = $withProfile ? null : self::contact($patient);
 
         return [
             'step' => $step,
-            'chips' => self::chips($patient, $user, $withActions, $step['key'] ?? null, withPreferences: ! $withProfile),
+            // En la ficha, el saldo, las citas y el plan van en sus tarjetas (PatientCards), bajo la alerta médica.
+            'chips' => self::chips($patient, $user, $withActions, $step['key'] ?? null, withPreferences: ! $withProfile, withCards: $withProfile),
             'contact' => $contact && ! $withWhatsapp ? [...$contact, 'whatsapp' => null] : $contact,
         ];
+    }
+
+    /** La página tiene las ventanas del resumen (cobrar, devolver, saludar): sus botones las abren ahí mismo. */
+    public static function hasActions(mixed $livewire): bool
+    {
+        return $livewire !== null && in_array(HasPatientSummaryActions::class, class_uses_recursive($livewire), true);
     }
 
     /**
@@ -154,15 +161,16 @@ final class PatientSummary
 
     /**
      * Las etiquetas, sin repetir lo que ya dice el siguiente paso. Sin las preferencias (cuándo suele venir, cómo
-     * paga, cómo nos encontró), quedan solo las del estado: la ficha las muestra en su perfil.
+     * paga, cómo nos encontró), quedan solo las del estado: la ficha las muestra en su perfil. Con las tarjetas
+     * ($withCards), tampoco el saldo, las citas ni el plan: van en ellas.
      *
      * @return list<Chip>
      */
-    public static function chips(Patient $patient, User $user, bool $withActions = false, ?string $step = null, bool $withPreferences = true): array
+    public static function chips(Patient $patient, User $user, bool $withActions = false, ?string $step = null, bool $withPreferences = true, bool $withCards = false): array
     {
         $insights = app(PatientInsights::class);
         $seesMoney = $user->can('viewAny', Charge::class);
-        $next = AppointmentResource::getEloquentQuery()
+        $next = $withCards ? null : AppointmentResource::getEloquentQuery()
             ->whereBelongsTo($patient)
             ->where('ends_at', '>', now())
             ->whereIn('status', AppointmentStatus::changeable())
@@ -170,10 +178,10 @@ final class PatientSummary
             ->first();
 
         return array_map(fn (array $chip) => $chip + ['action' => null], array_values(array_filter([
-            $seesMoney ? self::balance($patient, $insights, $withActions && $user->can('create', Payment::class)) : null,
-            self::nextVisit($patient, $next),
-            $next === null ? self::lastVisit($patient, $insights, $step) : null,
-            self::plan($patient, $user, $step),
+            $seesMoney && ! $withCards ? self::balance($patient, $insights, $withActions && $user->can('create', Payment::class)) : null,
+            $withCards ? null : self::nextVisit($patient, $next),
+            $next === null && ! $withCards ? self::lastVisit($patient, $insights, $step) : null,
+            $withCards ? null : self::plan($patient, $user, $step),
             self::labWork($patient, $user),
             self::noShows($patient, $insights),
             self::birthday($patient, $withActions),

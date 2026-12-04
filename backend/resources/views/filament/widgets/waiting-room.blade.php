@@ -18,7 +18,8 @@
 
         @forelse ($patients as $patient)
             <a href="{{ $patient['url'] }}" class="dash-waiting">
-                <span>
+                <span class="pt-avatar" aria-hidden="true">{{ \App\Support\Initials::of($patient['name']) }}</span>
+                <span class="dash-waiting-text">
                     <strong>{{ $patient['name'] }}</strong>
                     <small>{{ $patient['detail'] }}</small>
                 </span>

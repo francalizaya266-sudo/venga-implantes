@@ -3,9 +3,13 @@
         <x-filament::section heading="Tu próximo paciente" icon="heroicon-o-user">
             @if ($next)
                 <div class="dash-next">
+                    <span class="pt-avatar is-large" aria-hidden="true">{{ $next['initials'] }}</span>
                     <div class="dash-next-main">
                         <p class="dash-next-name"><time>{{ $next['time'] }}</time> {{ $next['name'] }}@if ($next['age'])<span> · {{ $next['age'] }}</span>@endif</p>
                         <p class="dash-next-reason">{{ $next['reason'] }}</p>
+                        @if ($next['sessions'])
+                            <x-plan-bar :segments="$next['sessions']['segments']" :label="$next['sessions']['label'].($next['sessions']['step'] ? ' · hoy: '.$next['sessions']['step'] : '')" class="dash-next-bar" />
+                        @endif
                         <x-filament::badge :color="$next['stateColor']" icon="heroicon-m-clock">{{ $next['state'] }}</x-filament::badge>
                     </div>
                     <div class="dash-next-actions">

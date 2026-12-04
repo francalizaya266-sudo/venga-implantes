@@ -18,6 +18,7 @@ use App\Models\Treatment;
 use App\Models\User;
 use App\Services\Dashboard\OpenDays;
 use App\Support\Dates;
+use App\Support\Initials;
 use App\Support\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -110,6 +111,8 @@ class TodayAppointments extends TableWidget
                         // Arriba, el nombre y a continuación el estado y los avisos; si no entran, bajan debajo del nombre.
                         Split::make([
                             TextColumn::make('patient.full_name')
+                                // La inicial en un círculo, para encontrar a cada uno de un vistazo.
+                                ->prefix(fn (?string $state) => Initials::avatar($state ?? ''))
                                 ->weight(FontWeight::SemiBold)
                                 ->wrap()
                                 ->lineClamp(2)

@@ -8,8 +8,10 @@ use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Consultations\Pages\EditConsultation;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Resources\TreatmentPlans\TreatmentPlanResource;
+use App\Filament\Support\PatientCards;
 use App\Filament\Support\PatientSummary;
 use App\Models\Appointment;
+use App\Models\Charge;
 use App\Models\Doctor;
 use App\Models\Patient;
 use App\Models\Treatment;
@@ -105,6 +107,37 @@ class PlanProgressOnScreenTest extends TestCase
         $this->assertSame('Plan: 1 de 3 hechos · 1 en curso', $chip['label']);
         $this->assertSame('gray', $chip['color']);
         $this->assertSame(TreatmentPlanResource::getUrl('view', ['record' => $plan]), $chip['url']);
+    }
+
+    public function test_the_patient_file_shows_its_cards_with_the_plan_bar_the_balance_and_the_visits(): void
+    {
+        [$doctor, $plan] = $this->planInCourse();
+        $endodontics = $plan->items()->firstWhere('description', 'Endodoncia');
+        Appointment::factory()->for($doctor)->for($this->treatment('endodoncia'))->for($plan->patient)->at('2026-11-09 10:00')->confirmed()->create(['treatment_plan_item_id' => $endodontics->id]);
+
+        $this->actingAs($doctor->user);
+        $cards = collect(PatientCards::for($plan->patient, $doctor->user))->keyBy('key');
+
+        // El plan: un tramo por procedimiento (hecho, en curso, por hacer) y en qué está, con su paso.
+        $this->assertSame('1 de 3 hechos', $cards['plan']['value']);
+        $this->assertSame(['current', 'done', 'todo'], $cards['plan']['bar']);
+        $this->assertSame('En curso: Endodoncia · pieza 36, paso 3 de 4: Sellado', $cards['plan']['detail']);
+        $this->assertSame('Ver plan', $cards['plan']['link']['label']);
+
+        // La próxima cita es la segunda sesión: su barra y el paso que toca.
+        $this->assertSame('Lun. 9 nov. · 10:00', $cards['next']['value']);
+        $this->assertSame(['done', 'current'], $cards['next']['bar']);
+        $this->assertSame('Endodoncia · pieza 36 · Sesión 2 de 2 · Sellado', $cards['next']['detail']);
+        $this->assertSame(['last'], array_values(array_diff($cards->keys()->all(), ['plan', 'next', 'balance'])));
+
+        // Recepción ve el saldo con "Cobrar" y el plan sin la pieza.
+        $reception = User::factory()->reception()->create();
+        Charge::factory()->for($plan->patient)->create(['amount' => 600]);
+        $this->actingAs($reception);
+        $cards = collect(PatientCards::for($plan->patient->fresh(), $reception, withActions: true))->keyBy('key');
+
+        $this->assertSame(['Debe S/ 600.00', 'danger', 'Cobrar'], [$cards['balance']['value'], $cards['balance']['tone'], $cards['balance']['link']['label']]);
+        $this->assertSame('En curso: Endodoncia, paso 3 de 4: Sellado', $cards['plan']['detail']);
     }
 
     public function test_the_patient_page_warns_when_the_plan_has_work_left_and_no_visit_ahead(): void

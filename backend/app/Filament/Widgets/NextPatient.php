@@ -12,10 +12,13 @@ use App\Filament\Support\ClinicalAlerts;
 use App\Filament\Support\VisitFlags;
 use App\Models\Appointment;
 use App\Models\LabOrder;
+use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Services\Clinical\ConsentService;
 use App\Services\Dashboard\DoctorDay;
 use App\Support\Dates;
+use App\Support\Initials;
+use App\Support\PlanBar;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -85,6 +88,10 @@ class NextPatient extends Widget implements HasActions, HasSchemas
     private function nextData(DoctorDay $day, Appointment $appointment): array
     {
         $patient = $appointment->patient;
+        /** @var TreatmentPlanItem|null $item */
+        $item = $appointment->planItem;
+        // Si es una sesión de su plan: la barra de sus sesiones y el paso de hoy ("Sesión 2 de 3 · Pilar").
+        $sessions = PlanBar::forVisit($item);
         $last = $day->lastVisit($appointment);
         $waiting = $appointment->waitingMinutes();
         $inChairSince = self::inChairSince($appointment);
@@ -92,9 +99,15 @@ class NextPatient extends Widget implements HasActions, HasSchemas
         $late = (int) $appointment->starts_at->diffInMinutes(now());
         $late = $waiting === null && $inChairSince === null && $late >= 5 ? $late : null;
 
+        $summary = $this->summary($appointment);
+
         return [
             'id' => $appointment->getKey(),
-            ...$this->summary($appointment),
+            ...$summary,
+            // La sesión ya la dice la barra.
+            ...($sessions && $item ? ['reason' => $item->label()] : []),
+            'sessions' => $sessions,
+            'initials' => Initials::of($summary['name']),
             'age' => $patient->age !== null ? $patient->age.($patient->age === 1 ? ' año' : ' años') : null,
             'state' => match (true) {
                 // Recepción ya lo pasó al sillón: falta que el doctor abra su atención.

@@ -85,6 +85,10 @@
         <dl>
             <dt>Tratamiento</dt>
             <dd>{{ $appointment->treatment->name }}</dd>
+            @if ($sessions)
+                <dt>Avance</dt>
+                <dd><x-plan-bar :segments="$sessions['segments']" :label="$sessions['label'].($sessions['step'] ? ' · '.$sessions['step'] : '')" class="appt-panel-bar" /></dd>
+            @endif
             <dt>Duración</dt>
             <dd>{{ $length }}</dd>
             <dt>Doctor</dt>

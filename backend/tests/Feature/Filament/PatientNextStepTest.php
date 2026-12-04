@@ -127,7 +127,7 @@ class PatientNextStepTest extends TestCase
         $this->get(PatientResource::getUrl('view', ['record' => $implanted]))
             ->assertOk()
             ->assertDontSee('Le toca su')
-            ->assertSee('Última visita hace 8 meses');
+            ->assertSeeInOrder(['Última atención', '2 de marzo', 'hace 8 meses']);
 
         $insights = app(PatientInsights::class);
         $this->assertFalse($insights->checkup($bracesRecent)['due']);
@@ -188,8 +188,9 @@ class PatientNextStepTest extends TestCase
         Payment::factory()->for($patient)->create(['method' => PaymentMethod::Plin, 'amount' => 10]);
         $this->actingAs(User::factory()->reception()->create());
 
+        // En su tarjeta: el saldo en grande, la cuota vencida y "Cobrar", que abre el cobro ahí mismo.
         Livewire::test(ViewPatient::class, ['record' => $patient->getRouteKey()])
-            ->assertSee('Debe S/ 240.00 · cuota vencida el 2 oct.')
+            ->assertSeeInOrder(['Saldo', 'Debe S/ 240.00', 'Cuota vencida el 2 de octubre', 'Cobrar'])
             ->call('mountAction', 'collectPayment')
             ->assertSchemaStateSet(['amount' => 240.0, 'method' => PaymentMethod::Plin]);
     }
@@ -239,13 +240,17 @@ class PatientNextStepTest extends TestCase
             ->assertTableColumnStateSet('flags', ['Pidió cambio', 'Faltó 2 de 2', 'Sesión 2 de 3'], $today);
         Livewire::test(Agenda::class)
             ->assertSee(['Pidió cambio', 'Faltó 2 de 2', 'Endodoncia · sesión 2 de 3'])
-            ->assertDontSee('Alerta médica');
+            ->assertDontSee('Alerta médica')
+            // En el panel de la cita, la barra de sus sesiones con el paso que toca.
+            ->mountAction('appointment', ['id' => $today->id])
+            ->assertMountedActionModalSee(['Avance', 'Sesión 2 de 3 · Limpieza de los conductos']);
 
         $this->actingAs($doctor->user);
         Livewire::test(Agenda::class)
             ->assertSee(['Alerta médica', 'title="Alergia: Penicilina"'], escape: false);
+        // Qué es y, en su barra, la sesión de hoy y su paso.
         Livewire::test(NextPatient::class)
-            ->assertSee('Endodoncia · pieza 46 · sesión 2 de 3');
+            ->assertSeeInOrder(['Endodoncia · pieza 46', 'Sesión 2 de 3 · hoy: Limpieza de los conductos']);
     }
 
     public function test_each_booked_session_of_the_same_procedure_says_which_one_it_is(): void

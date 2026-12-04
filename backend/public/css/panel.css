@@ -2819,3 +2819,57 @@ a.ap-visit:hover { background: var(--gray-50); }
     .fi-simple-layout:has(> .auth-aside) .fi-simple-main { box-shadow: var(--app-card-shadow); }
 }
 .dark .fi-simple-layout:has(> .auth-aside) { background: var(--app-bg); }
+
+/* ---------- La ficha en tarjetas y la barra de avance del plan ---------- */
+/* La barra (x-plan-bar): un tramo por procedimiento o por sesión. Hecho en azul, en curso o el de hoy en celeste, por hacer en gris. */
+.plan-bar { display: inline-flex; align-items: center; gap: .6rem; min-width: 0; }
+.plan-bar-track { display: flex; flex: 1 1 auto; gap: 3px; min-width: 3rem; }
+.plan-bar-track i { flex: 1 1 0; min-width: .5rem; height: .4rem; border-radius: 999px; background: var(--gray-200); }
+.plan-bar-track i.is-done { background: var(--primary-600); }
+.plan-bar-track i.is-current { background: repeating-linear-gradient(135deg, var(--primary-300) 0 4px, var(--primary-200) 4px 8px); box-shadow: inset 0 0 0 1px var(--primary-400); }
+.plan-bar-label { flex: none; font-size: .8125rem; font-weight: 600; color: var(--gray-700); white-space: nowrap; }
+.dark .plan-bar-track i { background: rgb(255 255 255 / .12); }
+.dark .plan-bar-track i.is-done { background: var(--primary-400); }
+.dark .plan-bar-track i.is-current { background: repeating-linear-gradient(135deg, rgb(96 165 250 / .55) 0 4px, rgb(96 165 250 / .3) 4px 8px); box-shadow: none; }
+.dark .plan-bar-label { color: var(--gray-300); }
+
+.pt-cards { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; }
+.pt-card { display: flex; flex-direction: column; gap: .3rem; min-width: 0; padding: .9rem 1rem 1rem; border-radius: 1rem; background: #fff; box-shadow: var(--app-card-shadow); }
+.pt-card-title { display: flex; align-items: center; gap: .4rem; margin: 0; font-size: .8125rem; font-weight: 600; color: var(--gray-500); }
+.pt-card-icon { width: 1rem; height: 1rem; flex: none; color: var(--gray-400); }
+.pt-card-value { margin: 0; font-family: var(--display); font-size: 1.375rem; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--app-ink); overflow-wrap: anywhere; }
+.pt-card.is-danger .pt-card-value { color: var(--danger-600); }
+.pt-card.is-success .pt-card-value { color: var(--success-700); }
+.pt-card.is-info .pt-card-value { color: var(--primary-700); }
+.pt-card.is-warning .pt-card-value { color: var(--warning-700); }
+.pt-card-bar { display: flex; margin: .2rem 0 .1rem; }
+.pt-card-detail { margin: 0; font-size: .8125rem; line-height: 1.45; color: var(--gray-600); }
+.pt-card-note { display: flex; align-items: flex-start; gap: .3rem; margin: 0; font-size: .8125rem; font-weight: 600; line-height: 1.4; color: var(--warning-700); }
+.pt-card-note-icon { width: 1rem; height: 1rem; flex: none; margin-top: .05rem; }
+.pt-card-foot { display: flex; margin-top: auto; padding-top: .45rem; }
+.dark .pt-card { background: var(--gray-900); box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .pt-card-title { color: var(--gray-400); }
+.dark .pt-card-icon { color: var(--gray-500); }
+.dark .pt-card.is-danger .pt-card-value { color: var(--danger-400); }
+.dark .pt-card.is-success .pt-card-value { color: var(--success-400); }
+.dark .pt-card.is-info .pt-card-value { color: var(--primary-300); }
+.dark .pt-card.is-warning .pt-card-value { color: var(--warning-400); }
+.dark .pt-card-detail { color: var(--gray-400); }
+.dark .pt-card-note { color: var(--warning-400); }
+@media (max-width: 40rem) { .pt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; } .pt-card { padding: .75rem .8rem .85rem; } .pt-card-value { font-size: 1.125rem; } }
+/* Sin siguiente paso ni etiquetas (en la ficha, lo demás va en las tarjetas), el resumen no deja un hueco. */
+.fi-grid-col:has(> .fi-sc-component > .pt-summary:not(:has(*))) { display: none; }
+
+/* La inicial del paciente en un círculo (Initials::avatar), delante de su nombre en las listas y en Hoy. */
+.pt-avatar { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; margin-inline-end: .6rem; border-radius: 999px; background: var(--primary-50); color: var(--primary-700); box-shadow: inset 0 0 0 1px var(--primary-100); font-size: .75rem; font-weight: 700; letter-spacing: .02em; line-height: 1; vertical-align: middle; font-variant-numeric: normal; }
+.pt-avatar.is-large { width: 3rem; height: 3rem; margin: 0; font-size: 1rem; }
+.dark .pt-avatar { background: color-mix(in oklab, var(--primary-500) 18%, transparent); color: var(--primary-300); box-shadow: none; }
+.fi-ta-text-item:has(> .pt-avatar) { display: inline-flex; align-items: center; }
+.dash-appt-name .pt-avatar { width: 1.75rem; height: 1.75rem; font-size: .6875rem; }
+.dash-waiting .pt-avatar { margin-inline-end: 0; }
+.dash-waiting-text { flex: 1 1 auto; min-width: 0; }
+.dash-next-main { flex: 1 1 14rem; }
+.dash-next-bar { width: min(100%, 22rem); margin-top: .15rem; }
+.appt-panel-bar { display: flex; width: 100%; }
+/* Con la inicial delante, lo que va debajo del nombre (el DNI) queda alineado con el nombre. */
+.fi-ta-text:has(> .fi-ta-text-item > .pt-avatar) > .fi-ta-text-description { padding-inline-start: 2.6rem; }

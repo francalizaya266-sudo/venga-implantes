@@ -787,7 +787,7 @@ class PatientsAndSetupPanelTest extends TestCase
         $this->actingAs($reception);
 
         // Una sola actividad, con su filtro: ya no hay pestañas de Citas y Pagos que la repitan, y el saldo va
-        // en la etiqueta bajo el nombre. A su lado, la pestaña con su cuenta y los cargos.
+        // en su tarjeta, arriba. A su lado, la pestaña con su cuenta y los cargos.
         $this->get(PatientResource::getUrl('view', ['record' => $patient]))
             ->assertOk()
             ->assertSee(['María Quispe', 'Actividad', 'Cuenta y cargos', 'Limpieza dental · Pendiente', 'Pagó S/ 80.00 · Yape', 'Constancia'])
@@ -816,7 +816,7 @@ class PatientsAndSetupPanelTest extends TestCase
             ->assertDontSee(['Pagó S/ 80.00', 'Cuenta y cargos']);
     }
 
-    public function test_the_patient_file_sums_up_what_matters_in_chips_under_the_name(): void
+    public function test_the_patient_file_sums_up_what_matters_in_cards_and_chips(): void
     {
         $this->freezeMonday();
         $treatment = Treatment::factory()->create(['name' => 'Limpieza dental']);
@@ -833,7 +833,7 @@ class PatientsAndSetupPanelTest extends TestCase
 
         $this->get(PatientResource::getUrl('view', ['record' => $patient]))
             ->assertOk()
-            ->assertSee(['36 años', 'San Isidro', 'Debe S/ 40.00', 'Próxima cita:', '10:00', 'Hoy cumple 36 años', 'Falta: ¿cómo nos encontró?'])
+            ->assertSee(['36 años', 'San Isidro', 'Debe S/ 40.00', 'Próxima cita', '10:00', 'Hoy cumple 36 años', 'Falta: ¿cómo nos encontró?'])
             ->assertSee('https://wa.me/51987654321')
             ->assertSee(PatientResource::getUrl('edit', ['record' => $patient]));
 
@@ -844,7 +844,7 @@ class PatientsAndSetupPanelTest extends TestCase
 
         $this->get(PatientResource::getUrl('view', ['record' => $patient]))
             ->assertOk()
-            ->assertSeeInOrder(['Siguiente paso', 'Le toca su control y limpieza', 'Última visita hace 7 meses', 'Agendar', 'Última visita hace 7 meses', 'Origen: Instagram'])
+            ->assertSeeInOrder(['Siguiente paso', 'Le toca su control y limpieza', 'Última visita hace 7 meses', 'Agendar', 'Última atención', 'Limpieza dental · hace 7 meses', 'Origen: Instagram'])
             ->assertDontSee(['Debe S/ 40.00', 'Falta: ¿cómo nos encontró?']);
     }
 

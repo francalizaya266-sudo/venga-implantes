@@ -26,6 +26,7 @@ use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\ScheduleBlock;
 use App\Models\Treatment;
+use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Services\Agenda\AvailabilityService;
@@ -36,6 +37,7 @@ use App\Services\Clinical\ConsentService;
 use App\Support\Dates;
 use App\Support\Money;
 use App\Support\Phone;
+use App\Support\PlanBar;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -1781,10 +1783,27 @@ class Agenda extends Page
             'patientUrl' => PatientResource::getUrl('view', ['record' => $appointment->patient]),
             'appointmentUrl' => AppointmentResource::getUrl('view', ['record' => $appointment]),
             'series' => $appointment->seriesPosition(),
+            // Si es una sesión de su plan: la barra de sus sesiones y el paso que toca.
+            'sessions' => self::sessionsOf($appointment),
             'block' => $appointment->status->isChangeable() && ! $appointment->ends_at->isPast()
                 ? self::blockOver($appointment, ScheduleBlock::query()->affecting($appointment->doctor, $appointment->starts_at, $appointment->ends_at)->get())
                 : null,
         ];
+    }
+
+    /**
+     * La barra de las sesiones del procedimiento del plan que es esta cita: las hechas, esta y las que faltan.
+     *
+     * @return array{segments: list<'done'|'current'|'todo'>, label: string, step: string|null}|null
+     */
+    private static function sessionsOf(Appointment $appointment): ?array
+    {
+        /** @var TreatmentPlanItem|null $item */
+        $item = $appointment->planItem;
+        /** @var AppointmentStatus $status */
+        $status = $appointment->status;
+
+        return in_array($status, AppointmentStatus::missed(), true) ? null : PlanBar::forVisit($item, attended: $status === AppointmentStatus::Completed);
     }
 
     /**

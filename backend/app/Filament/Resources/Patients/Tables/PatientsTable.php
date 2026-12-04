@@ -8,6 +8,7 @@ use App\Enums\PatientRelationship;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Models\Charge;
 use App\Models\Patient;
+use App\Support\Initials;
 use App\Support\Money;
 use App\Support\Phone;
 use Filament\Actions\Action;
@@ -82,6 +83,8 @@ class PatientsTable
             TextColumn::make('last_name')
                 ->label('Paciente')
                 ->formatStateUsing(fn (Patient $record) => $record->full_name)
+                // La inicial en un círculo, para encontrar a cada uno de un vistazo.
+                ->prefix(fn (Patient $record) => Initials::avatar($record->full_name))
                 ->description(fn (Patient $record) => $record->document_number ? $record->document_type?->getLabel().' '.$record->document_number : null)
                 ->searchable(query: fn (Builder $query, string $search) => $query->search($search))
                 ->sortable(['last_name', 'first_name']),

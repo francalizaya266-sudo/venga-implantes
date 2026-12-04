@@ -15,6 +15,7 @@ use App\Filament\Resources\TreatmentPlans\Tables\TreatmentPlansTable;
 use App\Filament\Resources\TreatmentPlans\TreatmentPlanResource;
 use App\Filament\Support\ClinicalAlerts;
 use App\Filament\Support\PageLayout;
+use App\Filament\Support\PatientCards;
 use App\Filament\Support\PatientSummary;
 use App\Filament\Support\PatientTimeline;
 use App\Models\Charge;
@@ -41,8 +42,9 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\HtmlString;
 
 /**
- * La ficha del paciente. Arriba, el siguiente paso y su estado (saldo, próxima cita, control, laboratorio) y la
- * alerta médica. Debajo, en dos columnas: a la izquierda su perfil (celular y familia, datos y preferencias) y a
+ * La ficha del paciente. Arriba, el siguiente paso con lo demás que hay que saber en etiquetas (laboratorio, faltas,
+ * cumpleaños), la alerta médica y las tarjetas: su plan con la barra de avance, el saldo, la próxima cita y la
+ * última atención. Debajo, en dos columnas: a la izquierda su perfil (celular y familia, datos y preferencias) y a
  * la derecha, en pestañas, lo que pasó (citas, atenciones, pagos y mensajes), su cuenta con los cargos, y sus
  * presupuestos y trabajos de laboratorio. En el celular, una debajo de la otra.
  */
@@ -60,6 +62,15 @@ class PatientInfolist
                 Group::make(fn (Patient $record) => auth()->user()->can('viewClinical', $record) ? array_filter([ClinicalAlerts::callout($record, canComplete: true)]) : [])
                     ->key('clinicalAlert')
                     ->extraAttributes(['class' => 'pt-alert'])
+                    ->columnSpanFull(),
+                // La ficha en tarjetas: su plan con la barra de avance, el saldo, la próxima cita y la última atención.
+                View::make('filament.patients.cards')
+                    ->viewData(fn (Patient $record, $livewire) => ['cards' => PatientCards::for(
+                        $record,
+                        auth()->user(),
+                        PatientSummary::hasActions($livewire),
+                        PatientSummary::nextStep($record, auth()->user(), PatientSummary::hasActions($livewire))['key'] ?? null,
+                    )])
                     ->columnSpanFull(),
                 // Con el menú cerrado o en un monitor grande, el perfil sigue angosto y las pestañas se quedan con el resto.
                 self::profile()
