@@ -1309,9 +1309,68 @@ html.odv-locked :has(.odv.is-expanded) { z-index: 45 !important; }
 .dark .odv-notes textarea { border-color: rgb(255 255 255 / .15); }
 .odv-notes p { font-size: .875rem; white-space: pre-line; color: var(--odv-ink); }
 
+/*
+ * Dibujo o 3D: la misma boca. En 3D el escenario es azul de noche, como "Ver en 3D", para que las piezas resalten; al
+ * lado (abajo, en el celular) la foto de su boca que se elija en la fila de fotos.
+ */
+.odv-views { display: inline-flex; padding: .125rem; border-radius: .5rem; background: var(--odv-fill); }
+.odv-views button { display: inline-flex; align-items: center; gap: .3125rem; min-height: 2rem; padding: .25rem .75rem; border-radius: .375rem; font-size: .8125rem; font-weight: 600; color: var(--odv-soft); transition: background-color 150ms ease, color 150ms ease; }
+.odv-views button[aria-pressed="true"] { color: var(--odv-ink); background: var(--odv-surface); box-shadow: 0 1px 2px rgb(16 41 79 / .12), inset 0 0 0 1px var(--odv-line); }
+.odv-3d { container: odv-3d / inline-size; display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.odv-3d-main { display: grid; gap: .75rem; }
+.odv-3d-stage { position: relative; width: 100%; min-width: 0; aspect-ratio: 16 / 10; min-height: 17rem; max-height: 34rem; border-radius: .875rem; overflow: hidden; background: radial-gradient(120% 95% at 50% 30%, #234a7c 0%, #12305a 48%, #0a1d37 100%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .06); }
+.odv-3d-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: 0; }
+.odv-3d-stage canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--primary-300); }
+.odv-3d-stage canvas.is-dragging { cursor: grabbing; }
+.odv-3d-stage canvas.is-over-tooth { cursor: pointer; }
+.odv-3d-views { position: absolute; top: .625rem; left: .625rem; right: .625rem; display: flex; flex-wrap: wrap; gap: .25rem; pointer-events: none; }
+.odv-3d-views button { pointer-events: auto; min-height: 2rem; padding: .25rem .625rem; border-radius: .5rem; font-size: .8125rem; font-weight: 600; color: rgb(255 255 255 / .85); background: rgb(10 29 55 / .55); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .14); backdrop-filter: blur(6px); }
+.odv-3d-views button[aria-pressed="true"] { color: #0b1f3a; background: #cfe6ff; box-shadow: none; }
+.odv-3d-hint { position: absolute; left: .625rem; right: .625rem; bottom: .625rem; margin: 0; padding: .3125rem .625rem; width: fit-content; max-width: calc(100% - 1.25rem); border-radius: .5rem; font-size: .75rem; color: rgb(255 255 255 / .85); background: rgb(10 29 55 / .55); pointer-events: none; }
+.odv-3d-note { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; text-align: center; font-size: .875rem; color: rgb(255 255 255 / .8); }
+.odv-3d-note[hidden] { display: none; }
+/* La foto: entera, sobre el mismo fondo oscuro, con su fecha y para verla grande. */
+.odv-photo { display: flex; flex-direction: column; min-width: 0; margin: 0; border-radius: .875rem; overflow: hidden; background: #0a1d37; }
+.odv-photo img { flex: 1; min-height: 0; width: 100%; height: 100%; max-height: 22rem; object-fit: contain; background: #0a1d37; }
+.odv-photo figcaption { display: flex; align-items: center; gap: .75rem; padding: .375rem .375rem .375rem .75rem; font-size: .75rem; color: rgb(255 255 255 / .8); background: rgb(255 255 255 / .06); }
+.odv-photo figcaption span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.odv-photo figcaption a { font-weight: 600; color: #cfe6ff; }
+.odv-photo .odv-icon-btn { color: rgb(255 255 255 / .8); }
+.odv-photo .odv-icon-btn:hover { color: #fff; background: rgb(255 255 255 / .12); }
+@container odv-3d (min-width: 40rem) {
+    .odv-3d-main.has-photo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+    .odv-3d-main.has-photo .odv-3d-stage { aspect-ratio: auto; height: 100%; min-height: 20rem; }
+    .odv-3d-main.has-photo .odv-photo img { max-height: none; }
+}
+/* En el celular, las cuatro vistas en una sola fila (la segunda tapaba los dientes de arriba). */
+@container odv-3d (max-width: 28rem) {
+    .odv-3d-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .odv-3d-views button { padding-inline: .25rem; font-size: .75rem; line-height: 1.15; }
+}
+.odv.is-expanded .odv-3d-stage { aspect-ratio: auto; height: max(20rem, calc(100dvh - 19rem)); max-height: none; }
+.odv.is-expanded .odv-photo img { max-height: calc(100dvh - 21rem); }
+/* Las fotos de su boca, en una fila que se desliza; "Agregar foto" abre la cámara o la galería del celular. */
+.odv-photos { display: flex; flex-direction: column; gap: .375rem; min-width: 0; }
+.odv-photos-list { display: flex; gap: .5rem; overflow-x: auto; scrollbar-width: thin; padding-bottom: .125rem; }
+.odv-photo-add, .odv-photo-thumb { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; width: 5.5rem; height: 5.5rem; border-radius: .625rem; overflow: hidden; font-size: .75rem; font-weight: 600; }
+.odv-photo-add { cursor: pointer; color: var(--odv-accent); background: var(--odv-accent-soft); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--odv-accent) 30%, transparent); text-align: center; }
+.odv-photo-add:hover { background: color-mix(in oklab, var(--odv-accent) 14%, transparent); }
+.odv-photo-add:focus-within { box-shadow: inset 0 0 0 2px var(--odv-accent); }
+.odv-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.odv-photo-thumb { justify-content: flex-end; padding: 0; color: #fff; background: var(--odv-fill); box-shadow: inset 0 0 0 1px var(--odv-line); }
+.odv-photo-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.odv-photo-thumb span { position: relative; width: 100%; padding: .125rem .25rem; font-variant-numeric: tabular-nums; background: linear-gradient(transparent, rgb(10 29 55 / .75)); }
+.odv-photo-thumb[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--odv-surface), 0 0 0 4px var(--odv-accent); }
+.odv-photo-error { font-size: .8125rem; color: var(--odv-bad); }
+/* En la ficha de la pieza: lo que su plan tiene pendiente ahí y su cita. */
+.odv-card-work { display: flex; flex-direction: column; gap: .125rem; }
+.odv-card-work .odv-when { font-weight: 600; color: var(--odv-accent); }
+a.odv-treat { text-decoration: none; }
+
 /* En pantallas táctiles, todo lo que se toca mide al menos 44 px. */
 @media (pointer: coarse) {
     .odv-filter, .odv-chip, .odv-btn, .odv-seg button, .odv-sigla, .odv-treat, .odv-link, .odv-item-tooth, .odv-keys summary { min-height: 2.75rem; }
+    .odv-views button, .odv-3d-views button { min-height: 2.75rem; }
     .odv-chip, .odv-filter { padding-inline: .875rem; }
     .odv-icon-btn, .odv-icon-btn.is-small, .odv-omni-clear { width: 2.75rem; height: 2.75rem; }
     .odv-omni { min-height: 3rem; }

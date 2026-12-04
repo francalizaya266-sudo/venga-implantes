@@ -10,6 +10,7 @@ use App\Models\OdontogramEntry;
 use App\Models\Patient;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
+use App\Support\Dates;
 use App\Support\PatientWords;
 use App\Support\Teeth;
 use App\Support\TreatmentSteps;
@@ -22,7 +23,8 @@ use Illuminate\Support\Collection;
  * en las palabras del paciente, como en "Mostrar al paciente".
  *
  * @phpstan-type Finding array{what: string, risk: string|null, fix: string}
- * @phpstan-type Tooth array{n: int, upper: bool, primary: bool, missing: bool, surfaces: array<string, string>, marks: array<string, string>, looks: array<string, string>, crown: string|null, name: string, place: string, findings: list<Finding>, treated: list<string>}
+ * @phpstan-type Visit array{when: string, what: string}
+ * @phpstan-type Tooth array{n: int, upper: bool, primary: bool, missing: bool, surfaces: array<string, string>, marks: array<string, string>, looks: array<string, string>, crown: string|null, name: string, place: string, findings: list<Finding>, treated: list<string>, appointment: Visit|null}
  * @phpstan-type Span array{code: string, state: string, teeth: list<int>}
  * @phpstan-type Implant array{tooth: int, upper: bool, name: string, place: string, current: int|null, done: bool, badge: string|null, steps: list<array{title: string, text: string}>}
  */
@@ -50,6 +52,8 @@ final class Mouth3d
     }
 
     /**
+     * La boca con su último odontograma, lo que se dice de cada pieza y la cita en que se le hace lo que falta.
+     *
      * @return array{dentition: string, hasOdontogram: bool, teeth: list<Tooth>, spans: list<Span>, implant: Implant|null}
      */
     public function for(Patient $patient, ?int $implantTooth = null): array
@@ -59,6 +63,21 @@ final class Mouth3d
             ->latest('id')
             ->with('entries.condition')
             ->first();
+        $mouth = self::of($odontogram, appointments: self::appointments((int) $patient->getKey()));
+
+        return [...$mouth, 'implant' => $this->implant($patient, $mouth['teeth'], $implantTooth)];
+    }
+
+    /**
+     * La boca de un odontograma (la de una atención, o la versión que se mira en la historia), sin el implante paso a
+     * paso: es la vista "3D" del odontograma, que se vuelve a armar con cada marca. Sin odontograma, la de un adulto
+     * sana. $appointments trae, por pieza, cuándo es su cita para lo que falta (solo para "Ver en 3D").
+     *
+     * @param  array<int, Visit>  $appointments
+     * @return array{dentition: string, hasOdontogram: bool, teeth: list<Tooth>, spans: list<Span>, implant: null}
+     */
+    public static function of(?Odontogram $odontogram, array $appointments = []): array
+    {
         $dentition = $odontogram->dentition ?? Dentition::Permanent;
         $rows = Teeth::rows($dentition);
         /** @var Collection<int, OdontogramEntry> $entries */
@@ -80,6 +99,7 @@ final class Mouth3d
                 'place' => PatientWords::place($tooth),
                 'findings' => $words[$tooth]['findings'] ?? [],
                 'treated' => $words[$tooth]['treated'] ?? [],
+                'appointment' => $appointments[$tooth] ?? null,
             ])
             ->values()
             ->all();
@@ -89,8 +109,26 @@ final class Mouth3d
             'hasOdontogram' => $odontogram !== null,
             'teeth' => $teeth,
             'spans' => self::spans($entries, $rows),
-            'implant' => $this->implant($patient, $teeth, $implantTooth),
+            'implant' => null,
         ];
+    }
+
+    /**
+     * Por pieza, su próxima cita para lo que su plan tiene pendiente ahí: cuándo, dicho como en sus mensajes ("Mañana,
+     * sábado 5 de diciembre, 11:00 a. m."), y para qué ("Endodoncia"). Si tiene dos cosas con cita, la más cercana.
+     *
+     * @return array<int, Visit>
+     */
+    private static function appointments(int $patientId): array
+    {
+        return collect(app(PlanByTooth::class)->for($patientId))
+            ->map(fn (array $works) => collect($works)->filter(fn (array $work) => $work['appointment'] !== null)->sortBy(fn (array $work) => $work['appointment']['at']->getTimestamp())->first())
+            ->filter()
+            ->map(fn (array $work) => [
+                'when' => Dates::relativeDay($work['appointment']['at'], withDate: true).', '.Dates::time($work['appointment']['at']),
+                'what' => $work['name'],
+            ])
+            ->all();
     }
 
     /**

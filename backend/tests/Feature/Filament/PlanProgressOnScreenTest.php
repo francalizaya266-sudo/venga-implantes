@@ -140,6 +140,22 @@ class PlanProgressOnScreenTest extends TestCase
         $this->assertSame('En curso: Endodoncia, paso 3 de 4: Sellado', $cards['plan']['detail']);
     }
 
+    public function test_the_next_appointment_card_says_how_many_more_are_booked(): void
+    {
+        [$doctor, $plan] = $this->planInCourse();
+        $endodontics = $plan->items()->firstWhere('description', 'Endodoncia');
+        $visit = Appointment::factory()->for($doctor)->for($this->treatment('endodoncia'))->for($plan->patient);
+        $visit->at('2026-11-09 10:00')->confirmed()->create(['treatment_plan_item_id' => $endodontics->id]);
+        $visit->at('2026-11-16 10:00')->create();
+        $visit->at('2026-11-23 10:00')->cancelled()->create();
+        $this->actingAs($doctor->user);
+
+        $cards = collect(PatientCards::for($plan->patient, $doctor->user))->keyBy('key');
+
+        // La cancelada no cuenta: viene una más después de la próxima.
+        $this->assertSame('Endodoncia · pieza 36 · Sesión 2 de 2 · Sellado · y 1 cita más', $cards['next']['detail']);
+    }
+
     public function test_the_patient_page_warns_when_the_plan_has_work_left_and_no_visit_ahead(): void
     {
         [, $plan] = $this->planInCourse();

@@ -6,6 +6,7 @@ use App\Enums\Sex;
 use App\Filament\Actions\HistorySearchAction;
 use App\Filament\Resources\Consultations\Pages\ListConsultations;
 use App\Filament\Resources\Patients\PatientResource;
+use App\Filament\Resources\Patients\RelationManagers\AppointmentsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ClinicalFilesRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ConsentsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ConsultationsRelationManager;
@@ -110,7 +111,8 @@ class ViewClinicalRecord extends ViewRecord
 
     protected function getAllRelationManagers(): array
     {
-        return [ConsultationsRelationManager::class, TreatmentPlansRelationManager::class, ClinicalFilesRelationManager::class, ConsentsRelationManager::class];
+        // Citas después de los planes: los enlaces "Ver en su historia" abren la pestaña de planes por su número (1).
+        return [ConsultationsRelationManager::class, TreatmentPlansRelationManager::class, AppointmentsRelationManager::class, ClinicalFilesRelationManager::class, ConsentsRelationManager::class];
     }
 
     /** "Nueva atención" arriba, en azul: antes había que bajar hasta la pestaña Atenciones para encontrarla. */

@@ -145,11 +145,12 @@ final class PatientCards
     /** @return Card */
     private static function nextVisit(Patient $patient): array
     {
-        /** @var Appointment|null $next */
-        $next = AppointmentResource::getEloquentQuery()
+        $upcoming = AppointmentResource::getEloquentQuery()
             ->whereBelongsTo($patient)
             ->where('ends_at', '>', now())
-            ->whereIn('status', AppointmentStatus::changeable())
+            ->whereIn('status', AppointmentStatus::changeable());
+        /** @var Appointment|null $next */
+        $next = (clone $upcoming)
             ->with(['treatment', 'planItem'])
             ->orderBy('starts_at')
             ->first();
@@ -173,7 +174,7 @@ final class PatientCards
         return [
             ...self::card('next', 'Próxima cita', 'heroicon-m-calendar-days', self::day($startsAt).' · '.$startsAt->format('H:i'), 'info'),
             'bar' => $sessions['segments'] ?? null,
-            'detail' => collect([$item?->label() ?? $treatment?->name, $sessions['label'] ?? null, $sessions['step'] ?? null])->filter()->implode(' · '),
+            'detail' => collect([$item?->label() ?? $treatment?->name, $sessions['label'] ?? null, $sessions['step'] ?? null, self::later($upcoming->count() - 1)])->filter()->implode(' · '),
             'link' => self::link('Ver cita', AppointmentResource::getUrl('view', ['record' => $next])),
         ];
     }
@@ -209,8 +210,18 @@ final class PatientCards
         ];
     }
 
-    /** "Hoy", "Mañana" o "Lun 7 dic". */
-    private static function day(CarbonInterface $date): string
+    /** "y 2 citas más" después de la próxima: están todas en su actividad y en la pestaña Citas de su historia. */
+    private static function later(int $count): ?string
+    {
+        return match (true) {
+            $count < 1 => null,
+            $count === 1 => 'y 1 cita más',
+            default => 'y '.$count.' citas más',
+        };
+    }
+
+    /** "Hoy", "Mañana" o "Lun. 7 dic.": el día de una cita en el panel (también en la ficha de cada pieza del odontograma). */
+    public static function day(CarbonInterface $date): string
     {
         return match (true) {
             $date->isToday() => 'Hoy',

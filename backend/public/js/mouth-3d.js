@@ -1,28 +1,26 @@
 /**
- * "Ver en 3D" (resources/views/filament/patients/mouth-3d.blade.php): la boca del paciente armada con su último
- * odontograma, para girarla delante de él, y su implante paso a paso. Las piezas, la encía y el implante se arman
- * aquí mismo con medidas promedio (no hay modelos para descargar): rojo es lo que hay que tratar, azul lo tratado y el
- * contorno claro, la pieza que falta, como en el odontograma.
+ * La boca del paciente en 3D, armada con su odontograma. Se usa en dos lugares:
+ * - "Ver en 3D" (resources/views/filament/patients/mouth-3d.blade.php): para girarla delante del paciente, con lo que
+ *   tiene cada pieza dicho en sus palabras y su implante paso a paso. Arranca sola al cargar esa página.
+ * - El odontograma de la atención y de la historia (public/js/odontogram.js), en su vista "3D": ahí el doctor toca la
+ *   pieza o la cara y marca lo que ve, y la boca cambia con cada marca (mount() con onTap y update()).
+ * Las piezas, la encía y el implante se arman aquí mismo con medidas promedio (no hay modelos para descargar): rojo es
+ * lo que hay que tratar, azul lo tratado y el contorno claro, la pieza que falta, como en el odontograma.
  *
  * Usa Three.js (public/js/vendor, licencia MIT). Se dibuja solo cuando algo cambia, para no gastar batería.
  */
 import * as THREE from './vendor/three-r187.module.min.js';
 import { GRID, TEETH } from './mouth-3d-teeth.js?v=1';
 
-const data = JSON.parse(document.getElementById('mouth-data').textContent);
-const canvas = document.getElementById('scene');
-const stage = document.getElementById('stage');
-const note = document.getElementById('stage-note');
-const side = document.getElementById('side');
-const ui = {
-    views: document.getElementById('views'),
-    legend: document.getElementById('legend'),
-    hint: document.getElementById('hint'),
-    stepControls: document.getElementById('step-controls'),
-    stepTitle: document.getElementById('step-title'),
-    timeChip: document.getElementById('time-chip'),
-    tabs: [...document.querySelectorAll('[role="tab"]')],
-};
+/** Lo que dibuja (las piezas, sus marcas y lo que se dice de cada una) y dónde: se llenan al montarla (mount). */
+let data = { teeth: [], spans: [], implant: null, hasOdontogram: false };
+let canvas;
+let stage;
+let note;
+let side = null;
+let ui = {};
+/** En el odontograma, el toque va a quien la montó (la ficha de la pieza o el pincel); en "Ver en 3D", al costado. */
+let onTapTooth = null;
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch = window.matchMedia('(pointer: coarse)').matches;
 const { MathUtils } = THREE;
@@ -434,23 +432,42 @@ const gumMaterial = (opacity = 1) => new THREE.MeshPhysicalMaterial({
 const titanium = new THREE.MeshStandardMaterial({ color: '#b7c0ca', metalness: 1, roughness: 0.26 });
 const goldTitanium = new THREE.MeshStandardMaterial({ color: '#d9b96c', metalness: 1, roughness: 0.3 });
 const steel = new THREE.MeshStandardMaterial({ color: '#d9dee5', metalness: 1, roughness: 0.22 });
+// Los brackets y el arco: acero satinado, que de frente no se ve negro como un espejo.
+const bracketSteel = new THREE.MeshStandardMaterial({ color: '#e3e8ee', metalness: 0.72, roughness: 0.3 });
+const archWire = new THREE.MeshStandardMaterial({ color: '#eef1f5', metalness: 0.8, roughness: 0.2 });
+// Las ligas de cada bracket, del color de su estado como en el odontograma: azul si está bien, rojo si hay que tratarlo.
+const ligatures = {
+    good: new THREE.MeshPhysicalMaterial({ color: '#7fa6e8', roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+    bad: new THREE.MeshPhysicalMaterial({ color: '#e24c4c', roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+};
+/** Los materiales que usan muchas piezas a la vez: no se sueltan al rearmar la boca. */
+const SHARED = new Set([titanium, goldTitanium, steel, bracketSteel, archWire, ligatures.good, ligatures.bad]);
 
 /* ---------- Escena, luz y cámara ---------- */
 
 let renderer;
+let environment;
 
-try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-} catch {
-    note.textContent = 'Este equipo no puede mostrar el modelo en 3D. Al costado está lo que tiene cada pieza.';
-    throw new Error('Sin WebGL');
+/** El dibujante, sobre el lienzo de la página. Sin WebGL en el equipo, lo dice en el escenario y no sigue. */
+function makeRenderer(fallback) {
+    try {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    } catch {
+        if (note) {
+            note.textContent = fallback;
+            note.hidden = false;
+        }
+
+        throw new Error('Sin WebGL');
+    }
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.setClearColor(0x000000, 0);
+    environment = studio();
 }
-
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.setClearColor(0x000000, 0);
 
 /** Un estudio de fotos de mentira para los reflejos: arriba una luz grande, a la izquierda otra y a la derecha una suave. */
 function studio() {
@@ -487,8 +504,6 @@ function studio() {
     return texture;
 }
 
-const environment = studio();
-
 function lights(scene) {
     scene.environment = environment;
     scene.environmentIntensity = 0.9;
@@ -507,7 +522,7 @@ const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
 /* ---------- Girar, acercar y mover con el dedo, el mouse o el teclado ---------- */
 
 class Orbit {
-    constructor(element, onInput) {
+    constructor(element, onInput, signal) {
         this.element = element;
         this.onInput = onInput;
         this.goal = { theta: 0, phi: 1.3, radius: 150, target: new THREE.Vector3() };
@@ -516,16 +531,16 @@ class Orbit {
         this.pointers = new Map();
         this.moved = 0;
 
-        element.addEventListener('pointerdown', (event) => this.down(event));
-        element.addEventListener('pointermove', (event) => this.move(event));
-        element.addEventListener('pointerup', (event) => this.up(event));
-        element.addEventListener('pointercancel', (event) => this.up(event, true));
+        element.addEventListener('pointerdown', (event) => this.down(event), { signal });
+        element.addEventListener('pointermove', (event) => this.move(event), { signal });
+        element.addEventListener('pointerup', (event) => this.up(event), { signal });
+        element.addEventListener('pointercancel', (event) => this.up(event, true), { signal });
         element.addEventListener('wheel', (event) => {
             event.preventDefault();
             this.zoom(Math.exp(event.deltaY * 0.0012));
-        }, { passive: false });
-        element.addEventListener('keydown', (event) => this.key(event));
-        element.addEventListener('contextmenu', (event) => event.preventDefault());
+        }, { passive: false, signal });
+        element.addEventListener('keydown', (event) => this.key(event), { signal });
+        element.addEventListener('contextmenu', (event) => event.preventDefault(), { signal });
     }
 
     set(view, instant = false) {
@@ -661,7 +676,8 @@ const ARCH = {
 };
 const OCCLUSION = 0.5;
 const CONTACT = 0.2;
-const allPrimary = data.teeth.length > 0 && data.teeth.every((tooth) => tooth.primary);
+/** Solo dientes de leche: el arco es más chico. Se vuelve a ver con cada odontograma (buildMouth). */
+let allPrimary = false;
 
 /*
  * Cómo se para cada pieza en la boca (posición 1 a 8): inclinación de la corona hacia afuera (+) o hacia adentro (-),
@@ -681,7 +697,8 @@ function archCurve(which) {
     return new THREE.CatmullRomCurve3(points, false, 'centripetal');
 }
 
-const SPAN_CODES = ['protesis_fija', 'protesis_removible', 'protesis_total', 'ortodoncia_fija'];
+const SPAN_CODES = ['protesis_fija', 'protesis_removible', 'protesis_total', 'ortodoncia_fija', 'ortodoncia_removible'];
+const ORTHODONTICS = ['ortodoncia_fija', 'ortodoncia_removible'];
 
 /** Lo que cubre cada pieza: puente, prótesis o brackets, con su estado. */
 function spansByTooth() {
@@ -701,7 +718,7 @@ function spansByTooth() {
 }
 
 const toothMeshes = [];
-const spanOf = spansByTooth();
+let spanOf = new Map();
 
 /** Cómo se ve una pieza según lo que tiene: corona, tinte, brillo, si falta, si está hundida o girada. */
 function lookOf(tooth) {
@@ -709,10 +726,13 @@ function lookOf(tooth) {
     const spans = spanOf.get(tooth.n) ?? [];
     const bad = Object.entries(marks).filter(([, state]) => state === 'bad').map(([code]) => code);
     const good = Object.entries(marks).filter(([, state]) => state === 'good').map(([code]) => code);
-    const spanBad = spans.some((span) => span.state === 'bad' && span.code !== 'ortodoncia_fija');
-    const spanGood = spans.some((span) => span.state === 'good' && span.code !== 'ortodoncia_fija');
+    // Los aparatos de ortodoncia se ven en la pieza (brackets o el arco del removible), sin teñirla.
+    const spanBad = spans.some((span) => span.state === 'bad' && !ORTHODONTICS.includes(span.code));
+    const spanGood = spans.some((span) => span.state === 'good' && !ORTHODONTICS.includes(span.code));
     const prosthesis = spans.some((span) => span.code.startsWith('protesis'));
-    const look = { tint: null, amount: 0, gloss: false, crown: null, fracture: marks.fractura ?? null, missing: tooth.missing, pontic: false, stump: false, sink: 0, lift: 0, turn: 0, scale: 1, brackets: spans.some((span) => span.code === 'ortodoncia_fija') };
+    const fixed = spans.find((span) => span.code === 'ortodoncia_fija');
+    const removable = spans.find((span) => span.code === 'ortodoncia_removible');
+    const look = { tint: null, amount: 0, gloss: false, crown: null, fracture: marks.fractura ?? null, missing: tooth.missing, pontic: false, stump: false, sink: 0, lift: 0, turn: 0, scale: 1, brackets: fixed?.state ?? null, bow: removable?.state ?? null };
 
     // Con el implante ya colocado y sin la corona (pasos 3 y 4 de su plan), se ve la tapita sobre la encía.
     const implant = data.implant;
@@ -756,6 +776,44 @@ function lookOf(tooth) {
 }
 
 /**
+ * Un bracket como los de verdad, pegado a la cara de afuera de la pieza (+z): la base, las aletas de arriba y de abajo
+ * con su ranura en el medio, por donde pasa el arco, y la liga que las abraza, del color de su estado. En userData.slot,
+ * el punto de la ranura por donde pasa el arco.
+ */
+function bracketModel(width, state) {
+    const bracket = new THREE.Group();
+    const height = 2.7;
+    const part = (w, h, d, x, y, z, material = bracketSteel) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+        mesh.position.set(x, y, z);
+        bracket.add(mesh);
+
+        return mesh;
+    };
+
+    part(width + 0.35, height + 0.35, 0.28, 0, 0, 0.14);
+    part(width * 0.5, height * 0.86, 0.72, 0, 0, 0.6);
+    // Las cuatro aletas, dos arriba y dos abajo de la ranura.
+    for (const y of [1, -1]) {
+        for (const x of [1, -1]) {
+            part(width * 0.36, height * 0.3, 1.05, x * width * 0.29, y * height * 0.33, 0.75);
+        }
+    }
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.2, 8, 24), ligatures[state === 'bad' ? 'bad' : 'good']);
+    ring.scale.set(width * 0.5, height * 0.44, 1);
+    ring.position.z = 1.08;
+    bracket.add(ring);
+
+    const slot = new THREE.Object3D();
+    slot.position.z = 1.0;
+    bracket.add(slot);
+    bracket.userData.slot = slot;
+
+    return bracket;
+}
+
+/**
  * Un arco armado hacia arriba (la corona hacia +y, el borde de las piezas en el plano en que se muerden): el de arriba
  * es el mismo, dado vuelta. Cada pieza va en su lugar del arco según su ancho, de la línea del medio hacia atrás, con
  * la inclinación que tiene en la boca.
@@ -786,6 +844,7 @@ function buildArch(which) {
     });
 
     const brackets = [];
+    const bow = [];
 
     for (const tooth of placed) {
         const point = curve.getPointAt(tooth.u);
@@ -846,10 +905,18 @@ function buildArch(which) {
         toothMeshes.push(mesh);
 
         if (tooth.look.brackets && !tooth.look.missing) {
-            const bracket = new THREE.Mesh(new THREE.BoxGeometry(Math.min(3, tooth.md * 0.45), 2.6, 1.1), steel);
-            bracket.position.set(0, tooth.hc * 0.5, (toothShape(tooth.key).side(0, tooth.hc * 0.5, 1) ?? tooth.bl / 2) + 0.5);
+            const bracket = bracketModel(Math.min(3.2, tooth.md * 0.42), tooth.look.brackets);
+            bracket.position.set(0, tooth.hc * 0.5, toothShape(tooth.key).side(0, tooth.hc * 0.5, 1) ?? tooth.bl / 2);
             mesh.add(bracket);
-            brackets.push(bracket);
+            brackets.push(bracket.userData.slot);
+        }
+
+        // El removible: su arco de alambre por delante de las piezas, a la altura del cuello.
+        if (tooth.look.bow && !tooth.look.missing) {
+            const anchor = new THREE.Object3D();
+            anchor.position.set(0, tooth.hc * 0.32, (toothShape(tooth.key).side(0, tooth.hc * 0.32, 1) ?? tooth.bl / 2) + 0.45);
+            mesh.add(anchor);
+            bow.push({ anchor, state: tooth.look.bow });
         }
     }
 
@@ -860,11 +927,18 @@ function buildArch(which) {
         group.add(buildPalate(gum.userData.rim));
     }
 
+    // El arco pasa por la ranura de cada bracket, de una punta del tramo a la otra.
     if (brackets.length > 1) {
         group.updateMatrixWorld(true);
-        const points = brackets.map((bracket) => group.worldToLocal(bracket.getWorldPosition(new THREE.Vector3())));
-        const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 8, 0.32, 8), steel);
-        group.add(wire);
+        const points = brackets.map((slot) => group.worldToLocal(slot.getWorldPosition(new THREE.Vector3())));
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 10, 0.28, 8), archWire));
+    }
+
+    if (bow.length > 1) {
+        group.updateMatrixWorld(true);
+        const points = bow.map(({ anchor }) => group.worldToLocal(anchor.getWorldPosition(new THREE.Vector3())));
+        const material = bow.some(({ state }) => state === 'bad') ? ligatures.bad : archWire;
+        group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 10, 0.36, 8), material));
     }
 
     group.userData.placed = placed;
@@ -1328,15 +1402,44 @@ function buildPalate(edge) {
 const mouth = { scene: new THREE.Scene(), upper: null, lower: null, jaw: new THREE.Group(), open: false };
 const HINGE = new THREE.Vector3(0, 10, -62);
 const JAW = { closed: 0.07, open: 0.36 };
-lights(mouth.scene);
-mouth.upper = buildArch('upper');
-mouth.upper.scale.y = -1;
-mouth.lower = buildArch('lower');
-mouth.jaw.position.copy(HINGE);
-mouth.lower.position.copy(HINGE).negate();
-mouth.jaw.add(mouth.lower);
-mouth.scene.add(mouth.upper, mouth.jaw);
-mouth.jaw.rotation.x = JAW.closed;
+
+/** Al rearmar un arco se sueltan sus formas y sus materiales propios (no los de metal, que se comparten). */
+function dispose(object) {
+    object.traverse((child) => {
+        child.geometry?.dispose();
+
+        for (const material of [child.material].flat().filter(Boolean)) {
+            if (!SHARED.has(material)) {
+                material.dispose();
+            }
+        }
+    });
+}
+
+/**
+ * Arma (o vuelve a armar, con el odontograma nuevo) los dos arcos con sus piezas. El de arriba es el de abajo dado
+ * vuelta; el de abajo cuelga de la bisagra de la mandíbula, para abrir la boca.
+ */
+function buildMouth() {
+    allPrimary = data.teeth.length > 0 && data.teeth.every((tooth) => tooth.primary);
+    childScale = allPrimary ? 0.78 : 1;
+    spanOf = spansByTooth();
+
+    for (const arch of [mouth.upper, mouth.lower]) {
+        if (arch) {
+            arch.removeFromParent();
+            dispose(arch);
+        }
+    }
+
+    toothMeshes.length = 0;
+    mouth.upper = buildArch('upper');
+    mouth.upper.scale.y = -1;
+    mouth.lower = buildArch('lower');
+    mouth.lower.position.copy(HINGE).negate();
+    mouth.jaw.add(mouth.lower);
+    mouth.scene.add(mouth.upper);
+}
 
 /* ---------- El implante, paso a paso ---------- */
 
@@ -1548,7 +1651,6 @@ function rootSection(tooth, top) {
 }
 
 const implantView = { scene: new THREE.Scene(), group: null, tooth: null, step: 1, parts: null, clock: null };
-lights(implantView.scene);
 
 /** Arma el corte de la boca en esa pieza: las vecinas, el hueso y la encía transparentes, y el implante. */
 function buildImplantScene(n) {
@@ -1787,11 +1889,8 @@ function showStep(step, animate = true) {
 
 /* ---------- Dibujar ---------- */
 
-const state = { mode: 'mouth', shown: false, selected: null, autoOpened: false, view: 'front', playing: false, needsRender: true, last: performance.now(), pulse: 0 };
-const orbit = new Orbit(canvas, () => {
-    hideHint();
-    requestRender();
-});
+const state = { mode: 'mouth', shown: false, selected: null, autoOpened: false, view: 'front', playing: false, needsRender: true, last: performance.now(), pulse: 0, running: false };
+let orbit;
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 const cameraMemory = {};
@@ -1842,17 +1941,25 @@ function frame(now) {
         }
     }
 
-    if (moving || state.needsRender) {
+    // Escondida (la otra vista del odontograma), no se dibuja: se dibuja al volver a verse (resize).
+    if ((moving || state.needsRender) && canvas.width > 0) {
         activeScene().userData.head?.position.copy(camera.position);
         renderer.render(activeScene(), camera);
         state.needsRender = false;
     }
 
-    requestAnimationFrame(frame);
+    if (state.running) {
+        requestAnimationFrame(frame);
+    }
 }
 
 function resize() {
     const { width, height } = stage.getBoundingClientRect();
+
+    if (width === 0 || height === 0) {
+        return;
+    }
+
     renderer.setSize(width, height, false);
     camera.aspect = width / Math.max(height, 1);
     camera.updateProjectionMatrix();
@@ -1874,7 +1981,7 @@ function fitBox(halfWidth, halfHeight) {
     return Math.max(halfHeight / vertical, halfWidth / (vertical * camera.aspect));
 }
 
-const childScale = allPrimary ? 0.78 : 1;
+let childScale = 1;
 const VIEWS = {
     front: () => (mouth.open
         ? { theta: 0.32, phi: 1.38, radius: fitBox(44 * childScale, 42 * childScale), target: new THREE.Vector3(3 * childScale, -7, -20 * childScale) }
@@ -1890,7 +1997,7 @@ function setView(view, instant = false) {
     orbit.limits = { min: 25, max: fit(90) };
     orbit.set(VIEWS[view](), instant);
 
-    for (const button of ui.views.querySelectorAll('[data-view]')) {
+    for (const button of ui.views?.querySelectorAll('[data-view]') ?? []) {
         button.setAttribute('aria-pressed', String(button.dataset.view === view));
     }
 
@@ -1899,6 +2006,7 @@ function setView(view, instant = false) {
 
 /* ---------- Tocar una pieza ---------- */
 
+/** Lo que hay bajo el dedo o el mouse: la pieza tocada, dónde y en qué cara de la pieza. Null si no hay pieza. */
 function pick(event) {
     if (state.mode !== 'mouth') {
         return null;
@@ -1907,33 +2015,89 @@ function pick(event) {
     const rect = canvas.getBoundingClientRect();
     pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(toothMeshes.filter((mesh) => mesh.parent.visible && mesh.parent.parent?.visible !== false), false)[0];
 
-    return hit?.object ?? null;
+    return raycaster.intersectObjects(toothMeshes.filter((mesh) => mesh.parent.visible && mesh.parent.parent?.visible !== false), false)[0] ?? null;
 }
 
-orbit.onTap = (event) => {
-    const mesh = pick(event);
+/**
+ * En qué cara de la pieza cayó el toque, con las letras del odontograma (V, P o L, M, D, O o I). Se mira el punto en
+ * el marco de la pieza (mesial hacia +x, afuera hacia +z, la corona hacia arriba) con las mismas zonas con que se
+ * pintan las caras; si no cae de lleno en ninguna, la más cercana: el borde de arriba, los costados o afuera y adentro.
+ * Null en la pieza que falta (no tiene caras).
+ */
+function surfaceAt(hit) {
+    const mesh = hit.object;
+    const tooth = mesh.userData.tooth;
 
-    if (mesh) {
-        select(mesh.userData.tooth.n);
-    } else if (state.selected) {
-        select(null);
-    }
-};
-
-let hoverQueued = false;
-orbit.onHover = (event) => {
-    if (hoverQueued || touch) {
-        return;
+    if (!tooth?.key || tooth.look?.missing || tooth.look?.healing || !hit.face) {
+        return null;
     }
 
-    hoverQueued = true;
-    requestAnimationFrame(() => {
-        hoverQueued = false;
-        canvas.classList.toggle('is-over-tooth', Boolean(pick(event)));
-    });
-};
+    const local = mesh.worldToLocal(hit.point.clone());
+    const normal = hit.face.normal;
+    const zc = TEETH[tooth.key].c[2];
+    const anterior = tooth.kind === 'incisor' || tooth.kind === 'canine';
+    const top = anterior ? 'I' : 'O';
+    const inner = tooth.upper ? 'P' : 'L';
+    let best = null;
+    let weight = 0.08;
+
+    for (const surface of ['V', inner, 'M', 'D', top]) {
+        const w = surfaceMask(surface === inner ? 'L' : surface, tooth, local.x, local.y, local.z - zc, normal.y, normal.z);
+
+        if (w > weight) {
+            [best, weight] = [surface, w];
+        }
+    }
+
+    if (best) {
+        return best;
+    }
+
+    const across = local.x / (tooth.md / 2);
+
+    if (local.y / tooth.hc > (anterior ? 0.8 : 0.62) && normal.y > 0.2) {
+        return top;
+    }
+
+    if (Math.abs(across) > 0.55) {
+        return across > 0 ? 'M' : 'D';
+    }
+
+    return normal.z >= 0 ? 'V' : inner;
+}
+
+/** Tocar y pasar el mouse: en "Ver en 3D", la pieza se elige y se cuenta al costado; en el odontograma, decide él. */
+function listen() {
+    orbit.onTap = (event) => {
+        const hit = pick(event);
+
+        if (onTapTooth) {
+            onTapTooth(hit ? hit.object.userData.tooth.n : null, hit ? surfaceAt(hit) : null);
+
+            return;
+        }
+
+        if (hit) {
+            select(hit.object.userData.tooth.n);
+        } else if (state.selected) {
+            select(null);
+        }
+    };
+
+    let hoverQueued = false;
+    orbit.onHover = (event) => {
+        if (hoverQueued || touch) {
+            return;
+        }
+
+        hoverQueued = true;
+        requestAnimationFrame(() => {
+            hoverQueued = false;
+            canvas.classList.toggle('is-over-tooth', Boolean(pick(event)));
+        });
+    };
+}
 
 function select(n, moveCamera = true) {
     state.selected = n === null ? null : toothMeshes.find((mesh) => mesh.userData.tooth.n === n) ?? null;
@@ -1990,7 +2154,11 @@ function select(n, moveCamera = true) {
 function setOpen(open) {
     mouth.open = open;
     state.autoOpened = false;
-    ui.views.querySelector('[data-open]').textContent = open ? 'Cerrar la boca' : 'Abrir la boca';
+    const button = ui.views?.querySelector('[data-open]');
+
+    if (button) {
+        button.textContent = open ? 'Cerrar la boca' : 'Abrir la boca';
+    }
 }
 
 /* ---------- Lo que se lee al costado ---------- */
@@ -2021,6 +2189,11 @@ function fill(node, ...children) {
 const toothState = (tooth) => (tooth.findings.length ? 'bad' : tooth.missing ? 'gap' : tooth.treated.length ? 'good' : null);
 
 function renderMouthPanel() {
+    // En el odontograma no hay costado: lo que tiene la pieza se ve en su ficha.
+    if (!side) {
+        return;
+    }
+
     const tooth = state.selected?.userData.tooth;
 
     if (!tooth) {
@@ -2062,6 +2235,8 @@ function renderMouthPanel() {
         )),
         tooth.treated.length > 0 && el('div', { class: 'treated' }, tooth.treated.map((line) => el('p', {}, line))),
         !tooth.findings.length && !tooth.treated.length && el('p', { class: 'clean' }, 'Sin hallazgos en su odontograma.'),
+        // Cuándo se le hace lo que falta en esta pieza y qué: la próxima cita de su plan.
+        tooth.appointment && el('p', { class: 'appointment' }, el('span', {}, `Su próxima cita: ${tooth.appointment.what}`), el('b', {}, tooth.appointment.when)),
         el('div', { class: 'side-actions' },
             ownImplant && el('button', { type: 'button', class: 'is-primary', onclick: () => setMode('implant', tooth.n) }, 'Ver su implante, paso a paso'),
             replaceable && !ownImplant && el('button', { type: 'button', class: 'is-primary', onclick: () => setMode('implant', tooth.n) }, 'Cómo se repone con un implante'),
@@ -2128,12 +2303,15 @@ function setMode(mode, tooth = null) {
         tab.setAttribute('aria-selected', String(tab.dataset.mode === mode));
     }
 
-    ui.views.hidden = mode !== 'mouth';
-    ui.legend.hidden = mode !== 'mouth' || !data.hasOdontogram;
-    ui.stepControls.hidden = mode !== 'implant';
-    ui.stepTitle.hidden = mode !== 'implant';
-    ui.timeChip.hidden = true;
-    canvas.setAttribute('aria-label', mode === 'mouth' ? 'Su boca en 3D. Use las flechas para girarla y los botones + y - para acercar.' : 'El implante paso a paso, en 3D.');
+    reveal(ui.views, mode === 'mouth');
+    reveal(ui.legend, mode === 'mouth' && data.hasOdontogram);
+    reveal(ui.stepControls, mode === 'implant');
+    reveal(ui.stepTitle, mode === 'implant');
+    reveal(ui.timeChip, false);
+
+    if (side) {
+        canvas.setAttribute('aria-label', mode === 'mouth' ? 'Su boca en 3D. Use las flechas para girarla y los botones + y - para acercar.' : 'El implante paso a paso, en 3D.');
+    }
 
     if (mode === 'implant') {
         const n = tooth ?? implantView.tooth?.n ?? data.implant.tooth;
@@ -2163,76 +2341,209 @@ function setMode(mode, tooth = null) {
 
 function stopPlaying() {
     state.playing = false;
-    ui.stepControls.querySelector('[data-step="play"]').textContent = 'Verlo de corrido';
+
+    const play = ui.stepControls?.querySelector('[data-step="play"]');
+
+    if (play) {
+        play.textContent = 'Verlo de corrido';
+    }
 }
 
 function hideHint() {
-    ui.hint.hidden = true;
+    reveal(ui.hint, false);
 }
 
 /* ---------- Arranque ---------- */
 
-for (const tab of ui.tabs) {
-    tab.addEventListener('click', () => setMode(tab.dataset.mode));
-    tab.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-            const next = ui.tabs[(ui.tabs.indexOf(tab) + 1) % ui.tabs.length];
-            next.focus();
-            setMode(next.dataset.mode);
-        }
-    });
+let resizeObserver = null;
+let listening = null;
+
+/** Muestra u oculta un elemento de la página, si la página lo tiene. */
+function reveal(element, visible) {
+    if (element) {
+        element.hidden = !visible;
+    }
 }
 
-ui.views.addEventListener('click', (event) => {
-    const button = event.target.closest('button');
+/**
+ * Monta la boca en la página: data (Mouth3d), el lienzo y su escenario y, si los hay, el aviso para un equipo sin 3D,
+ * el costado, las vistas, la leyenda, la pista y los controles del implante. Con onTap (el odontograma), cada toque le
+ * dice la pieza y la cara tocadas (o null, null fuera de las piezas) y el costado no se usa. Devuelve cómo cambiarla:
+ * update(data) la rearma con el odontograma nuevo, select(n) ilumina y acerca una pieza, destroy() la suelta.
+ */
+export function mount(options) {
+    destroy();
+    data = options.data;
+    canvas = options.canvas;
+    stage = options.stage;
+    note = options.note ?? null;
+    side = options.side ?? null;
+    onTapTooth = options.onTap ?? null;
+    ui = {
+        views: options.views ?? null,
+        legend: options.legend ?? null,
+        hint: options.hint ?? null,
+        stepControls: options.stepControls ?? null,
+        stepTitle: options.stepTitle ?? null,
+        timeChip: options.timeChip ?? null,
+        tabs: options.tabs ?? [],
+    };
 
-    if (!button) {
-        return;
-    }
+    makeRenderer(options.fallback ?? 'Este equipo no puede mostrar el modelo en 3D.');
+    listening = new AbortController();
+    const signal = listening.signal;
 
-    if (button.hasAttribute('data-open')) {
-        setOpen(!mouth.open);
+    Object.assign(mouth, { scene: new THREE.Scene(), upper: null, lower: null, jaw: new THREE.Group(), open: false });
+    Object.assign(implantView, { scene: new THREE.Scene(), group: null, tooth: null, step: 1, parts: null, clock: null });
+    lights(mouth.scene);
+    lights(implantView.scene);
+    mouth.jaw.position.copy(HINGE);
+    mouth.jaw.rotation.x = JAW.closed;
+    mouth.scene.add(mouth.jaw);
+    buildMouth();
 
-        // De frente, la cámara baja un poco para que entre la boca abierta.
-        if (state.view === 'front' && !state.selected) {
-            orbit.set(VIEWS.front());
-        }
-
+    Object.assign(state, { mode: 'mouth', shown: false, selected: null, autoOpened: false, view: 'front', playing: false, needsRender: true, last: performance.now(), pulse: 0, running: true });
+    orbit = new Orbit(canvas, () => {
+        hideHint();
         requestRender();
+    }, signal);
+    listen();
 
+    for (const tab of ui.tabs) {
+        tab.addEventListener('click', () => setMode(tab.dataset.mode), { signal });
+        tab.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+                const next = ui.tabs[(ui.tabs.indexOf(tab) + 1) % ui.tabs.length];
+                next.focus();
+                setMode(next.dataset.mode);
+            }
+        }, { signal });
+    }
+
+    ui.views?.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+
+        if (!button) {
+            return;
+        }
+
+        if (button.hasAttribute('data-open')) {
+            setOpen(!mouth.open);
+
+            // De frente, la cámara baja un poco para que entre la boca abierta.
+            if (state.view === 'front' && !state.selected) {
+                orbit.set(VIEWS.front());
+            }
+
+            requestRender();
+
+            return;
+        }
+
+        select(null, false);
+        setView(button.dataset.view);
+    }, { signal });
+
+    ui.stepControls?.addEventListener('click', (event) => {
+        const action = event.target.closest('button')?.dataset.step;
+
+        if (action === 'prev') {
+            stopPlaying();
+            showStep(Math.max(1, implantView.step - 1));
+        } else if (action === 'next') {
+            stopPlaying();
+            showStep(Math.min(STEPS.length, implantView.step + 1));
+        } else if (action === 'play') {
+            if (state.playing) {
+                stopPlaying();
+                renderSteps();
+            } else {
+                state.playing = true;
+                showStep(1);
+            }
+        }
+    }, { signal });
+
+    if (ui.hint) {
+        ui.hint.textContent = options.hintText ?? (touch ? 'Arrastre con un dedo para girarla y use dos dedos para acercar.' : 'Arrastre para girarla y use la rueda del mouse para acercar.');
+        ui.hint.hidden = false;
+    }
+
+    resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
+    resize();
+    reveal(ui.views, true);
+    reveal(ui.legend, data.hasOdontogram);
+    setMode(data.openImplant && data.implant ? 'implant' : 'mouth');
+    reveal(note, false);
+    requestAnimationFrame(frame);
+
+    return {
+        update,
+        select: (n, moveCamera = true) => select(n, moveCamera),
+        destroy,
+    };
+}
+
+/**
+ * Vuelve a armar la boca con lo que cambió en el odontograma (una marca nueva, una quitada, otra dentición), sin mover
+ * la cámara: la pieza que estaba elegida sigue elegida.
+ */
+function update(next) {
+    if (!state.running) {
         return;
     }
 
-    select(null, false);
-    setView(button.dataset.view);
-});
+    const selected = state.selected?.userData.tooth.n ?? null;
+    data = { ...data, ...next };
+    state.selected = null;
+    buildMouth();
+    mouth.upper.visible = state.view !== 'lower';
 
-ui.stepControls.addEventListener('click', (event) => {
-    const action = event.target.closest('button')?.dataset.step;
+    if (selected !== null) {
+        select(selected, false);
+    }
 
-    if (action === 'prev') {
-        stopPlaying();
-        showStep(Math.max(1, implantView.step - 1));
-    } else if (action === 'next') {
-        stopPlaying();
-        showStep(Math.min(STEPS.length, implantView.step + 1));
-    } else if (action === 'play') {
-        if (state.playing) {
-            stopPlaying();
-            renderSteps();
-        } else {
-            state.playing = true;
-            showStep(1);
+    requestRender();
+}
+
+/** Suelta lo que ocupa (la memoria de la tarjeta de video, lo que escucha y el dibujo de cada cuadro). */
+function destroy() {
+    if (!state.running) {
+        return;
+    }
+
+    state.running = false;
+    listening?.abort();
+    resizeObserver?.disconnect();
+
+    for (const arch of [mouth.upper, mouth.lower]) {
+        if (arch) {
+            dispose(arch);
         }
     }
-});
 
-ui.hint.textContent = touch ? 'Arrastre con un dedo para girarla y use dos dedos para acercar.' : 'Arrastre para girarla y use la rueda del mouse para acercar.';
-ui.hint.hidden = false;
-new ResizeObserver(resize).observe(stage);
-resize();
-ui.views.hidden = false;
-ui.legend.hidden = !data.hasOdontogram;
-setMode(data.openImplant && data.implant ? 'implant' : 'mouth');
-note.hidden = true;
-requestAnimationFrame(frame);
+    environment?.dispose();
+    renderer?.dispose();
+}
+
+// "Ver en 3D": la página trae sus datos en #mouth-data y arranca sola.
+const page = document.getElementById('mouth-data');
+
+if (page) {
+    mount({
+        data: JSON.parse(page.textContent),
+        canvas: document.getElementById('scene'),
+        stage: document.getElementById('stage'),
+        note: document.getElementById('stage-note'),
+        side: document.getElementById('side'),
+        views: document.getElementById('views'),
+        legend: document.getElementById('legend'),
+        hint: document.getElementById('hint'),
+        stepControls: document.getElementById('step-controls'),
+        stepTitle: document.getElementById('step-title'),
+        timeChip: document.getElementById('time-chip'),
+        tabs: [...document.querySelectorAll('[role="tab"]')],
+        fallback: 'Este equipo no puede mostrar el modelo en 3D. Al costado está lo que tiene cada pieza.',
+    });
+}

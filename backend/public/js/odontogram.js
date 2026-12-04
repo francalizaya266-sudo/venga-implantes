@@ -1,6 +1,8 @@
 /*
  * Odontograma (resources/views/livewire/odontogram-chart.blade.php): la ficha de la pieza, el pincel (el hallazgo
  * elegido), el buscador que también entiende «36 MO caries», los filtros, la pantalla completa y los atajos.
+ * También su vista en 3D (public/js/mouth-3d.js, se carga al abrirla): tocar una pieza abre su ficha y, con un
+ * hallazgo elegido, tocar la cara que se ve la marca, como en el dibujo. Al lado, la foto de su boca que se elija.
  *
  * Todo eso vive en el navegador y cada toque se pinta al instante: al servidor va solo la marca. Mientras no
  * responde, cada vez que el dibujo se vuelve a armar se repinta lo pendiente; al responder, manda lo que guardó.
@@ -23,6 +25,8 @@
     const coarse = () => window.matchMedia('(pointer: coarse)').matches;
     const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
     const ZONES = ['top', 'right', 'bottom', 'left', 'center'];
+    // La boca en 3D de cada odontograma de la página: fuera de Alpine, para que no la vuelva reactiva.
+    const mouths = new WeakMap();
 
     const odontogram = (config) => ({
         // "Dictar" en el buscador (dictation.js): lo dictado se suma a lo escrito, separado por comas.
@@ -34,6 +38,7 @@
         favorites: config.favorites ?? [],
         quick: config.quick ?? { anterior: [], posterior: [] },
         surfaceNames: config.surfaceNames ?? {},
+        mouth3d: config.mouth3d ?? null,
 
         // Lo que manda el servidor en cada respuesta: filas y, por pieza, su nombre y sus marcas.
         rows: [],
@@ -66,24 +71,39 @@
         picked: 0,
         stopListening: null,
 
+        // La vista (el dibujo de la norma o la boca en 3D), cómo va la boca en 3D y la foto que se ve a su lado.
+        view: remembered('odontograma.vista', '2d') === '3d' ? '3d' : '2d',
+        mouthState: 'idle',
+        photos: [],
+        photo: null,
+
         init() {
             this.readState();
             this.stopListening = Livewire.hook('morphed', ({ component }) => {
                 if (component.id === this.$wire.$id) {
                     this.readState();
                     this.paint();
+                    this.refresh3d();
                 }
             });
             this.$nextTick(() => {
                 this.paint();
                 this.centerSheet();
+
+                if (this.view === '3d') {
+                    this.load3d();
+                }
             });
+            // La pieza abierta se ilumina y se acerca en 3D; al cerrarla, vuelve la boca entera.
+            this.$watch('focus', (tooth) => mouths.get(this.$root)?.select(tooth ?? null));
         },
 
         destroy() {
             this.stopListening?.();
             this.stopVoice?.();
             this.lockPage(false);
+            mouths.get(this.$root)?.destroy();
+            mouths.delete(this.$root);
         },
 
         readState() {
@@ -101,6 +121,135 @@
             if (this.focus !== null && ! this.teeth[this.focus]) {
                 this.focus = null;
             }
+
+            try {
+                this.photos = JSON.parse(this.$root.querySelector('[data-odv-photos]')?.dataset.odvPhotos || '[]');
+            } catch (error) {
+                this.photos = [];
+            }
+
+            if (this.photo && ! this.photos.some((photo) => photo.id === this.photo.id)) {
+                this.photo = null;
+            }
+        },
+
+        // ---------- La boca en 3D ----------
+
+        // La boca que manda el servidor en cada respuesta (App\Services\Clinical\Mouth3d::of): se lee al usarla.
+        mouthData() {
+            try {
+                return JSON.parse(this.$root.querySelector('[data-odv-mouth]')?.dataset.odvMouth || 'null');
+            } catch (error) {
+                return null;
+            }
+        },
+
+        setView(view) {
+            this.view = view === '3d' ? '3d' : '2d';
+            remember('odontograma.vista', this.view);
+
+            if (this.view === '3d') {
+                this.$nextTick(() => this.load3d());
+            } else {
+                this.$nextTick(() => this.reveal(this.focus));
+            }
+        },
+
+        // La primera vez que se abre la vista 3D se carga su programa (es pesado: no se baja si nunca se abre).
+        load3d() {
+            const data = this.mouthData();
+
+            if (mouths.has(this.$root) || this.mouthState === 'loading' || ! data || ! this.mouth3d || ! this.$refs.canvas3d) {
+                return;
+            }
+
+            const note = this.$refs.note3d;
+            this.mouthState = 'loading';
+            note.hidden = false;
+            note.textContent = 'Armando la boca en 3D…';
+            import(this.mouth3d)
+                .then(({ mount }) => {
+                    const mouth = mount({
+                        data,
+                        canvas: this.$refs.canvas3d,
+                        stage: this.$refs.stage3d,
+                        note,
+                        views: this.$refs.views3d,
+                        hint: this.$refs.hint3d,
+                        hintText: `${this.editable ? 'Toca una pieza o una de sus caras.' : 'Toca una pieza para ver su ficha.'} ${coarse() ? 'Arrastra para girarla y usa dos dedos para acercar.' : 'Arrastra para girarla y usa la rueda para acercar.'}`,
+                        fallback: 'Este equipo no puede mostrar la boca en 3D. Usa el dibujo.',
+                        onTap: (tooth, surface) => this.tap3d(tooth, surface),
+                    });
+
+                    mouths.set(this.$root, mouth);
+                    this.mouthState = 'ready';
+
+                    if (this.focus !== null) {
+                        mouth.select(this.focus);
+                    }
+                })
+                // Sin conexión (o si algo falla al armarla): se dice, y tocar «3D» otra vez lo vuelve a intentar.
+                .catch(() => {
+                    this.mouthState = 'error';
+                    note.textContent = 'No se pudo abrir la boca en 3D. Revisa la conexión y toca «3D» otra vez, o usa el dibujo.';
+                });
+        },
+
+        // Con cada marca guardada, la boca se vuelve a armar con lo nuevo.
+        refresh3d() {
+            const mouth = mouths.get(this.$root);
+            const data = mouth ? this.mouthData() : null;
+
+            if (data) {
+                mouth.update(data);
+            }
+        },
+
+        // Un toque en la boca: como en el dibujo, pero aquí se sabe también la cara tocada. Fuera de las piezas, se
+        // cierra la ficha abierta.
+        tap3d(tooth, surface) {
+            if (tooth === null) {
+                if (this.focus !== null && ! this.current) {
+                    this.closeTooth();
+                }
+
+                return;
+            }
+
+            if (! this.teeth[tooth]) {
+                return;
+            }
+
+            if (! this.editable || ! this.current) {
+                this.focus === tooth ? this.closeTooth() : this.openTooth(tooth);
+
+                return;
+            }
+
+            if (this.current.appliesTo === 'surface') {
+                surface ? this.mark(tooth, surface) : this.openTooth(tooth);
+
+                return;
+            }
+
+            if (this.focus !== null) {
+                this.focus = tooth;
+            }
+
+            this.mark(tooth);
+        },
+
+        // La foto de su boca al lado del 3D; tocar la misma la saca.
+        showPhoto(id) {
+            this.photo = this.photo?.id === id ? null : (this.photos.find((photo) => photo.id === id) ?? null);
+        },
+
+        // La foto que se acaba de tomar se pone sola al lado del 3D.
+        photoSaved(id) {
+            this.$nextTick(() => {
+                this.readState();
+                this.photo = this.photos.find((photo) => photo.id === id) ?? this.photo;
+            });
         },
 
         // ---------- El pincel ----------
@@ -359,6 +508,17 @@
         // Que la pieza abierta se vea: dentro del dibujo (que en el celular se desliza) y, si la ficha sale
         // desde abajo, por encima de ella.
         reveal(tooth, attempt = 0) {
+            // En 3D la pieza se acerca sola, en la boca: lo que hay que tener a la vista es la boca y su ficha.
+            if (this.view === '3d') {
+                this.reveal3d();
+
+                return;
+            }
+
+            if (tooth === null || tooth === undefined) {
+                return;
+            }
+
             const group = this.$root.querySelector(`[data-tooth-group="${tooth}"]`);
             const scroller = this.$root.querySelector('.odv-scroll');
 
@@ -408,6 +568,45 @@
                 if (below > 0) {
                     window.scrollBy({ top: Math.min(below, box.top - top) });
                 }
+            }
+        },
+
+        // En 3D: la boca (que ya acercó la pieza) y, debajo o encima de ella, la ficha. Si la ficha sale desde abajo, la
+        // boca queda arriba de ella; si va debajo de la boca, se sube lo justo para verla sin perder la boca de vista.
+        reveal3d(attempt = 0) {
+            const stage = this.$refs.stage3d;
+            const opened = this.tooth ? this.$root.querySelector('.odv-card') : null;
+
+            if (! stage || ! stage.getClientRects().length) {
+                return;
+            }
+
+            if (opened && ! opened.getClientRects().length && attempt < 3) {
+                requestAnimationFrame(() => this.reveal3d(attempt + 1));
+
+                return;
+            }
+
+            const box = stage.getBoundingClientRect();
+            const covered = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cb-offset'));
+            const top = this.expanded ? 8 : (covered || 72) + 8;
+            const page = this.expanded ? this.$root.querySelector('.odv-frame') : window;
+            const floating = opened && getComputedStyle(opened).position === 'fixed';
+
+            if (floating) {
+                const bottom = window.innerHeight - parseFloat(getComputedStyle(opened).bottom) - opened.offsetHeight - 8;
+
+                if (box.top < top || box.bottom > bottom) {
+                    page.scrollBy({ top: box.top - top });
+                }
+            } else if (opened) {
+                const below = opened.getBoundingClientRect().bottom - (window.innerHeight - 12);
+
+                if (below > 0) {
+                    page.scrollBy({ top: Math.min(below, box.top - top) });
+                }
+            } else if (box.top < top) {
+                page.scrollBy({ top: box.top - top });
             }
         },
 

@@ -7,6 +7,7 @@ use App\Enums\ToothState;
 use App\Enums\TreatmentPlanStatus;
 use App\Filament\Resources\Consultations\ConsultationResource;
 use App\Filament\Resources\Patients\Pages\ViewClinicalRecord;
+use App\Models\Appointment;
 use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\OdontogramCondition;
@@ -109,6 +110,24 @@ class Mouth3dTest extends TestCase
         $this->assertSame(['Un puente en buen estado.'], $teeth[14]['treated']);
         // Sin plan de implante, la pieza que falta es donde se explica cómo se repone; la muela del juicio no.
         $this->assertSame([46, null, false], [$mouth['implant']['tooth'], $mouth['implant']['current'], $mouth['implant']['done']]);
+    }
+
+    public function test_each_tooth_says_when_its_next_appointment_is_and_what_it_is_for(): void
+    {
+        $this->mark('caries', ToothState::Bad, 36, 'O');
+        $plan = TreatmentPlan::create(['patient_id' => $this->patient->id, 'doctor_id' => $this->doctor->id, 'title' => 'Plan', 'status' => TreatmentPlanStatus::Accepted]);
+        $endodontics = $plan->items()->create(['treatment_id' => Treatment::factory()->create()->id, 'description' => 'Endodoncia', 'tooth' => '36', 'unit_price' => 600]);
+        $filling = $plan->items()->create(['treatment_id' => Treatment::factory()->create()->id, 'description' => 'Curación con resina', 'tooth' => '36', 'surfaces' => 'O', 'unit_price' => 150]);
+        $plan->items()->create(['treatment_id' => Treatment::factory()->create()->id, 'description' => 'Corona', 'tooth' => '26', 'unit_price' => 900]);
+        $visit = Appointment::factory()->for($this->doctor)->for($this->patient)->confirmed();
+        $visit->at('2026-11-10 09:00')->create(['treatment_plan_item_id' => $filling->id]);
+        $visit->at('2026-11-03 11:00')->create(['treatment_plan_item_id' => $endodontics->id]);
+
+        $teeth = collect(app(Mouth3d::class)->for($this->patient)['teeth'])->keyBy('n');
+
+        // De las dos citas de la 36, la más cercana, dicha como en sus mensajes y con lo que se le hace.
+        $this->assertSame(['when' => "Mañana, martes 3 de noviembre, 11:00\u{00A0}a.\u{00A0}m.", 'what' => 'Endodoncia'], $teeth[36]['appointment']);
+        $this->assertNull($teeth[26]['appointment']);
     }
 
     public function test_each_marked_surface_and_crown_is_drawn_as_what_it_is(): void

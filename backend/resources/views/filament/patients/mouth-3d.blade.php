@@ -106,6 +106,8 @@
         .treated p { margin: 0; }
         .treated p + p { margin-top: 4px; }
         .clean { margin: 16px 0 0; color: var(--muted); }
+        .appointment { display: flex; flex-direction: column; gap: 2px; margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: #f0f7ee; color: #14532d; font-size: .95rem; }
+        .appointment span { font-size: .8rem; font-weight: 600; color: #166534; }
         .side-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
         .side-actions button { padding: 9px 14px; border: 0; border-radius: 10px; font-size: .92rem; font-weight: 600; color: var(--brand); background: #e8f0fa; cursor: pointer; }
         .side-actions button.is-primary { color: #fff; background: var(--navy); }

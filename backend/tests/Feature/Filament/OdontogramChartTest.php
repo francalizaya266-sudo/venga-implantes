@@ -2,16 +2,26 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\ClinicalFileType;
 use App\Enums\Dentition;
 use App\Enums\ToothState;
+use App\Enums\TreatmentPlanStatus;
+use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Livewire\OdontogramChart;
+use App\Models\Appointment;
+use App\Models\ClinicalFile;
 use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\Odontogram;
 use App\Models\OdontogramCondition;
+use App\Models\Treatment;
+use App\Models\TreatmentPlan;
+use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\OdontogramService;
 use Database\Seeders\CatalogSeeder;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -295,6 +305,92 @@ class OdontogramChartTest extends TestCase
         Livewire::test(OdontogramChart::class, ['record' => $consultation->patient])
             ->assertDontSee('Buscar o escribir')
             ->assertSee('Abrir la pieza 36');
+    }
+
+    public function test_the_3d_mouth_beside_the_drawing_shows_each_mark_as_it_is_made(): void
+    {
+        [$doctor, $consultation] = $this->consultation();
+        $this->actingAs($doctor->user);
+
+        $mouth = Livewire::test(OdontogramChart::class, ['record' => $consultation, 'editable' => true])
+            ->call('mark', 36, 'O', 'caries', 'bad', 'CD')
+            ->call('mark', 15, null, 'ortodoncia_fija', 'good', null, 25)
+            ->viewData('mouth');
+        $teeth = collect($mouth['teeth'])->keyBy('n');
+
+        $this->assertSame(['O' => 'caries'], $teeth[36]['looks']);
+        $this->assertSame([['ortodoncia_fija', 'good', [15, 14, 13, 12, 11, 21, 22, 23, 24, 25]]], array_map(fn (array $span) => [$span['code'], $span['state'], $span['teeth']], $mouth['spans']));
+    }
+
+    public function test_the_tooth_card_shows_the_work_of_its_plan_with_its_appointment_or_where_to_book_it(): void
+    {
+        $this->travelTo('2026-11-02 08:00');
+        [$doctor, $consultation] = $this->consultation();
+        $plan = TreatmentPlan::create(['patient_id' => $consultation->patient_id, 'doctor_id' => $doctor->id, 'title' => 'Plan', 'status' => TreatmentPlanStatus::Accepted]);
+        $endodontics = $plan->items()->create(['treatment_id' => Treatment::factory()->create()->id, 'description' => 'Endodoncia', 'tooth' => '36', 'unit_price' => 600, 'sessions_planned' => 2]);
+        $filling = $plan->items()->create(['treatment_id' => Treatment::factory()->create()->id, 'description' => 'Curación con resina', 'tooth' => '36', 'surfaces' => 'O', 'unit_price' => 150]);
+        $visit = Appointment::factory()->for($doctor)->for($consultation->patient)->at('2026-11-05 11:00')->confirmed()->create(['treatment_plan_item_id' => $endodontics->id]);
+        $this->actingAs($doctor->user);
+
+        $work = Livewire::test(OdontogramChart::class, ['record' => $consultation, 'editable' => true])->viewData('state')['teeth'][36]['work'];
+
+        $this->assertSame(
+            [
+                ['text' => 'Endodoncia', 'detail' => 'Por hacer · sesión 1 de 2', 'when' => 'Jue. 5 nov. · 11:00 · '.$doctor->name, 'url' => AppointmentResource::getUrl('view', ['record' => $visit]), 'link' => 'Ver cita'],
+                ['text' => 'Curación con resina (O)', 'detail' => 'Por hacer · sin cita', 'when' => null, 'url' => AppointmentResource::newUrl(['patient' => $consultation->patient_id, 'plan_item' => $filling->id]), 'link' => 'Agendar'],
+            ],
+            $work,
+        );
+    }
+
+    public function test_the_photo_taken_beside_the_3d_mouth_is_kept_with_this_visit(): void
+    {
+        Storage::fake(ClinicalFileService::DISK);
+        [$doctor, $consultation] = $this->consultation();
+        $this->actingAs($doctor->user);
+
+        Livewire::test(OdontogramChart::class, ['record' => $consultation, 'editable' => true])
+            ->set('photo', UploadedFile::fake()->image('boca.jpg', 1200, 900))
+            ->assertHasNoErrors()
+            ->assertDispatched('odontogram-photo-saved')
+            ->assertNotified('Foto guardada')
+            ->assertViewHas('photos', fn (array $photos) => array_column($photos, 'title') === ['Foto de la boca']);
+
+        $photo = ClinicalFile::query()->sole();
+        $this->assertSame(
+            [ClinicalFileType::Photo, $consultation->id, $consultation->patient_id, 'Foto de la boca', today()->toDateString()],
+            [$photo->type, $photo->consultation_id, $photo->patient_id, $photo->title, $photo->taken_at->toDateString()],
+        );
+        Storage::disk(ClinicalFileService::DISK)->assertExists($photo->path);
+    }
+
+    public function test_only_a_jpg_png_or_webp_photo_is_kept(): void
+    {
+        Storage::fake(ClinicalFileService::DISK);
+        [$doctor, $consultation] = $this->consultation();
+        $this->actingAs($doctor->user);
+
+        Livewire::test(OdontogramChart::class, ['record' => $consultation, 'editable' => true])
+            ->set('photo', UploadedFile::fake()->create('informe.pdf', 200, 'application/pdf'))
+            ->assertHasErrors(['photo' => 'mimetypes'])
+            ->assertSee('La foto tiene que ser JPG, PNG o WEBP.')
+            ->assertNotDispatched('odontogram-photo-saved');
+
+        $this->assertSame(0, ClinicalFile::query()->count());
+    }
+
+    public function test_who_only_reads_the_history_cannot_add_a_photo(): void
+    {
+        Storage::fake(ClinicalFileService::DISK);
+        [$doctor, $consultation] = $this->consultation();
+        $this->actingAs($doctor->user);
+
+        Livewire::test(OdontogramChart::class, ['record' => $consultation->patient])
+            ->assertDontSeeHtml('wire:model="photo"')
+            ->set('photo', UploadedFile::fake()->image('boca.jpg'))
+            ->assertNotDispatched('odontogram-photo-saved');
+
+        $this->assertSame(0, ClinicalFile::query()->count());
     }
 
     /** @return array{0: Doctor, 1: Consultation} */
