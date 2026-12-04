@@ -141,10 +141,10 @@ final class TreatmentScenes
             default => '#e9967a',
         };
         $canals = collect($molar['canals'])
-            ->map(fn (array $c) => sprintf('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="2.4" stroke-linecap="round"/>', $c[0], $c[1], $c[2], $c[3], $canalColor))
+            ->map(fn (array $c) => sprintf('<polyline points="%s" fill="none" stroke="%s" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>', ToothDrawing::points($c), $canalColor))
             ->implode('');
         $outline = $step === 2
-            ? collect($molar['canals'])->map(fn (array $c) => sprintf('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="3.6" stroke-linecap="round" stroke-opacity=".55"/>', $c[0], $c[1], $c[2], $c[3], self::BLUE))->implode('')
+            ? collect($molar['canals'])->map(fn (array $c) => sprintf('<polyline points="%s" fill="none" stroke="%s" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity=".55"/>', ToothDrawing::points($c), self::BLUE))->implode('')
             : '';
 
         $crownStroke = $step === 4 ? self::BLUE : '#7d8ca3';

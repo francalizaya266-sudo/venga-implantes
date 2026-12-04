@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
  * en las palabras del paciente, como en "Mostrar al paciente".
  *
  * @phpstan-type Finding array{what: string, risk: string|null, fix: string}
- * @phpstan-type Tooth array{n: int, upper: bool, primary: bool, missing: bool, surfaces: array<string, string>, marks: array<string, string>, name: string, place: string, findings: list<Finding>, treated: list<string>}
+ * @phpstan-type Tooth array{n: int, upper: bool, primary: bool, missing: bool, surfaces: array<string, string>, marks: array<string, string>, looks: array<string, string>, crown: string|null, name: string, place: string, findings: list<Finding>, treated: list<string>}
  * @phpstan-type Span array{code: string, state: string, teeth: list<int>}
  * @phpstan-type Implant array{tooth: int, upper: bool, name: string, place: string, current: int|null, done: bool, badge: string|null, steps: list<array{title: string, text: string}>}
  */
@@ -30,6 +30,18 @@ final class Mouth3d
 {
     /** Lo que se dibuja como un aparato o un puente sobre varias piezas. */
     private const SPANS = ['ortodoncia_fija', 'ortodoncia_removible', 'protesis_fija', 'protesis_removible', 'protesis_total'];
+
+    /** Cómo se ve en la cara de la pieza cada hallazgo de una cara: las restauraciones de metal, grises; las demás, del color del diente. */
+    private const SURFACE_LOOKS = [
+        'caries' => 'caries',
+        'restauracion' => 'resin',
+        'restauracion_temporal' => 'temporary',
+        'sellante' => 'sealant',
+        'defecto_esmalte' => 'defect',
+    ];
+
+    /** Las siglas de restauración y de corona que son de metal. */
+    private const METAL = ['AM', 'IM', 'CM', 'CF'];
 
     /** La vista en 3D del paciente; con $implantTooth abre directo el implante paso a paso en esa pieza. */
     public static function url(Patient|int $patient, ?int $implantTooth = null): string
@@ -53,6 +65,7 @@ final class Mouth3d
         $entries = $odontogram ? $odontogram->entries : collect();
         $data = OdontogramChart::teethData($entries, [], $rows);
         $words = self::words($entries, $rows);
+        $looks = self::looks($entries);
         $teeth = collect(self::shown($dentition, $data))
             ->map(fn (int $tooth) => [
                 'n' => $tooth,
@@ -61,6 +74,8 @@ final class Mouth3d
                 'missing' => $data[$tooth]['flags']['missing'] ?? false,
                 'surfaces' => $data[$tooth]['surfaces'] ?? [],
                 'marks' => $data[$tooth]['marks'] ?? [],
+                'looks' => $looks[$tooth]['looks'] ?? [],
+                'crown' => $looks[$tooth]['crown'] ?? null,
                 'name' => Teeth::name($tooth),
                 'place' => PatientWords::place($tooth),
                 'findings' => $words[$tooth]['findings'] ?? [],
@@ -132,6 +147,33 @@ final class Mouth3d
         }
 
         return $spans;
+    }
+
+    /**
+     * Cómo se ve cada pieza por dentro de lo marcado: en cada cara, si es caries, resina, amalgama, sellante, una
+     * restauración temporal o un defecto del esmalte; y si la corona es de metal, de porcelana o temporal. Lo último
+     * anotado manda, como en el odontograma.
+     *
+     * @param  Collection<int, OdontogramEntry>  $entries
+     * @return array<int, array{looks: array<string, string>, crown: string|null}>
+     */
+    private static function looks(Collection $entries): array
+    {
+        $looks = [];
+
+        foreach ($entries->sortBy('id') as $entry) {
+            $code = $entry->condition->code;
+            $metal = in_array($entry->abbreviation, self::METAL, true);
+            $looks[$entry->tooth] ??= ['looks' => [], 'crown' => null];
+
+            if ($entry->surface !== null && isset(self::SURFACE_LOOKS[$code])) {
+                $looks[$entry->tooth]['looks'][$entry->surface] = $code === 'restauracion' && $metal ? 'amalgam' : self::SURFACE_LOOKS[$code];
+            } elseif ($entry->to_tooth === null && in_array($code, ['corona', 'corona_temporal'], true)) {
+                $looks[$entry->tooth]['crown'] = $code === 'corona_temporal' ? 'temporary' : ($metal ? 'metal' : 'ceramic');
+            }
+        }
+
+        return $looks;
     }
 
     /**

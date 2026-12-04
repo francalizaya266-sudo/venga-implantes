@@ -32,6 +32,7 @@ class OdontogramEntry extends Model
         return $this->belongsTo(Odontogram::class);
     }
 
+    /** @return BelongsTo<OdontogramCondition, $this> */
     public function condition(): BelongsTo
     {
         return $this->belongsTo(OdontogramCondition::class, 'odontogram_condition_id');

@@ -53,10 +53,12 @@
     <style>
         .odv-svg { display: block; margin: 0 auto; font-family: inherit; overflow: visible; }
         .odv-svg .odv-col { fill: transparent; }
-        .odv-svg .odv-crown { fill: #fff; stroke: #7d8ca3; stroke-width: 1; }
-        .odv-svg .odv-root { fill: #f5f7fa; stroke: #a5b2c4; stroke-width: .9; }
-        .odv-svg .odv-palatal { fill: #edf1f6; stroke: #c4cdda; stroke-width: .8; }
+        .odv-svg .odv-crown { stroke: #7f8a9b; stroke-width: .9; stroke-linejoin: round; }
+        .odv-svg .odv-root { stroke: #b3a58c; stroke-width: .8; stroke-linejoin: round; }
+        .odv-svg .odv-palatal { stroke: #cdbfa6; stroke-width: .7; opacity: .9; }
+        .odv-svg .odv-detail { fill: none; stroke: #aab3c0; stroke-width: .6; stroke-linecap: round; stroke-linejoin: round; }
         .odv-svg .is-missing .odv-crown, .odv-svg .is-missing .odv-root, .odv-svg .is-missing .odv-palatal { fill: none; stroke-dasharray: 2.5 2; opacity: .55; }
+        .odv-svg .is-missing .odv-shade, .odv-svg .is-missing .odv-detail { display: none; }
         .odv-svg .odv-crown.is-gone { fill: none; stroke-dasharray: 2.5 2; opacity: .55; }
         .odv-svg .odv-surface { fill: #fff; stroke: #94a3b8; stroke-width: 1; }
         .odv-svg .odv-surface.is-bad, .odv-svg .odv-on.is-bad { fill: #dc2626; }
@@ -72,6 +74,34 @@
     </style>
 @endonce
 <svg class="odv-svg{{ $editing ? ' is-editing' : '' }}" width="{{ $width }}" height="{{ $totalHeight }}" viewBox="0 0 {{ $width }} {{ $totalHeight }}" style="--odv-ratio: {{ round($width / max(1, $totalHeight), 3) }}; --odv-teeth: {{ $maxTeeth }}" role="group" aria-label="Odontograma">
+    {{-- El esmalte, más claro al medio y con sombra a los costados; la raíz color dentina; el cuello algo más amarillo, el
+         borde de los incisivos translúcido y un brillo suave en la corona. --}}
+    <defs>
+        <linearGradient id="{{ $uid }}-enamel" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#e3ded4" />
+            <stop offset=".2" stop-color="#f7f4ee" />
+            <stop offset=".46" stop-color="#ffffff" />
+            <stop offset=".78" stop-color="#f5f1e9" />
+            <stop offset="1" stop-color="#e0d9cc" />
+        </linearGradient>
+        <linearGradient id="{{ $uid }}-dentin" x1="0" x2="1" y1="0" y2="0">
+            <stop offset="0" stop-color="#e6d9c1" />
+            <stop offset=".42" stop-color="#f7f0e3" />
+            <stop offset="1" stop-color="#e0d0b4" />
+        </linearGradient>
+        <linearGradient id="{{ $uid }}-neck" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#cdaa6c" stop-opacity=".34" />
+            <stop offset="1" stop-color="#cdaa6c" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="{{ $uid }}-edge" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stop-color="#a9b8c8" stop-opacity="0" />
+            <stop offset="1" stop-color="#a9b8c8" stop-opacity=".45" />
+        </linearGradient>
+        <radialGradient id="{{ $uid }}-shine">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".95" />
+            <stop offset="1" stop-color="#ffffff" stop-opacity="0" />
+        </radialGradient>
+    </defs>
     <line class="odv-midline" x1="{{ $width / 2 }}" x2="{{ $width / 2 }}" y1="2" y2="{{ $totalHeight - 2 }}" />
     @if ($biteLine)
         <line class="odv-bite" x1="4" x2="{{ $width - 4 }}" y1="{{ $biteLine['top'] + $biteLine['height'] + 1 }}" y2="{{ $biteLine['top'] + $biteLine['height'] + 1 }}" />
@@ -152,11 +182,27 @@
                         @endforeach
                     @else
                         @if ($shape['palatal'])
-                            <path class="odv-palatal" d="{{ $shape['palatal'] }}" />
+                            <path class="odv-palatal" d="{{ $shape['palatal'] }}" fill="url(#{{ $uid }}-dentin)" />
                         @endif
-                        <path class="odv-root" d="{{ $shape['roots'] }}" />
+                        <path class="odv-root" d="{{ $shape['roots'] }}" fill="url(#{{ $uid }}-dentin)" />
                     @endif
-                    <path @class(['odv-crown', 'is-gone' => $remnant]) d="{{ $shape['crown'] }}" />
+                    <path @class(['odv-crown', 'is-gone' => $remnant]) d="{{ $shape['crown'] }}" fill="url(#{{ $uid }}-enamel)" />
+
+                    @unless ($remnant)
+                        <g class="odv-shade" clip-path="url(#{{ $clip }})">
+                            <rect x="{{ -$w - 1 }}" y="{{ -$h - 1 }}" width="{{ 2 * $w + 2 }}" height="{{ $h * .5 }}" fill="url(#{{ $uid }}-neck)" />
+                            @if ($shape['anterior'])
+                                <rect x="{{ -$w - 1 }}" y="{{ -$h * .3 }}" width="{{ 2 * $w + 2 }}" height="{{ $h * .3 + 1 }}" fill="url(#{{ $uid }}-edge)" />
+                            @endif
+                            <ellipse cx="{{ -$w * .3 }}" cy="{{ -$h * .58 }}" rx="{{ $w * .32 }}" ry="{{ $h * .3 }}" fill="url(#{{ $uid }}-shine)" />
+                        </g>
+                        @if ($shape['front'])
+                            <path class="odv-detail" d="{{ $shape['front'] }}" />
+                        @endif
+                        @foreach ($shape['grooves'] as $groove)
+                            <polyline class="odv-detail" points="{{ ToothDrawing::points($groove) }}" />
+                        @endforeach
+                    @endunless
 
                     {{-- Las caras marcadas también se ven en la corona: mesial y distal a los lados, el borde y la vestibular. --}}
                     @unless ($remnant || $missing)
@@ -177,8 +223,8 @@
                     @endunless
 
                     @isset($marks['tratamiento_pulpar'])
-                        @foreach ($shape['canals'] as [$ax, $ay, $bx, $by])
-                            <line x1="{{ $ax }}" y1="{{ $ay }}" x2="{{ $bx }}" y2="{{ $by }}" stroke="{{ $color($marks['tratamiento_pulpar']) }}" stroke-width="2.2" stroke-linecap="round" />
+                        @foreach ($shape['canals'] as $canal)
+                            <polyline points="{{ ToothDrawing::points($canal) }}" fill="none" stroke="{{ $color($marks['tratamiento_pulpar']) }}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
                         @endforeach
                     @endisset
 

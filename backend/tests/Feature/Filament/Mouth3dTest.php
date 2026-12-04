@@ -111,6 +111,32 @@ class Mouth3dTest extends TestCase
         $this->assertSame([46, null, false], [$mouth['implant']['tooth'], $mouth['implant']['current'], $mouth['implant']['done']]);
     }
 
+    public function test_each_marked_surface_and_crown_is_drawn_as_what_it_is(): void
+    {
+        $this->mark('caries', ToothState::Bad, 36, 'O', abbreviation: 'CD');
+        $this->mark('restauracion', ToothState::Good, 36, 'M', abbreviation: 'AM');
+        $this->mark('restauracion', ToothState::Good, 46, 'O', abbreviation: 'R');
+        $this->mark('restauracion', ToothState::Bad, 46, 'D', abbreviation: 'IM');
+        $this->mark('sellante', ToothState::Good, 47, 'O', abbreviation: 'S');
+        $this->mark('restauracion_temporal', ToothState::Bad, 45, 'O');
+        $this->mark('defecto_esmalte', ToothState::Bad, 11, 'V', abbreviation: 'HP');
+        $this->mark('corona', ToothState::Good, 26, abbreviation: 'CM');
+        $this->mark('corona', ToothState::Good, 16, abbreviation: 'CMC');
+        $this->mark('corona', ToothState::Good, 17);
+        $this->mark('corona_temporal', ToothState::Bad, 27, abbreviation: 'CT');
+
+        $teeth = collect(app(Mouth3d::class)->for($this->patient)['teeth'])->keyBy('n');
+
+        // La caries se pinta como caries; la amalgama y la incrustación metálica, grises; la resina, del color del diente.
+        $this->assertSame(['O' => 'caries', 'M' => 'amalgam'], $teeth[36]['looks']);
+        $this->assertSame(['O' => 'resin', 'D' => 'amalgam'], $teeth[46]['looks']);
+        $this->assertSame([['O' => 'sealant'], ['O' => 'temporary'], ['V' => 'defect']], [$teeth[47]['looks'], $teeth[45]['looks'], $teeth[11]['looks']]);
+        // La corona de metal se ve de metal; la de porcelana (o sin sigla), de porcelana; la temporal, como temporal.
+        $this->assertSame(['metal', 'ceramic', 'ceramic', 'temporary'], [$teeth[26]['crown'], $teeth[16]['crown'], $teeth[17]['crown'], $teeth[27]['crown']]);
+        // Sin nada marcado, nada que pintar.
+        $this->assertSame([[], null], [$teeth[21]['looks'], $teeth[21]['crown']]);
+    }
+
     public function test_in_mixed_dentition_each_place_shows_the_tooth_that_has_something_written(): void
     {
         $this->consultation->odontogram->update(['dentition' => Dentition::Mixed]);
@@ -171,9 +197,9 @@ class Mouth3dTest extends TestCase
             ->assertViewHas('mouth', fn (array $mouth) => $mouth['implant']['tooth'] === 36 && $mouth['implant']['badge'] === 'Lo que sigue');
     }
 
-    private function mark(string $code, ToothState $state, int $tooth, ?string $surface = null, ?int $toTooth = null): void
+    private function mark(string $code, ToothState $state, int $tooth, ?string $surface = null, ?int $toTooth = null, ?string $abbreviation = null): void
     {
-        app(OdontogramService::class)->toggle($this->consultation->odontogram, OdontogramCondition::where('code', $code)->firstOrFail(), $state, $tooth, $surface, $toTooth);
+        app(OdontogramService::class)->toggle($this->consultation->odontogram, OdontogramCondition::where('code', $code)->firstOrFail(), $state, $tooth, $surface, $toTooth, $abbreviation);
     }
 
     private function implantPlanItem(int $sessionsDone): TreatmentPlanItem

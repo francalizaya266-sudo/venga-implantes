@@ -3936,16 +3936,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$code.',
-    'count' => 7,
-    'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$name.',
-    'count' => 2,
-    'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$patient_id.',
     'count' => 1,
     'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
@@ -3971,17 +3961,7 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Parameter #1 $key of method Illuminate\\Support\\Collection<int,array<string, mixed>>::contains() contains unresolvable type.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Parameter #1 $odontogram of method App\\Livewire\\OdontogramChart::load() expects App\\Models\\Odontogram|null, Illuminate\\Database\\Eloquent\\Model|null given.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Parameter #1 $value of function collect contains unresolvable type.',
     'count' => 1,
     'path' => __DIR__.'/app/Livewire/OdontogramChart.php',
 ];
@@ -5651,16 +5631,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Services/Clinical/MedicationCheck.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$allows_good_state.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$code.',
-    'count' => 2,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Model::entries().',
     'count' => 2,
     'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
@@ -5689,11 +5659,6 @@ $ignoreErrors[] = [
     'rawMessage' => 'Method App\\Services\\Clinical\\OdontogramService::save() should return App\\Models\\OdontogramEntry but returns Illuminate\\Database\\Eloquent\\Model.',
     'count' => 1,
     'path' => __DIR__.'/app/Services/Clinical/OdontogramService.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$code.',
-    'count' => 3,
-    'path' => __DIR__.'/app/Services/Clinical/OdontogramSuggestions.php',
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$icd10_code_id.',
@@ -6759,11 +6724,6 @@ $ignoreErrors[] = [
     'rawMessage' => 'Parameter #1 $array (list<mixed>) of array_values is already a list, call has no effect.',
     'count' => 1,
     'path' => __DIR__.'/app/Support/Spreadsheet.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'PHPDoc tag @var for constant App\\Support\\ToothDrawing::SIZES with type array<string, array<int, array{float, float, float, float, int, string}>> is incompatible with value array{upper: array{1: array{7.5, 5.0, 30, 40, 1, \'incisal\'}, 2: array{6.0, 4.2, 27, 38, 1, \'incisal\'}, 3: array{7.0, 4.8, 31, 52, 1, \'canine\'}, 4: array{7.0, 5.0, 27, 42, 2, \'premolar\'}, 5: array{6.8, 5.0, 26, 42, 1, \'premolar\'}, 6: array{10.0, 8.0, 25, 40, 3, \'molar\'}, 7: array{9.3, 7.5, 24, 38, 3, \'molar\'}, 8: array{8.5, 7.0, 22, 32, 3, \'molar\'}}, lower: array{1: array{4.6, 3.3, 26, 38, 1, \'incisal\'}, 2: array{5.0, 3.5, 27, 40, 1, \'incisal\'}, 3: array{6.5, 4.6, 31, 48, 1, \'canine\'}, 4: array{6.8, 4.8, 26, 42, 1, \'premolar\'}, 5: array{7.0, 5.0, 26, 42, 1, \'premolar\'}, 6: array{10.5, 8.5, 25, 40, 2, \'molar\'}, 7: array{10.0, 8.0, 24, 38, 2, \'molar\'}, 8: array{9.5, 7.5, 23, 32, 2, \'molar\'}}, primaryUpper: array{1: array{6.0, 4.0, 22, 30, 1, \'incisal\'}, 2: array{5.0, 3.6, 21, 29, 1, \'incisal\'}, 3: array{6.0, 4.0, 24, 34, 1, \'canine\'}, 4: array{7.5, 6.0, 20, 28, 3, \'molar\'}, 5: array{9.0, 7.0, 21, 29, 3, \'molar\'}}, primaryLower: array{1: array{4.0, 2.9, 21, 29, 1, \'incisal\'}, 2: array{4.3, 3.1, 21, 29, 1, \'incisal\'}, 3: array{5.5, 3.8, 23, 32, 1, \'canine\'}, 4: array{7.5, 6.0, 20, 28, 2, \'molar\'}, 5: array{9.5, 7.5, 21, 29, 2, \'molar\'}}}.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Support/ToothDrawing.php',
 ];
 
 return ['parameters' => ['ignoreErrors' => $ignoreErrors]];

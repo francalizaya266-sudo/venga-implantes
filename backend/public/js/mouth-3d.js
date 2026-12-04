@@ -7,6 +7,7 @@
  * Usa Three.js (public/js/vendor, licencia MIT). Se dibuja solo cuando algo cambia, para no gastar batería.
  */
 import * as THREE from './vendor/three-r187.module.min.js';
+import { GRID, TEETH } from './mouth-3d-teeth.js?v=1';
 
 const data = JSON.parse(document.getElementById('mouth-data').textContent);
 const canvas = document.getElementById('scene');
@@ -30,31 +31,48 @@ const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 
 const COLOR = {
-    enamel: new THREE.Color('#f5f1e8'),
-    enamelNeck: new THREE.Color('#ebe0c9'),
-    enamelTip: new THREE.Color('#fafaf7'),
-    root: new THREE.Color('#e1cba6'),
-    bad: new THREE.Color('#e3343a'),
+    enamel: new THREE.Color('#f2ead9'),
+    enamelNeck: new THREE.Color('#e2cfa6'),
+    enamelTip: new THREE.Color('#f7f4ec'),
+    // El borde de los incisivos deja pasar la luz: se ve gris azulado.
+    translucent: new THREE.Color('#c4cbd0'),
+    milk: new THREE.Color('#f7f5ee'),
+    root: new THREE.Color('#dcc39a'),
+    stain: new THREE.Color('#8a6a48'),
+    bad: new THREE.Color('#df3b3b'),
+    caries: new THREE.Color('#3d2418'),
     good: new THREE.Color('#2f6fe4'),
-    stump: new THREE.Color('#b98a5e'),
-    gum: new THREE.Color('#dc7f8a'),
-    gumEdge: new THREE.Color('#f0a2a8'),
-    gumDeep: new THREE.Color('#b25466'),
+    resin: new THREE.Color('#6f9cf2'),
+    amalgam: new THREE.Color('#7c8692'),
+    ceramic: new THREE.Color('#f6f4ee'),
+    metal: new THREE.Color('#b8b6b0'),
+    acrylic: new THREE.Color('#efe6cf'),
+    stump: new THREE.Color('#9a7048'),
+    chalk: new THREE.Color('#fbfaf3'),
+    dentin: new THREE.Color('#b98d5c'),
+    crack: new THREE.Color('#4a1a1a'),
+    gumMargin: new THREE.Color('#eaa29e'),
+    gum: new THREE.Color('#e2928f'),
+    mucosa: new THREE.Color('#c75b66'),
+    gumBase: new THREE.Color('#a9404f'),
+    palate: new THREE.Color('#e7a4a2'),
+    rugae: new THREE.Color('#f0b8b3'),
     bone: new THREE.Color('#eadbbd'),
     ghost: new THREE.Color('#8fc7ff'),
     sky: new THREE.Color('#8fc7ff'),
 };
 
-/* ---------- Medidas de cada pieza ---------- */
+/* ---------- Cada pieza: su anatomía viene armada en mouth-3d-teeth.js ---------- */
 
-// Promedios en mm: ancho (mesio-distal), grosor (vestíbulo-lingual), alto de la corona, largo de la raíz y forma.
+// Promedios en mm (Wheeler), los mismos con que se armó cada pieza: ancho (mesio-distal), grosor (vestíbulo-lingual),
+// alto de la corona, largo de la raíz y forma.
 const ADULT = {
-    upper: { 1: [8.5, 7, 10.5, 13, 'incisor'], 2: [6.5, 6, 9, 13, 'incisor'], 3: [7.5, 8, 10, 17, 'canine'], 4: [7, 9, 8.5, 14, 'premolar'], 5: [6.5, 9, 8, 14, 'premolar'], 6: [10, 11, 7.5, 12.5, 'molar'], 7: [9, 11, 7, 11.5, 'molar'], 8: [8.5, 10, 6.5, 11, 'molar'] },
-    lower: { 1: [5, 6, 9, 12.5, 'incisor'], 2: [5.5, 6.5, 9.5, 14, 'incisor'], 3: [7, 7.5, 11, 16, 'canine'], 4: [7, 7.5, 8.5, 14, 'premolar'], 5: [7, 8, 8, 14.5, 'premolar'], 6: [11, 10.5, 7.5, 14, 'molar'], 7: [10.5, 10, 7, 13, 'molar'], 8: [10, 9.5, 7, 11, 'molar'] },
+    upper: { 1: [8.6, 7.1, 10.6, 13, 'incisor'], 2: [6.6, 6.1, 9.2, 13, 'incisor'], 3: [7.6, 8.1, 10.2, 17, 'canine'], 4: [7.1, 9.1, 8.6, 14, 'premolar'], 5: [6.9, 9.1, 8, 14, 'premolar'], 6: [10.4, 11.2, 7.6, 13, 'molar'], 7: [9.2, 11.1, 7.1, 12, 'molar'], 8: [8.6, 10.4, 6.6, 11, 'molar'] },
+    lower: { 1: [5.2, 6, 9.1, 12.5, 'incisor'], 2: [5.7, 6.4, 9.6, 14, 'incisor'], 3: [7, 7.7, 11, 16, 'canine'], 4: [7, 7.7, 8.6, 14, 'premolar'], 5: [7.1, 8.1, 8.1, 14.5, 'premolar'], 6: [11.2, 10.4, 7.6, 14, 'molar'], 7: [10.6, 10, 7.1, 13, 'molar'], 8: [10.1, 9.6, 6.9, 11, 'molar'] },
 };
 const CHILD = {
-    upper: { 1: [6.5, 5, 6, 10, 'incisor'], 2: [5.1, 4, 5.6, 11, 'incisor'], 3: [7, 7, 6.5, 13, 'canine'], 4: [7.3, 8.5, 5.1, 10, 'molar'], 5: [8.2, 10, 5.7, 11, 'molar'] },
-    lower: { 1: [4.2, 4, 5, 9, 'incisor'], 2: [4.1, 4, 5.2, 10, 'incisor'], 3: [5, 5, 6, 11.5, 'canine'], 4: [7.7, 7, 6, 10, 'molar'], 5: [9.9, 8.7, 5.5, 11, 'molar'] },
+    upper: { 1: [6.5, 5, 6, 10, 'incisor'], 2: [5.1, 4, 5.6, 11, 'incisor'], 3: [7, 7, 6.5, 13, 'canine'], 4: [7.3, 8.5, 5.1, 10, 'molar'], 5: [8.8, 10, 5.7, 11, 'molar'] },
+    lower: { 1: [4.2, 4, 5, 9, 'incisor'], 2: [4.4, 4, 5.2, 10, 'incisor'], 3: [5, 5, 6, 11.5, 'canine'], 4: [7.7, 7, 6, 9.5, 'molar'], 5: [9.9, 8.7, 5.5, 10, 'molar'] },
 };
 
 function dims(n) {
@@ -63,214 +81,317 @@ function dims(n) {
     const upper = [1, 2, 5, 6].includes(quadrant);
     const primary = quadrant >= 5;
     const [md, bl, hc, hr, kind] = (primary ? CHILD : ADULT)[upper ? 'upper' : 'lower'][position];
+    const key = primary ? (upper ? 'u' : 'l') + 'ABCDE'[position - 1] : (upper ? 'U' : 'L') + position;
 
-    return { n, md, bl, hc, hr, kind, upper, primary, position, right: [1, 4, 5, 8].includes(quadrant), quadrant };
+    return { n, md, bl, hc, hr, kind, upper, primary, position, right: [1, 4, 5, 8].includes(quadrant), quadrant, key };
 }
 
 /** Donde se pone un implante si la pieza falta: una de adulto que no sea la muela del juicio. */
 const takesImplant = (n) => Math.floor(n / 10) <= 4 && n % 10 !== 8;
 
-/* ---------- Cada pieza, armada como un torno: anillos de la raíz a la corona ---------- */
+/** La distancia del centro de la pieza a su superficie en cada punto de la grilla, en mm. */
+function radii(key) {
+    const deltas = TEETH[key].d.split(',');
+    const theta = GRID.theta;
+    const units = new Int32Array(deltas.length);
 
-// Perfil de la corona de abajo (0) arriba (1): ancho, grosor y alto, en proporción a sus medidas.
-const PROFILES = {
-    molar: { s: [0, 0.12, 0.25, 0.4, 0.55, 0.68, 0.78, 0.86, 0.93, 1], a: [0.8, 0.9, 0.98, 1, 0.98, 0.92, 0.8, 0.62, 0.38, 0], c: [0.82, 0.92, 0.99, 1, 0.97, 0.9, 0.78, 0.6, 0.36, 0], y: [0, 0.16, 0.34, 0.55, 0.74, 0.88, 0.96, 0.99, 0.95, 0.9], p: 2.7 },
-    premolar: { s: [0, 0.12, 0.25, 0.4, 0.55, 0.68, 0.78, 0.86, 0.93, 1], a: [0.78, 0.9, 0.98, 1, 0.97, 0.9, 0.78, 0.6, 0.36, 0], c: [0.82, 0.93, 1, 1, 0.96, 0.88, 0.76, 0.58, 0.34, 0], y: [0, 0.16, 0.34, 0.55, 0.74, 0.88, 0.96, 0.99, 0.95, 0.9], p: 2.35 },
-    canine: { s: [0, 0.15, 0.3, 0.45, 0.6, 0.72, 0.82, 0.9, 0.96, 1], a: [0.74, 0.88, 0.97, 1, 0.95, 0.82, 0.62, 0.4, 0.18, 0], c: [0.84, 0.95, 1, 0.98, 0.9, 0.76, 0.58, 0.38, 0.17, 0], y: [0, 0.18, 0.38, 0.56, 0.72, 0.84, 0.92, 0.97, 0.995, 1], p: 2.15 },
-    incisor: { s: [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.86, 0.94, 0.985, 1], a: [0.74, 0.86, 0.95, 0.99, 1, 0.99, 0.96, 0.9, 0.7, 0], c: [0.86, 0.98, 1, 0.92, 0.78, 0.58, 0.4, 0.24, 0.12, 0], y: [0, 0.16, 0.33, 0.5, 0.66, 0.81, 0.91, 0.975, 0.995, 1], p: 2.3 },
-};
-
-// Las cúspides de las muelas, en proporción a la corona: [ancho, grosor, alto].
-const CUSPS = {
-    molar: [[0.42, 0.4, 1], [-0.42, 0.4, 0.95], [0.4, -0.42, 0.9], [-0.42, -0.4, 0.8]],
-    premolar: [[0, 0.42, 1], [0, -0.42, 0.75]],
-};
-
-/** Interpola un canal del perfil (Catmull-Rom) en s, de 0 a 1. */
-function profileAt(profile, channel, s) {
-    const xs = profile.s;
-    const ys = profile[channel];
-    let i = 0;
-
-    while (i < xs.length - 2 && s > xs[i + 1]) {
-        i++;
+    for (let i = 0; i < deltas.length; i++) {
+        units[i] = Number(deltas[i]) + (i < theta ? (i === 0 ? 0 : units[i - 1]) : units[i - theta]);
     }
 
-    const t = (s - xs[i]) / (xs[i + 1] - xs[i]);
-    const p0 = ys[Math.max(0, i - 1)];
-    const p1 = ys[i];
-    const p2 = ys[i + 1];
-    const p3 = ys[Math.min(ys.length - 1, i + 2)];
-
-    return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+    return Float32Array.from(units, (value) => value / 100);
 }
 
-const SEGMENTS = 40;
 const geometryCache = new Map();
 
 /**
- * La pieza con la unión de corona y raíz en y = 0, la corona hacia +y, el ancho en x y la cara de afuera hacia +z.
- * Guarda en userData en qué parte está cada vértice, para pintar las caras como en el odontograma.
+ * La pieza con el cuello (la unión de esmalte y cemento por vestibular) en y = 0, la corona hacia +y, mesial hacia +x
+ * y la cara de afuera hacia +z, como una pieza del lado derecho (las del izquierdo se reflejan al ponerlas en la boca).
+ * La raíz llega 4,5 mm bajo el cuello, tapada por la encía; crownOnly la aplana en una base, como una corona suelta.
+ * Guarda en userData qué tan hundido está cada punto (surcos y fosas), para pintarlos.
  */
-function toothGeometry(tooth, { crownOnly = false, root = tooth.hr } = {}) {
-    const key = [tooth.kind, tooth.md, tooth.bl, tooth.hc, root, crownOnly].join('|');
+function toothGeometry(tooth, { crownOnly = false, stump = false } = {}) {
+    const cacheKey = `${tooth.key}|${crownOnly}|${stump}`;
 
-    if (geometryCache.has(key)) {
-        return geometryCache.get(key).clone();
+    if (geometryCache.has(cacheKey)) {
+        return geometryCache.get(cacheKey).clone();
     }
 
-    const profile = PROFILES[tooth.kind];
-    const halfA = tooth.md / 2;
-    const halfC = tooth.bl / 2;
-    const rings = [];
-    const rootRings = crownOnly ? 0 : 10;
-    const crownRings = 26;
+    const T = GRID.theta;
+    const phis = GRID.phi;
+    const P = phis.length;
+    const r = radii(tooth.key);
+    const [cx, cy, cz] = TEETH[tooth.key].c;
+    const count = 2 + (P - 2) * T;
+    const positions = new Float32Array(count * 3);
+    const ring = (p, t) => 1 + (p - 1) * T + ((t + T) % T);
+    positions.set([cx, cy + r[0], cz], 0);
 
-    for (let k = 1; k <= rootRings; k++) {
-        const t = k / rootRings;
-        const taper = 0.2 + 0.8 * (1 - Math.pow(1 - t, 2.2));
-        rings.push({ part: 0, s: t, y: -root * (1 - t), a: 0.8 * halfA * taper, c: 0.84 * halfC * taper, p: 2.1 });
+    for (let p = 1; p < P - 1; p++) {
+        const sin = Math.sin(phis[p]);
+        const cos = Math.cos(phis[p]);
+
+        for (let t = 0; t < T; t++) {
+            const theta = (t / T) * Math.PI * 2;
+            const rr = r[p * T + t];
+            positions.set([cx + rr * sin * Math.cos(theta), cy + rr * cos, cz + rr * sin * Math.sin(theta)], ring(p, t) * 3);
+        }
     }
 
-    for (let k = crownOnly ? 0 : 1; k < crownRings; k++) {
-        const s = k / crownRings;
-        rings.push({ part: 1, s, y: profileAt(profile, 'y', s) * tooth.hc, a: profileAt(profile, 'a', s) * halfA, c: profileAt(profile, 'c', s) * halfC, p: profile.p });
-    }
+    positions.set([cx, cy - r[(P - 1) * T], cz], (count - 1) * 3);
 
-    const positions = [];
-    const info = { s: [], theta: [], crown: [] };
-    const bottomY = crownOnly ? -0.6 : -root - 0.5;
-    positions.push(0, bottomY, 0);
-    info.s.push(0);
-    info.theta.push(0);
-    info.crown.push(crownOnly ? 1 : 0);
+    // En un resto de raíz, qué tan lejos del centro de la superficie rota está cada punto (0 al centro, 1 al borde).
+    const cap = new Float32Array(count).fill(-1);
 
-    for (const ring of rings) {
-        for (let u = 0; u < SEGMENTS; u++) {
-            const theta = (u / SEGMENTS) * Math.PI * 2;
-            const cos = Math.cos(theta);
-            const sin = Math.sin(theta);
-            let x = ring.a * Math.sign(cos) * Math.pow(Math.abs(cos), 2 / ring.p);
-            let z = ring.c * Math.sign(sin) * Math.pow(Math.abs(sin), 2 / ring.p);
-            let y = ring.y;
+    if (stump) {
+        // Lo que queda de una pieza rota: la raíz y un borde irregular apenas sobre la encía, con la superficie plana.
+        cap[0] = 0;
 
-            if (ring.part === 1) {
-                const nx = x / halfA;
-                const nz = z / halfC;
+        for (let t = 0; t < T; t++) {
+            const angle = (t / T) * Math.PI * 2;
+            const cut = 1.1 + 0.55 * Math.sin(angle * 2 + 0.6) + 0.3 * Math.sin(angle * 5 + 1.3);
+            let edge = 1;
 
-                // Cúspides y fosa al centro, solo en la parte de arriba de las muelas.
-                if (CUSPS[tooth.kind]) {
-                    let bump = -0.07 * Math.exp(-(nx * nx + nz * nz) / 0.06);
-
-                    for (const [cx, cz, height] of CUSPS[tooth.kind]) {
-                        bump += 0.15 * height * Math.exp(-((nx - cx) ** 2 + (nz - cz) ** 2) / 0.09);
-                    }
-                    y += bump * tooth.hc * smooth(ring.s, 0.6, 0.9);
-                }
-
-                // Los dientes de adelante son cóncavos por dentro (forma de pala).
-                if (tooth.kind === 'incisor' && z < 0) {
-                    z += 0.22 * halfC * smooth(ring.s, 0.25, 0.55) * (1 - smooth(ring.s, 0.85, 1)) * (1 - nx * nx);
-                }
+            while (edge < P - 2 && positions[ring(edge, t) * 3 + 1] > cut) {
+                edge++;
             }
 
-            positions.push(x, y, z);
-            info.s.push(ring.s);
-            info.theta.push(theta);
-            info.crown.push(ring.part);
+            const rim = ring(edge, t) * 3;
+
+            for (let p = 1; p <= edge; p++) {
+                const k = p / edge;
+                const i = ring(p, t) * 3;
+                cap[ring(p, t)] = k;
+
+                if (p === edge) {
+                    break;
+                }
+
+                positions[i] = cx + (positions[rim] - cx) * k;
+                positions[i + 1] = positions[rim + 1] - 0.35 * (1 - k) ** 2;
+                positions[i + 2] = cz + (positions[rim + 2] - cz) * k;
+            }
+        }
+
+        const top = positions.slice(3, 3 + T * 3).filter((_, i) => i % 3 === 1);
+        positions.set([cx, Math.min(...top) - 0.1, cz], 0);
+    }
+
+    if (crownOnly) {
+        for (let i = 0; i < count; i++) {
+            const y = positions[i * 3 + 1];
+
+            if (y < -0.2) {
+                const k = Math.max(0, 1 - (-0.2 - y) / 4.5);
+                positions[i * 3] = cx + (positions[i * 3] - cx) * k;
+                positions[i * 3 + 2] = cz + (positions[i * 3 + 2] - cz) * k;
+                positions[i * 3 + 1] = -0.2;
+            }
         }
     }
 
-    const topY = profileAt(profile, 'y', 1) * tooth.hc + (CUSPS[tooth.kind] ? -0.07 * tooth.hc : 0);
-    positions.push(0, topY, 0);
-    info.s.push(1);
-    info.theta.push(0);
-    info.crown.push(1);
+    const index = [];
 
-    const indices = [];
-    const top = positions.length / 3 - 1;
-    const ringStart = (r) => 1 + r * SEGMENTS;
-
-    // Las caras miran hacia afuera: vistas desde afuera, sus vértices van en contra del reloj.
-    for (let u = 0; u < SEGMENTS; u++) {
-        const next = (u + 1) % SEGMENTS;
-        indices.push(0, ringStart(0) + u, ringStart(0) + next);
+    for (let t = 0; t < T; t++) {
+        index.push(0, ring(1, t + 1), ring(1, t));
     }
 
-    for (let r = 0; r < rings.length - 1; r++) {
-        for (let u = 0; u < SEGMENTS; u++) {
-            const next = (u + 1) % SEGMENTS;
-            const a = ringStart(r) + u;
-            const b = ringStart(r) + next;
-            const c = ringStart(r + 1) + u;
-            const d = ringStart(r + 1) + next;
-            indices.push(a, d, b, a, c, d);
+    for (let p = 1; p < P - 2; p++) {
+        for (let t = 0; t < T; t++) {
+            const a = ring(p, t);
+            const b = ring(p, t + 1);
+            const c = ring(p + 1, t);
+            const d = ring(p + 1, t + 1);
+            index.push(a, b, d, a, d, c);
         }
     }
 
-    const last = rings.length - 1;
-
-    for (let u = 0; u < SEGMENTS; u++) {
-        const next = (u + 1) % SEGMENTS;
-        indices.push(top, ringStart(last) + next, ringStart(last) + u);
+    for (let t = 0; t < T; t++) {
+        index.push(count - 1, ring(P - 2, t), ring(P - 2, t + 1));
     }
 
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(index);
     geometry.computeVertexNormals();
-    geometry.userData = { s: Float32Array.from(info.s), theta: Float32Array.from(info.theta), crown: Uint8Array.from(info.crown), kind: tooth.kind };
-    geometryCache.set(key, geometry);
+
+    // Qué tan hundido está cada punto respecto de sus vecinos, a lo largo de su normal: los surcos dan positivo.
+    const normals = geometry.getAttribute('normal').array;
+    const cavity = new Float32Array(count);
+
+    for (let p = 1; p < P - 1; p++) {
+        for (let t = 0; t < T; t++) {
+            const i = ring(p, t);
+            const neighbors = [ring(p, t - 1), ring(p, t + 1), p > 1 ? ring(p - 1, t) : 0, p < P - 2 ? ring(p + 1, t) : count - 1];
+            let dot = 0;
+            let spread = 0;
+
+            for (const j of neighbors) {
+                const dx = positions[j * 3] - positions[i * 3];
+                const dy = positions[j * 3 + 1] - positions[i * 3 + 1];
+                const dz = positions[j * 3 + 2] - positions[i * 3 + 2];
+                dot += dx * normals[i * 3] + dy * normals[i * 3 + 1] + dz * normals[i * 3 + 2];
+                spread += Math.sqrt(dx * dx + dy * dy + dz * dz);
+            }
+
+            cavity[i] = dot / Math.max(spread, 1e-6);
+        }
+    }
+
+    geometry.userData = { key: tooth.key, cavity, cej: TEETH[tooth.key].j, cap };
+    geometryCache.set(cacheKey, geometry);
 
     return geometry.clone();
 }
 
+/** Ruido suave y fijo por posición, para que una caries tenga borde irregular. */
+function noise(x, y, z) {
+    const s = Math.sin(x * 1.7 + y * 0.6) * Math.cos(z * 1.9 - x * 0.5) + Math.sin(y * 2.3 + z * 1.1) * 0.5;
+
+    return 0.5 + 0.5 * Math.max(-1, Math.min(1, s / 1.5));
+}
+
 /**
- * Pinta la pieza: el esmalte más amarillo en el cuello y más claro en el borde, la raíz, el tinte de lo que tiene
- * la pieza entera y cada cara marcada en el odontograma (rojo por tratar, azul tratada).
+ * Qué tanto cae un punto de la pieza en una de sus caras (de 0 a 1), en el marco de la pieza, con z medida desde su
+ * eje. En las muelas, la oclusal es la mesa del medio, entre las cúspides; mesial y distal, la zona del contacto con su
+ * reborde; vestibular y lingual, el tercio del cuello, donde suelen estar la caries y la restauración de esa cara. En
+ * los dientes de adelante, la incisal es el borde.
  */
-function paintTooth(geometry, tooth, { tint = null, tintAmount = 0, surfaces = {} } = {}) {
-    const { s, theta, crown } = geometry.userData;
-    const count = s.length;
+function surfaceMask(surface, tooth, x, y, z, ny, nz) {
+    const across = x / (tooth.md / 2);
+    const s = y / tooth.hc;
+    const toward = surface === 'M' ? across : -across;
+    const face = surface === 'V' ? nz : -nz;
+    const cervical = smooth(s, 0.06, 0.14) * (1 - smooth(s, 0.38, 0.48)) * (1 - smooth(Math.abs(across), 0.42, 0.58));
+
+    if (tooth.kind === 'molar' || tooth.kind === 'premolar') {
+        if (surface === 'O') {
+            const reach = Math.hypot(x / (tooth.md * 0.3), z / (tooth.bl * 0.21));
+
+            return smooth(ny, 0.25, 0.5) * smooth(s, 0.6, 0.75) * (1 - smooth(reach, 0.8, 1));
+        }
+
+        if (surface === 'M' || surface === 'D') {
+            return smooth(toward, 0.48, 0.64) * smooth(s, 0.36, 0.48) * (1 - smooth(Math.abs(z) / (tooth.bl / 2), 0.5, 0.7));
+        }
+
+        return smooth(face, 0.3, 0.55) * cervical;
+    }
+
+    if (surface === 'I' || surface === 'O') {
+        return smooth(s, 0.84, 0.9);
+    }
+
+    if (surface === 'M' || surface === 'D') {
+        return smooth(toward, 0.5, 0.68) * smooth(s, 0.3, 0.42) * (1 - smooth(s, 0.8, 0.9));
+    }
+
+    return smooth(face, 0.25, 0.45) * cervical;
+}
+
+/**
+ * Lo marcado en una cara, como se ve: la caries oscura con su contorno rojo (por tratar), que en la oclusal sigue los
+ * surcos; la amalgama gris metal; la resina y lo demás tratado en azul; el sellante solo en los surcos; la restauración
+ * temporal color crema; el defecto del esmalte, manchas blanco tiza. El contorno va del color de su estado.
+ */
+function paintMark(color, look, state, w, surface, x, y, z, cavity) {
+    const outline = state === 'bad' ? COLOR.bad : COLOR.good;
+    const ragged = (k) => w * (0.6 + 0.8 * noise(x * k, y * k, z * k));
+
+    if (look === 'caries' || look === 'defect') {
+        const spot = ragged(look === 'defect' ? 2.2 : 1.5) * (surface === 'O' ? 0.8 + 0.4 * smooth(cavity, 0, 0.12) : 1);
+        color.lerp(COLOR.bad, smooth(spot, 0.22, 0.42) * 0.92);
+        color.lerp(look === 'defect' ? COLOR.chalk : COLOR.caries, smooth(spot, 0.62, 0.9) * 0.85);
+
+        return;
+    }
+
+    if (look === 'sealant') {
+        color.lerp(state === 'bad' ? COLOR.bad : COLOR.resin, w * smooth(cavity, 0, 0.12) * 0.85);
+
+        return;
+    }
+
+    const fill = smooth(w, 0.45, 0.6);
+    const material = look === 'amalgam' ? COLOR.amalgam : look === 'temporary' ? COLOR.acrylic : outline;
+    color.lerp(outline, smooth(w, 0.2, 0.4) * (1 - fill) * 0.9);
+    color.lerp(material, fill * (look === 'resin' ? 0.82 : 0.95));
+}
+
+/**
+ * Pinta la pieza como se ve en la boca: el esmalte más amarillo en el cuello y más claro arriba, el borde de los
+ * incisivos translúcido, los surcos de las muelas algo teñidos y la raíz color cemento. Encima, cada cara marcada en
+ * el odontograma: la caries roja con su centro oscuro, la resina azul y la amalgama gris metal; y lo que tiene la
+ * pieza entera (corona, implante, conducto, extracción, fractura).
+ */
+function paintTooth(geometry, tooth, { tint = null, tintAmount = 0, surfaces = {}, looks = {}, crown = null, fracture = null } = {}) {
+    const position = geometry.getAttribute('position');
+    const normal = geometry.getAttribute('normal');
+    const { cavity, cej, cap } = geometry.userData;
+    const count = position.count;
     const colors = new Float32Array(count * 3);
     const color = new THREE.Color();
     const posterior = tooth.kind === 'molar' || tooth.kind === 'premolar';
-    const mesialSign = tooth.right ? 1 : -1;
     const marked = Object.entries(surfaces);
+    const hc = tooth.hc;
+    const zc = TEETH[tooth.key].c[2];
 
     for (let i = 0; i < count; i++) {
-        if (crown[i]) {
-            color.lerpColors(COLOR.enamelNeck, COLOR.enamel, smooth(s[i], 0, 0.45));
-            color.lerp(COLOR.enamelTip, smooth(s[i], 0.8, 1) * 0.8);
-        } else {
-            color.copy(COLOR.root);
+        const x = position.getX(i);
+        const y = position.getY(i);
+        const z = position.getZ(i);
+        const nx = normal.getX(i);
+        const ny = normal.getY(i);
+        const nz = normal.getZ(i);
+        const s = y / hc;
+        const angle = Math.atan2(z, x);
+        const neck = cej * Math.cos(angle) ** 2;
+        const enamel = smooth(y, neck - 0.15, neck + 0.25);
+
+        color.lerpColors(COLOR.enamelNeck, COLOR.enamel, smooth(s, 0.04, 0.5));
+        color.lerp(COLOR.enamelTip, smooth(s, 0.75, 1) * 0.6);
+
+        if (tooth.primary) {
+            color.lerp(COLOR.milk, 0.55);
+        } else if (!posterior) {
+            color.lerp(COLOR.translucent, smooth(s, 0.86, 1.01) * 0.42);
+        }
+
+        if (cap[i] >= 0) {
+            // La superficie rota: dentina amarillo oscuro, más oscura al centro (el conducto), con el borde rojo de lo
+            // que hay que tratar.
+            color.copy(COLOR.dentin).lerp(COLOR.caries, (1 - smooth(cap[i], 0.08, 0.4)) * 0.7);
+            color.lerp(COLOR.bad, smooth(cap[i], 0.72, 0.98) * 0.8);
+            colors.set([color.r, color.g, color.b], i * 3);
+            continue;
+        }
+
+        const groove = posterior ? smooth(cavity[i], 0.04, 0.22) * smooth(s, 0.55, 0.8) : 0;
+        color.lerp(COLOR.stain, groove * 0.5);
+        color.multiplyScalar(1 - 0.22 * smooth(cavity[i], 0.02, 0.25));
+        color.lerp(COLOR.root, 1 - enamel);
+
+        if (crown) {
+            const base = crown === 'metal' ? COLOR.metal : crown === 'temporary' ? COLOR.acrylic : COLOR.ceramic;
+            color.lerp(base, enamel * 0.8);
         }
 
         if (tint) {
-            color.lerp(tint, tintAmount);
+            color.lerp(tint, tintAmount * (0.35 + 0.65 * enamel));
         }
 
-        if (crown[i] && marked.length) {
-            const top = posterior ? smooth(s[i], 0.66, 0.8) : smooth(s[i], 0.86, 0.95);
-            const sides = (1 - top) * smooth(s[i], 0.04, 0.16);
-            const cos = Math.cos(theta[i]);
-            const sin = Math.sin(theta[i]);
-            const weight = {
-                O: top, I: top,
-                V: sides * smooth(sin, 0.42, 0.72),
-                L: sides * smooth(-sin, 0.42, 0.72),
-                P: sides * smooth(-sin, 0.42, 0.72),
-                M: sides * smooth(cos * mesialSign, 0.42, 0.72),
-                D: sides * smooth(-cos * mesialSign, 0.42, 0.72),
-            };
+        for (const [surface, state] of marked) {
+            const w = enamel * surfaceMask(surface, tooth, x, y, z - zc, ny, nz);
 
-            for (const [surface, state] of marked) {
-                const w = weight[surface] ?? 0;
-
-                if (w > 0) {
-                    color.lerp(state === 'bad' ? COLOR.bad : COLOR.good, 0.86 * w);
-                }
+            if (w > 0.002) {
+                paintMark(color, looks[surface] ?? (state === 'bad' ? 'caries' : 'resin'), state, w, surface, x, y, z, cavity[i]);
             }
+        }
+
+        if (fracture && enamel > 0.5) {
+            // La línea de la fractura cruza la corona en diagonal.
+            const d = Math.abs(x * 0.55 + (y - hc * 0.6) * 0.8 + z * 0.2 + 0.4 * Math.sin(z * 2 + y));
+            color.lerp(fracture === 'bad' ? COLOR.crack : COLOR.good, (1 - smooth(d, 0.12, 0.32)) * 0.9);
         }
 
         colors[i * 3] = color.r;
@@ -287,21 +408,24 @@ function paintTooth(geometry, tooth, { tint = null, tintAmount = 0, surfaces = {
 
 const enamelMaterial = (gloss = false) => new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: gloss ? 0.16 : 0.3,
-    clearcoat: gloss ? 1 : 0.6,
-    clearcoatRoughness: gloss ? 0.12 : 0.24,
-    sheen: 0.25,
-    sheenColor: new THREE.Color('#fff6e6'),
-    sheenRoughness: 0.6,
+    roughness: gloss ? 0.14 : 0.26,
+    clearcoat: gloss ? 1 : 0.55,
+    clearcoatRoughness: gloss ? 0.08 : 0.2,
+    specularIntensity: 0.6,
+    sheen: 0.3,
+    sheenColor: new THREE.Color('#fff1dc'),
+    sheenRoughness: 0.55,
 });
-const ghostMaterial = () => new THREE.MeshStandardMaterial({ color: COLOR.ghost, emissive: COLOR.ghost, emissiveIntensity: 0.35, roughness: 0.4, transparent: true, opacity: 0.2, depthWrite: false });
+/** Una corona de metal: brilla como metal pero conserva el color pintado (por si está marcada). */
+const metalMaterial = () => new THREE.MeshPhysicalMaterial({ vertexColors: true, metalness: 0.85, roughness: 0.25, clearcoat: 0.4, clearcoatRoughness: 0.2 });
+const ghostMaterial = () => new THREE.MeshStandardMaterial({ color: COLOR.ghost, emissive: COLOR.ghost, emissiveIntensity: 0.35, roughness: 0.4, transparent: true, opacity: 0.16, depthWrite: false });
 const gumMaterial = (opacity = 1) => new THREE.MeshPhysicalMaterial({
     vertexColors: true,
-    roughness: 0.42,
-    clearcoat: 0.45,
-    clearcoatRoughness: 0.35,
+    roughness: 0.36,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.3,
     sheen: 0.6,
-    sheenColor: new THREE.Color('#ffc9cf'),
+    sheenColor: new THREE.Color('#ffb8b8'),
     sheenRoughness: 0.45,
     transparent: opacity < 1,
     opacity,
@@ -334,8 +458,8 @@ function studio() {
     const sphere = new THREE.SphereGeometry(60, 32, 16);
     const colors = [];
     const position = sphere.getAttribute('position');
-    const top = new THREE.Color('#9fb6d6');
-    const bottom = new THREE.Color('#0b1b33');
+    const top = new THREE.Color('#f2f0ea');
+    const bottom = new THREE.Color('#3b2f2a');
     const color = new THREE.Color();
 
     for (let i = 0; i < position.count; i++) {
@@ -370,12 +494,12 @@ function lights(scene) {
     scene.environmentIntensity = 0.9;
     const key = new THREE.DirectionalLight('#ffffff', 1.6);
     key.position.set(-35, 60, 70);
-    const rim = new THREE.DirectionalLight('#9cc8ff', 1.1);
+    const rim = new THREE.DirectionalLight('#ffe9d6', 0.9);
     rim.position.set(50, 25, -70);
     // Una luz que va con la cámara, para que se vea bien desde donde se mire (también desde abajo).
     const head = new THREE.DirectionalLight('#fff8ef', 0.7);
     scene.userData.head = head;
-    scene.add(key, rim, head, new THREE.HemisphereLight('#ffffff', '#1b3357', 0.35));
+    scene.add(key, rim, head, new THREE.HemisphereLight('#ffffff', '#5a4038', 0.35));
 }
 
 const camera = new THREE.PerspectiveCamera(30, 1, 1, 2000);
@@ -528,17 +652,26 @@ class Orbit {
     }
 }
 
-/* ---------- La boca: dos arcos con sus piezas y su encía ---------- */
+/* ---------- La boca: dos arcos con sus piezas, su encía y el paladar ---------- */
 
-// La forma del arco (mitad izquierda del paciente; la derecha es su espejo), en mm.
+// La forma del arco por el centro de las piezas (mitad izquierda del paciente; la derecha es su espejo), en mm.
 const ARCH = {
     upper: [[0, 0], [8, -2.5], [15, -7.5], [20, -14], [23.5, -21], [25.5, -29], [27, -38], [28.5, -48], [29.5, -57], [30, -66]],
-    lower: [[0, -1.8], [6, -3.8], [12, -7.8], [17, -13.3], [20.5, -20.3], [22.8, -28.3], [24.5, -37.8], [25.8, -47.3], [26.8, -56.5], [27.3, -65.5]],
+    lower: [[0, -2.6], [6, -4.5], [12, -8.5], [17, -14], [20.5, -21], [22.8, -29], [24.5, -38.5], [25.8, -48], [26.8, -57.2], [27.3, -66.2]],
 };
 const OCCLUSION = 0.5;
-const GUM_DEPTH = 11.5;
-const CONTACT = 0.25;
+const CONTACT = 0.2;
 const allPrimary = data.teeth.length > 0 && data.teeth.every((tooth) => tooth.primary);
+
+/*
+ * Cómo se para cada pieza en la boca (posición 1 a 8): inclinación de la corona hacia afuera (+) o hacia adentro (-),
+ * inclinación hacia mesial, y cuánto baja (+) o sube del plano en que se muerden. Así los incisivos de arriba tapan un
+ * poco a los de abajo y las muelas siguen la curva de la mordida.
+ */
+const POSE = {
+    upper: { 1: [0.3, 0.07, 1.9], 2: [0.27, 0.12, 1.2], 3: [0.12, 0.15, 1.6], 4: [0.04, 0.04, 0.6], 5: [0.04, 0.04, 0.45], 6: [0.06, 0.07, 0.2], 7: [0.08, 0.07, -0.25], 8: [0.1, 0.05, -0.8] },
+    lower: { 1: [0.18, 0.03, 0], 2: [0.16, 0.03, 0], 3: [0.06, 0.08, 0.25], 4: [-0.08, 0.03, -0.35], 5: [-0.13, 0.03, -0.5], 6: [-0.2, 0.05, -0.3], 7: [-0.26, 0.05, 0.15], 8: [-0.3, 0.03, 0.6] },
+};
 
 function archCurve(which) {
     const scale = allPrimary ? [0.8, 0.72] : [1, 1];
@@ -570,7 +703,7 @@ function spansByTooth() {
 const toothMeshes = [];
 const spanOf = spansByTooth();
 
-/** Cómo se ve una pieza según lo que tiene: tinte, brillo, si falta, si está hundida o girada. */
+/** Cómo se ve una pieza según lo que tiene: corona, tinte, brillo, si falta, si está hundida o girada. */
 function lookOf(tooth) {
     const marks = tooth.marks ?? {};
     const spans = spanOf.get(tooth.n) ?? [];
@@ -579,7 +712,7 @@ function lookOf(tooth) {
     const spanBad = spans.some((span) => span.state === 'bad' && span.code !== 'ortodoncia_fija');
     const spanGood = spans.some((span) => span.state === 'good' && span.code !== 'ortodoncia_fija');
     const prosthesis = spans.some((span) => span.code.startsWith('protesis'));
-    const look = { tint: null, amount: 0, gloss: false, missing: tooth.missing, pontic: false, stump: false, sink: 0, lift: 0, turn: 0, scale: 1, brackets: spans.some((span) => span.code === 'ortodoncia_fija') };
+    const look = { tint: null, amount: 0, gloss: false, crown: null, fracture: marks.fractura ?? null, missing: tooth.missing, pontic: false, stump: false, sink: 0, lift: 0, turn: 0, scale: 1, brackets: spans.some((span) => span.code === 'ortodoncia_fija') };
 
     // Con el implante ya colocado y sin la corona (pasos 3 y 4 de su plan), se ve la tapita sobre la encía.
     const implant = data.implant;
@@ -593,22 +726,25 @@ function lookOf(tooth) {
         look.missing = false;
         look.pontic = true;
         look.gloss = true;
+        look.crown = 'ceramic';
     }
 
     if (bad.includes('remanente_radicular')) {
         look.stump = true;
     }
 
-    if (bad.length > 0 || spanBad) {
-        look.tint = COLOR.bad;
-        look.amount = bad.includes('extraccion_indicada') ? 0.6 : 0.45;
-    } else if (good.some((code) => ['corona', 'implante', 'tratamiento_pulpar'].includes(code)) || spanGood) {
-        look.tint = COLOR.good;
-        look.amount = 0.3;
+    // La corona se ve como es: de porcelana, de metal o provisional; el implante lleva una de porcelana.
+    if ('corona' in marks || 'corona_temporal' in marks || 'implante' in marks) {
+        look.crown = tooth.crown ?? ('corona_temporal' in marks ? 'temporary' : 'ceramic');
+        look.gloss = look.crown !== 'temporary';
     }
 
-    if ('corona' in marks || 'corona_temporal' in marks || 'implante' in marks || look.pontic) {
-        look.gloss = true;
+    if (bad.length > 0 || spanBad) {
+        look.tint = COLOR.bad;
+        look.amount = bad.includes('extraccion_indicada') ? 0.62 : bad.some((code) => ['corona', 'implante', 'remanente_radicular'].includes(code)) ? 0.45 : 0;
+    } else if (good.some((code) => ['corona', 'implante', 'tratamiento_pulpar'].includes(code)) || spanGood) {
+        look.tint = COLOR.good;
+        look.amount = look.crown === 'metal' ? 0.12 : 0.2;
     }
 
     look.sink = ('erupcion' in marks ? 0.45 : 0) + ('intruida' in marks ? 0.2 : 0) + ('impactacion' in marks ? 0.75 : 0);
@@ -620,8 +756,9 @@ function lookOf(tooth) {
 }
 
 /**
- * Un arco armado hacia arriba (la corona hacia +y, la unión con la raíz bajo el plano en que se muerden): el de arriba
- * es el mismo, dado vuelta. Cada pieza va en su lugar del arco según su ancho, de la línea del medio hacia atrás.
+ * Un arco armado hacia arriba (la corona hacia +y, el borde de las piezas en el plano en que se muerden): el de arriba
+ * es el mismo, dado vuelta. Cada pieza va en su lugar del arco según su ancho, de la línea del medio hacia atrás, con
+ * la inclinación que tiene en la boca.
  */
 function buildArch(which) {
     const group = new THREE.Group();
@@ -641,6 +778,13 @@ function buildArch(which) {
         }
     }
 
+    // Cada pieza conoce a sus vecinas: la encía sube entre dos piezas y queda baja junto a un espacio vacío.
+    const ordered = [...placed].sort((a, b) => a.arc - b.arc);
+    ordered.forEach((tooth, i) => {
+        tooth.mesialTooth = (tooth.right ? ordered[i + 1] : ordered[i - 1]) ?? null;
+        tooth.distalTooth = (tooth.right ? ordered[i - 1] : ordered[i + 1]) ?? null;
+    });
+
     const brackets = [];
 
     for (const tooth of placed) {
@@ -649,19 +793,30 @@ function buildArch(which) {
         const buccal = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
         const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), buccal).normalize();
         const basis = new THREE.Matrix4().makeBasis(xAxis, new THREE.Vector3(0, 1, 0), buccal);
-        const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), tooth.kind === 'incisor' ? (which === 'upper' ? 0.2 : 0.12) : tooth.kind === 'canine' ? 0.08 : 0);
-        const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tooth.look.turn);
-        const quaternion = new THREE.Quaternion().setFromRotationMatrix(basis).multiply(tilt).multiply(turn);
-        const cej = -(OCCLUSION + tooth.hc) - tooth.look.sink * tooth.hc + tooth.look.lift - (tooth.look.stump ? tooth.hc * 0.92 : 0);
-        tooth.cej = -(OCCLUSION + tooth.hc);
+        const [torque, tip, reach] = tooth.primary ? [0.05, 0, 0] : POSE[which][tooth.position];
+        // En el marco de la pieza, mesial es +x a la derecha del paciente y -x a la izquierda.
+        const mesial = tooth.right ? 1 : -1;
+        const pose = new THREE.Quaternion().setFromRotationMatrix(basis)
+            .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), torque))
+            .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -mesial * tip));
+        const quaternion = pose.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), tooth.look.turn));
+        // El arco pasa por los puntos de contacto: una pieza inclinada hacia afuera tiene el cuello más adentro.
+        const lean = tooth.hc * 0.62 * Math.sin(torque);
+        tooth.cej = -(OCCLUSION + tooth.hc * Math.cos(torque)) + reach;
+        const origin = new THREE.Vector3(point.x - buccal.x * lean, tooth.cej, point.z - buccal.z * lean);
+        const size = tooth.look.scale;
+        // Dónde está la pieza sin lo que la mueve de su lugar (hundida, salida, girada): de ahí sale su encía.
+        tooth.frame = new THREE.Matrix4().compose(origin, pose, new THREE.Vector3(mesial * size, size, size));
+        const cej = tooth.cej - tooth.look.sink * tooth.hc + tooth.look.lift;
         tooth.buccal = buccal;
+        tooth.reach = reach;
 
         let mesh;
 
         if (tooth.look.healing) {
             // La tapita de cicatrización: lo único que se ve del implante mientras el hueso lo abraza.
             mesh = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 2.6, 32), titanium.clone());
-            mesh.position.set(point.x, tooth.cej + 1.6, point.z);
+            mesh.position.set(origin.x, tooth.cej + 0.7, origin.z);
             mesh.userData.tooth = tooth;
             group.add(mesh);
             toothMeshes.push(mesh);
@@ -669,39 +824,45 @@ function buildArch(which) {
         }
 
         if (tooth.look.missing) {
-            const geometry = toothGeometry(tooth, { crownOnly: true });
-            mesh = new THREE.Mesh(geometry, ghostMaterial());
+            mesh = new THREE.Mesh(toothGeometry(tooth, { crownOnly: true }), ghostMaterial());
             mesh.renderOrder = 4;
         } else {
-            // En la boca la raíz queda dentro de la encía: más corta, para que no la atraviese.
-            const geometry = paintTooth(toothGeometry(tooth, { crownOnly: tooth.look.pontic, root: Math.min(tooth.hr, GUM_DEPTH - 4) }), tooth, {
-                tint: tooth.look.stump ? COLOR.stump : tooth.look.tint,
-                tintAmount: tooth.look.stump ? 0.6 : tooth.look.amount,
+            const geometry = paintTooth(toothGeometry(tooth, { crownOnly: tooth.look.pontic, stump: tooth.look.stump }), tooth, {
+                tint: tooth.look.stump ? null : tooth.look.tint,
+                tintAmount: tooth.look.stump ? 0 : tooth.look.amount,
                 surfaces: tooth.surfaces,
+                looks: tooth.looks ?? {},
+                crown: tooth.look.crown,
+                fracture: tooth.look.fracture,
             });
-            mesh = new THREE.Mesh(geometry, enamelMaterial(tooth.look.gloss));
+            mesh = new THREE.Mesh(geometry, tooth.look.crown === 'metal' ? metalMaterial() : enamelMaterial(tooth.look.gloss));
         }
 
-        mesh.position.set(point.x, cej, point.z);
+        mesh.position.set(origin.x, cej, origin.z);
         mesh.quaternion.copy(quaternion);
-        mesh.scale.setScalar(tooth.look.scale);
+        mesh.scale.set(mesial * size, size, size);
         mesh.userData.tooth = tooth;
         group.add(mesh);
         toothMeshes.push(mesh);
 
         if (tooth.look.brackets && !tooth.look.missing) {
             const bracket = new THREE.Mesh(new THREE.BoxGeometry(Math.min(3, tooth.md * 0.45), 2.6, 1.1), steel);
-            bracket.position.set(0, tooth.hc * 0.5, tooth.bl / 2 * 0.98 + 0.45);
+            bracket.position.set(0, tooth.hc * 0.5, (toothShape(tooth.key).side(0, tooth.hc * 0.5, 1) ?? tooth.bl / 2) + 0.5);
             mesh.add(bracket);
             brackets.push(bracket);
         }
     }
 
-    group.add(buildGum(curve, length, placed));
+    const gum = buildGum(placed, which);
+    group.add(gum);
+
+    if (which === 'upper' && placed.length) {
+        group.add(buildPalate(gum.userData.rim));
+    }
 
     if (brackets.length > 1) {
         group.updateMatrixWorld(true);
-        const points = brackets.map((bracket) => group.worldToLocal(bracket.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3())));
+        const points = brackets.map((bracket) => group.worldToLocal(bracket.getWorldPosition(new THREE.Vector3())));
         const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 8, 0.32, 8), steel);
         group.add(wire);
     }
@@ -711,104 +872,328 @@ function buildArch(which) {
     return group;
 }
 
-/**
- * La encía: un tubo a lo largo del arco que abraza el cuello de cada pieza, sube entre pieza y pieza (papila) y queda
- * como reborde liso donde falta una.
- */
-function buildGum(curve, length, placed) {
-    const ordered = [...placed].sort((a, b) => a.arc - b.arc);
-    const first = ordered[0];
-    const last = ordered[ordered.length - 1];
-    const start = (first?.from ?? -10) - 5;
-    const end = (last?.to ?? 10) + 5;
-    const samples = Math.max(60, Math.round((end - start) * 2.2));
-    const toothAt = (d) => ordered.find((t) => Math.min(t.from, t.to) - CONTACT <= d && d <= Math.max(t.from, t.to) + CONTACT) ?? (d < 0 ? first : last);
-    const boundaries = [];
+/** Cuánto abulta la encía sobre la raíz de cada pieza (la del canino se nota más). */
+const EMINENCE = { incisor: 0.4, canine: 0.9, premolar: 0.45, molar: 0.3 };
+/** Hasta dónde sube la papila entre dos piezas, en mm sobre el cuello de la pieza por vestibular. */
+const PAPILLA = { incisor: 4.4, canine: 3.9, premolar: 3.3, molar: 2.7 };
+const shapeCache = new Map();
 
-    for (let i = 0; i < ordered.length - 1; i++) {
-        if (!ordered[i].look.missing && !ordered[i + 1].look.missing) {
-            boundaries.push((Math.max(ordered[i].from, ordered[i].to) + Math.min(ordered[i + 1].from, ordered[i + 1].to)) / 2);
-        }
+/**
+ * La forma de una pieza, para que la encía la abrace: dónde está su superficie por vestibular (+1) o por lingual
+ * (-1) a lo largo de una línea de afuera hacia adentro, en el marco de la pieza. Null si la línea no la toca.
+ */
+function toothShape(key) {
+    if (shapeCache.has(key)) {
+        return shapeCache.get(key);
     }
 
+    const r = radii(key);
+    const [cx, cy, cz] = TEETH[key].c;
+    const T = GRID.theta;
+    const phis = GRID.phi;
+    const radiusAt = (theta, phi) => {
+        const ft = (theta / (Math.PI * 2)) * T;
+        const t0 = Math.floor(ft) % T;
+        const t1 = (t0 + 1) % T;
+        const wt = ft - Math.floor(ft);
+        let lo = 0;
+        let hi = phis.length - 1;
+
+        while (hi - lo > 1) {
+            const mid = (lo + hi) >> 1;
+
+            if (phis[mid] <= phi) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+
+        const wp = (phi - phis[lo]) / (phis[hi] - phis[lo]);
+
+        return MathUtils.lerp(MathUtils.lerp(r[lo * T + t0], r[lo * T + t1], wt), MathUtils.lerp(r[hi * T + t0], r[hi * T + t1], wt), wp);
+    };
+    const inside = (x, y, z) => {
+        const dx = x - cx;
+        const dy = y - cy;
+        const dz = z - cz;
+        const d = Math.hypot(dx, dy, dz);
+
+        if (d < 1e-6) {
+            return true;
+        }
+
+        const theta = Math.atan2(dz, dx);
+
+        return d < radiusAt(theta < 0 ? theta + Math.PI * 2 : theta, Math.acos(MathUtils.clamp(dy / d, -1, 1)));
+    };
+    const side = (x, y, sign) => {
+        const start = [cz, cz + 1, cz - 1, cz + 2, cz - 2].find((z) => inside(x, y, z));
+
+        if (start === undefined) {
+            return null;
+        }
+
+        let lo = 0;
+        let hi = 14;
+
+        for (let k = 0; k < 22; k++) {
+            const mid = (lo + hi) / 2;
+
+            if (inside(x, y, start + sign * mid)) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+
+        return start + sign * lo;
+    };
+    const shape = { side };
+    shapeCache.set(key, shape);
+
+    return shape;
+}
+
+/*
+ * El corte de la encía, punto por punto y en orden: el borde pegado a la pieza por vestibular, por dentro de la pieza
+ * hasta el borde por lingual, por lingual hasta el piso, la base y por vestibular de vuelta hasta el borde, pasando por
+ * el fondo del surco del labio. Cada punto trae su tono: 0 el borde, 1 la encía pegada al hueso, 2 la mucosa y 3 el
+ * fondo.
+ */
+const GUM_TONES = [0, 0, 0, 0, 0.15, 0.6, 1, 1.7, 2.05, 2.3, 2.7, 3, 3, 2.8, 2.6, 2.3, 2.05, 1.9, 1.35, 1, 0.6, 0.15];
+const GUM_RIM = 7;
+const GUM_STEPS = 3;
+
+/**
+ * El corte de la encía en una pieza, a x mm de su centro y en el marco de la pieza (el cuello por vestibular en y = 0,
+ * la corona hacia +y, la cara de afuera hacia +z). El borde baja al medio de la pieza y sube entre pieza y pieza hasta
+ * cerca del contacto (la papila); junto a un espacio vacío queda bajo. Con ridge, donde falta la pieza, queda el
+ * reborde redondeado de la encía que cerró.
+ */
+function gumSection(tooth, x, ridge, which) {
+    const shape = toothShape(tooth.key);
+    const half = tooth.md / 2;
+    const u = MathUtils.clamp(x / half, -1, 1);
+    const au = Math.abs(u);
+    const small = tooth.primary ? 0.7 : 1;
+    const neighbor = u >= 0 ? tooth.mesialTooth : tooth.distalTooth;
+    const open = !neighbor || neighbor.look.missing || neighbor.look.healing;
+    const j = TEETH[tooth.key].j;
+    const zenith = 0.9 * small;
+    const papilla = open ? j + 0.2 : Math.max(PAPILLA[tooth.kind] * small, j + 0.9) * (neighbor.look.pontic ? 0.75 : 1);
+    const xr = u * half * 0.55;
+    // La raíz por afuera y por adentro; más abajo de lo que se guardó de ella sigue casi derecha.
+    const shrink = ridge ? 0.85 : 1;
+    const middle = (y) => ((shape.side(0, y, 1) ?? 3) + (shape.side(0, y, -1) ?? -3)) / 2;
+    const base = middle(-3);
+    const root = (y, sign) => {
+        const level = Math.max(y, -3);
+        const z = shape.side(xr, level, sign) ?? shape.side(0, level, sign) ?? sign * 3;
+
+        return base + (z - sign * 0.08 * (level - y) - base) * shrink;
+    };
+    const bump = EMINENCE[tooth.kind] * (1 - u * u) ** 2 * small * (which === 'upper' ? 1 : 0.75);
+    let top;
+    let tail;
+
+    if (ridge) {
+        const crest = tooth.look.healing ? -0.3 : tooth.look.pontic ? -0.25 : -0.8;
+        const center = middle(-0.5);
+        const outer = (root(-1.5, 1) - center) * 0.85;
+        const inner = (center - root(-1.5, -1)) * 0.9;
+        top = [
+            [crest - 0.3, center + 0.6 * outer],
+            [crest + 0.06, center + 0.22 * outer],
+            [crest + 0.06, center - 0.22 * inner],
+            [crest - 0.3, center - 0.6 * inner],
+            [crest - 0.8, center - 0.9 * inner],
+            [crest - 1.7, root(crest - 1.7, -1) - 0.7],
+        ];
+        tail = [[crest - 1.7, root(crest - 1.7, 1) + 0.75], [crest - 0.8, center + 0.9 * outer]];
+    } else {
+        const margin = zenith + (papilla - zenith) * au ** 2.2;
+        const center = middle(margin);
+        const thick = (shape.side(0, margin, 1) ?? 3) - (shape.side(0, margin, -1) ?? -3);
+        const body = smooth(au, 0.75, 1) * 0.3 * thick;
+        const outer = Math.max(shape.side(x, margin, 1) ?? center, center + body);
+        const inner = Math.min(shape.side(x, margin - 0.15, -1) ?? center, center - body);
+        // Entre dos piezas la papila queda al ras de ellas; al medio, el borde se redondea por fuera.
+        const flush = 1 - 0.6 * smooth(au, 0.6, 1);
+        top = [
+            [margin, outer - 0.04],
+            [margin - 0.9, center + 0.15 * thick],
+            [margin - 0.9, center - 0.15 * thick],
+            [margin - 0.15, inner + 0.04],
+            [margin - 0.55, inner - 0.4 * flush],
+            [margin - 1.45, root(margin - 1.45, -1) - 0.8 * flush],
+        ];
+        tail = [[margin - 1.3, root(margin - 1.3, 1) + 0.8 * flush], [margin - 0.4, outer + 0.42 * flush]];
+    }
+
+    // Más abajo, los mismos niveles en toda la encía (siempre por debajo del borde, aunque falte la pieza).
+    const innerLow = Math.min(top[5][0] - 0.6, -1);
+    const innerRim = Math.min(-3.4, innerLow - 1.2);
+    const outerLow = Math.min(tail[0][0] - 0.7, -0.8);
+    const outerRim = Math.min(-3, outerLow - 1.2);
+    const points = [
+        ...top,
+        [innerLow, root(innerLow, -1) - 1.0],
+        [innerRim, root(innerRim, -1) - 1.15],
+        [-6.2, root(-6.2, -1) - 1.3],
+        [-8.6, root(-8.6, -1) - 1.5],
+        [-10.4, root(-10.4, -1) - 1.9],
+        [-11.4, base - 1.4],
+        [-11.6, base + 1.0],
+        [-11.0, root(-11, 1) + 2.6],
+        [-10.2, root(-10.2, 1) + 2.4],
+        [-9.2, root(-9.2, 1) + 1.7 + 0.2 * bump],
+        [-7.3, root(-7.3, 1) + 1.35 + 0.65 * bump],
+        [-5.2, root(-5.2, 1) + 1.25 + bump],
+        [outerRim, root(outerRim, 1) + 1.15 + 0.85 * bump],
+        [outerLow, root(outerLow, 1) + 1.0 + 0.3 * bump],
+        ...tail,
+    ];
+
+    return points.map(([y, z]) => new THREE.Vector3(x, y, z));
+}
+
+/** El corte de la encía ya puesto en la boca: los puntos del borde a la base, suavizados, en el marco del arco. */
+function gumRing(tooth, x, ridge, which) {
+    const curve = new THREE.CatmullRomCurve3(gumSection(tooth, x, ridge, which), true, 'centripetal');
+    const count = GUM_TONES.length * GUM_STEPS;
+    const ring = [];
+
+    for (let k = 0; k < count; k++) {
+        ring.push(curve.getPoint(k / count).applyMatrix4(tooth.frame));
+    }
+
+    return ring;
+}
+
+/**
+ * La encía: un corte por cada tercio de milímetro a lo largo del arco. Cada corte sale de la pieza que está ahí y se
+ * funde con el de la vecina al llegar al contacto, para que no queden escalones. Detrás de la última muela se cierra
+ * redondeada. Devuelve también el borde de adentro, de donde sale el paladar.
+ */
+function buildGum(placed, which) {
+    const ordered = [...placed].sort((a, b) => a.arc - b.arc);
+    const OVER = 6;
+    const start = Math.min(ordered[0].from, ordered[0].to) - OVER;
+    const end = Math.max(ordered.at(-1).from, ordered.at(-1).to) + OVER;
+    const samples = Math.max(80, Math.round((end - start) * 3));
+    const size = GUM_TONES.length * GUM_STEPS;
     const positions = [];
     const colors = [];
-    const ringSize = 44;
+    const rim = [];
     const color = new THREE.Color();
-    const shape = new THREE.CatmullRomCurve3([], true, 'centripetal');
-    let rings = 0;
+    const local = (tooth, d) => (d - tooth.arc) * (tooth.right ? 1 : -1);
+
+    const rings = [];
+    const beyonds = [];
 
     for (let i = 0; i <= samples; i++) {
         const d = start + ((end - start) * i) / samples;
-        const u = MathUtils.clamp(0.5 + d / length, 0.001, 0.999);
-        const point = curve.getPointAt(u);
-        const tangent = curve.getTangentAt(u);
-        const buccal = new THREE.Vector3().crossVectors(tangent, new THREE.Vector3(0, 1, 0)).normalize();
-        const tooth = toothAt(d);
-        const width = (tooth?.bl ?? 8) * 0.5 * 0.88;
-        const cej = -(OCCLUSION + (tooth?.hc ?? 8));
-        let papilla = 0;
+        const here = toothAt(ordered, d);
+        const tooth = here.tooth;
+        const across = here.u;
+        const ridge = tooth.look.missing || tooth.look.healing || tooth.look.pontic;
+        const towardMesial = across * (tooth.right ? 1 : -1) >= 0;
+        const neighbor = towardMesial ? tooth.mesialTooth : tooth.distalTooth;
+        const beyond = Math.max(0, here.gap - CONTACT);
+        let weight = 0.5 * smooth(Math.abs(across), 0.55, 1);
+        const own = gumRing(tooth, local(tooth, d), ridge, which);
+        let other;
 
-        for (const boundary of boundaries) {
-            papilla = Math.max(papilla, Math.exp(-(((d - boundary) / 1.5) ** 2)));
+        if (neighbor && beyond === 0) {
+            other = gumRing(neighbor, local(neighbor, d), neighbor.look.missing || neighbor.look.healing || neighbor.look.pontic, which);
+        } else {
+            // El final del arco: la encía sigue un poco detrás de la última pieza y se cierra.
+            other = gumRing(tooth, local(tooth, d), true, which);
+
+            if (beyond > 0) {
+                weight = 0.5 + 0.5 * smooth(beyond, 0, 2.5);
+            }
         }
 
-        // Detrás de la última muela y donde falta una pieza la encía baja y queda lisa.
-        const outside = d < (first?.from ?? 0) ? smooth((first?.from ?? 0) - d, 0, 4) : d > (last?.to ?? 0) ? smooth(d - (last?.to ?? 0), 0, 4) : 0;
-        const ridge = tooth?.look.missing ? 1 : 0;
-        const margin = cej + 0.6 + papilla * 2.2 - ridge * 1.8 - outside * 2.5;
-        const bottom = margin - GUM_DEPTH;
-        const end01 = Math.min(smooth(i, 0, 3), smooth(samples - i, 0, 3));
-        const w = width * (0.55 + 0.45 * end01);
-        const outline = [
-            [w * 0.86, margin], [w + 0.9, margin - 1.3], [w + 1.5, margin - 4.5], [w + 1.7, margin - 8.5], [w + 1.1, bottom + 2], [w * 0.6, bottom],
-            [-w * 0.6, bottom], [-(w + 1.1), bottom + 2], [-(w + 1.5), margin - 8.5], [-(w + 1.3), margin - 4.5], [-(w + 0.8), margin - 1.3], [-w * 0.86, margin],
-            [-w * 0.35, margin + 0.4], [w * 0.35, margin + 0.4],
-        ];
-        shape.points = outline.map(([n, y]) => new THREE.Vector3(n, y, 0));
+        rings.push(own.map((p, k) => p.lerp(other[k], weight)));
+        beyonds.push(beyond);
+    }
 
-        for (let k = 0; k < ringSize; k++) {
-            const p = shape.getPoint(k / ringSize);
-            const squeeze = end01 < 1 ? MathUtils.lerp(0.35, 1, end01) : 1;
-            const y = MathUtils.lerp(margin - GUM_DEPTH / 2, p.y, squeeze);
-            positions.push(point.x + buccal.x * p.x * squeeze, y, point.z + buccal.z * p.x * squeeze);
-            const depth = margin - y;
-            color.lerpColors(COLOR.gumEdge, COLOR.gum, smooth(depth, 0, 2.5)).lerp(COLOR.gumDeep, smooth(depth, 4, 13) * 0.7);
-            colors.push(color.r, color.g, color.b);
+    // Qué tan lejos del borde está cada punto del corte: 0 el borde, 1 la encía pegada al hueso, 2 la mucosa, 3 el fondo.
+    const depths = Array.from({ length: size }, (_, k) => {
+        const segment = Math.floor(k / GUM_STEPS);
+
+        return MathUtils.lerp(GUM_TONES[segment], GUM_TONES[(segment + 1) % GUM_TONES.length], (k % GUM_STEPS) / GUM_STEPS);
+    });
+    // Por el paladar la encía no cambia a mucosa: sigue firme y clara hasta unirse con él.
+    const tones = depths.map((depth, k) => (which === 'upper' && k >= 4 * GUM_STEPS && k <= 11 * GUM_STEPS ? Math.min(depth, 1) : depth));
+
+    // El borde queda como está, con su festón y sus papilas; más abajo la encía se alisa a lo largo del arco, cada vez
+    // más, para que no se noten los cortes de pieza en pieza.
+    const step = (end - start) / samples;
+    const smoothed = rings.map((ring) => ring.map((p) => p.clone()));
+
+    for (let k = 0; k < size; k++) {
+        const sigma = depths[k] < 0.3 ? 0 : MathUtils.lerp(0.4, 4.5, smooth(depths[k], 0.3, 3)) / step;
+
+        if (sigma < 0.5) {
+            continue;
         }
 
-        rings++;
+        const reach = Math.ceil(sigma * 2.5);
+
+        for (let r = 0; r <= samples; r++) {
+            const sum = new THREE.Vector3();
+            let total = 0;
+
+            for (let i = Math.max(0, r - reach); i <= Math.min(samples, r + reach); i++) {
+                const w = Math.exp(-((i - r) ** 2) / (2 * sigma * sigma));
+                sum.addScaledVector(rings[i][k], w);
+                total += w;
+            }
+
+            smoothed[r][k].copy(sum.divideScalar(total));
+        }
+    }
+
+    for (let i = 0; i <= samples; i++) {
+        const ring = smoothed[i];
+        const beyond = beyonds[i];
+
+        if (beyond > 0) {
+            const center = ring.reduce((sum, p) => sum.add(p), new THREE.Vector3()).divideScalar(ring.length);
+            const squeeze = Math.sqrt(Math.max(0.0004, 1 - (beyond / OVER) ** 2));
+            ring.forEach((p) => p.sub(center).multiplyScalar(squeeze).add(center));
+        }
+
+        rim.push({ d: start + ((end - start) * i) / samples, point: ring[GUM_RIM * GUM_STEPS].clone() });
+
+        for (let k = 0; k < size; k++) {
+            const p = ring[k];
+            const tone = tones[k];
+            positions.push(p.x, p.y, p.z);
+            color.lerpColors(COLOR.gumMargin, COLOR.gum, smooth(tone, 0.1, 0.8));
+            color.lerp(COLOR.mucosa, smooth(tone, 1.45, 1.8) * 0.85);
+            color.lerp(COLOR.gumBase, smooth(tone, 2.4, 3) * 0.8);
+            // El surco donde la encía toca la pieza queda en sombra.
+            color.multiplyScalar(1 - 0.12 * (1 - smooth(tone, 0, 0.12)));
+            // Un punteado apenas visible, como la encía sana.
+            const stipple = 1 + 0.04 * (noise(p.x * 4.1, p.y * 4.1, p.z * 4.1) - 0.5) * (1 - smooth(tone, 1.2, 1.6));
+            colors.push(color.r * stipple, color.g * stipple, color.b * stipple);
+        }
     }
 
     const indices = [];
 
-    for (let r = 0; r < rings - 1; r++) {
-        for (let k = 0; k < ringSize; k++) {
-            const next = (k + 1) % ringSize;
-            const a = r * ringSize + k;
-            const b = r * ringSize + next;
-            const c = (r + 1) * ringSize + k;
-            const d = (r + 1) * ringSize + next;
-            indices.push(a, b, d, a, d, c);
-        }
-    }
-
-    // Las puntas, cerradas.
-    for (const [r, flip] of [[0, false], [rings - 1, true]]) {
-        const center = new THREE.Vector3();
-
-        for (let k = 0; k < ringSize; k++) {
-            center.add(new THREE.Vector3(positions[(r * ringSize + k) * 3], positions[(r * ringSize + k) * 3 + 1], positions[(r * ringSize + k) * 3 + 2]));
-        }
-
-        center.divideScalar(ringSize);
-        const index = positions.length / 3;
-        positions.push(center.x, center.y, center.z);
-        colors.push(COLOR.gum.r, COLOR.gum.g, COLOR.gum.b);
-
-        for (let k = 0; k < ringSize; k++) {
-            const next = (k + 1) % ringSize;
-            indices.push(...(flip ? [index, r * ringSize + k, r * ringSize + next] : [index, r * ringSize + next, r * ringSize + k]));
+    for (let r = 0; r < samples; r++) {
+        for (let k = 0; k < size; k++) {
+            const next = (k + 1) % size;
+            const a = r * size + k;
+            const b = r * size + next;
+            const c = (r + 1) * size + k;
+            const e = (r + 1) * size + next;
+            indices.push(a, e, b, a, c, e);
         }
     }
 
@@ -817,8 +1202,127 @@ function buildGum(curve, length, placed) {
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, gumMaterial());
+    mesh.userData.rim = rim;
 
-    return new THREE.Mesh(geometry, gumMaterial());
+    return mesh;
+}
+
+/** La pieza en ese punto del arco, o la más cercana, con dónde cae en su ancho (u: -1 a 1 de un lado al otro). */
+function toothAt(ordered, d) {
+    let best = null;
+    let bestGap = Infinity;
+
+    for (const tooth of ordered) {
+        const lo = Math.min(tooth.from, tooth.to);
+        const hi = Math.max(tooth.from, tooth.to);
+        const gap = d < lo ? lo - d : d > hi ? d - hi : 0;
+
+        if (gap < bestGap) {
+            bestGap = gap;
+            best = tooth;
+        }
+    }
+
+    return { tooth: best, u: (d - (best.from + best.to) / 2) / (Math.abs(best.to - best.from) / 2), gap: bestGap };
+}
+
+/**
+ * El paladar: una bóveda que sale de la encía por dentro, de un lado al otro, más honda atrás, con las arrugas de
+ * adelante (rugas), la papila detrás de los incisivos y, al fondo, el comienzo del paladar blando.
+ */
+function buildPalate(edge) {
+    // El borde, alisado un poco más: el paladar no sigue el vaivén de pieza en pieza.
+    const rim = edge.map(({ d }, i) => {
+        const sum = new THREE.Vector3();
+        let total = 0;
+
+        for (let k = Math.max(0, i - 30); k <= Math.min(edge.length - 1, i + 30); k++) {
+            const w = Math.exp(-((edge[k].d - d) ** 2) / (2 * 3 * 3));
+            sum.addScaledVector(edge[k].point, w);
+            total += w;
+        }
+
+        return { d, point: sum.divideScalar(total) };
+    });
+    const along = (d) => {
+        // El borde de adentro de la encía a esa distancia del medio del arco (negativa: lado derecho).
+        let i = 1;
+
+        while (i < rim.length - 1 && rim[i].d < d) {
+            i++;
+        }
+
+        const a = rim[i - 1];
+        const b = rim[i];
+
+        return new THREE.Vector3().lerpVectors(a.point, b.point, MathUtils.clamp((d - a.d) / (b.d - a.d), 0, 1));
+    };
+    const back = Math.min(-rim[0].d, rim.at(-1).d) - 5;
+    const front = 1.2;
+    const rows = 70;
+    const cols = 40;
+    const positions = [];
+    const colors = [];
+    const color = new THREE.Color();
+
+    for (let i = 0; i <= rows; i++) {
+        const s = i / rows;
+        const d = front + (back - front) * s;
+        const left = along(d);
+        const right = along(-d);
+        // Tan honda como cabe dentro de la encía del modelo, para que por arriba quede cerrado.
+        const vault = 1.0 + 6.4 * smooth(s, 0, 0.45);
+
+        for (let j = 0; j <= cols; j++) {
+            const r = (j / cols) * 2 - 1;
+            const p = new THREE.Vector3().lerpVectors(right, left, (r + 1) / 2);
+            const across = 1 - r * r;
+            let y = p.y - vault * across ** 0.85;
+            // Las rugas: tres o cuatro arrugas por lado que salen de la línea del medio hacia afuera y un poco hacia atrás,
+            // onduladas, solo en la parte de adelante.
+            let rugae = 0;
+
+            for (let k = 0; k < 4; k++) {
+                const a = Math.abs(r);
+                const line = 0.07 + k * 0.075 + 0.07 * a + 0.012 * Math.sin(a * 11 + k * 1.7 + (r > 0 ? 0.8 : 0));
+                const reach = 0.42 + 0.09 * k - 0.04 * (r > 0 ? k % 2 : (k + 1) % 2);
+                rugae += 0.55 * Math.exp(-(((s - line) / 0.016) ** 2)) * smooth(a, 0.04, 0.1) * (1 - smooth(a, reach - 0.12, reach));
+            }
+
+            y += rugae;
+            // La papila incisiva, detrás de los incisivos centrales, y el rafe al medio.
+            y += 0.8 * Math.exp(-((s - 0.03) ** 2) / 0.0015 - (r * r) / 0.015);
+            y += 0.18 * Math.exp(-(r * r) / 0.002) * smooth(s, 0.1, 0.3);
+            positions.push(p.x, y, p.z);
+            color.copy(COLOR.palate).lerp(COLOR.rugae, Math.min(1, rugae * 1.6));
+            color.lerp(COLOR.mucosa, smooth(s, 0.82, 1) * 0.55);
+            colors.push(color.r, color.g, color.b);
+        }
+    }
+
+    const indices = [];
+
+    for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+            const a = i * (cols + 1) + j;
+            const b = a + 1;
+            const c = a + cols + 1;
+            const e = c + 1;
+            indices.push(a, b, e, a, e, c);
+        }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const material = gumMaterial();
+    // Visto desde arriba, el paladar cierra el modelo como la base de un modelo de yeso.
+    material.side = THREE.DoubleSide;
+
+    return new THREE.Mesh(geometry, material);
 }
 
 const mouth = { scene: new THREE.Scene(), upper: null, lower: null, jaw: new THREE.Group(), open: false };
@@ -1076,6 +1580,8 @@ function buildImplantScene(n) {
         const x = sideSign * (site.md / 2 + neighbor.md / 2 + 0.6);
         const mesh = new THREE.Mesh(paintTooth(toothGeometry(neighbor, { crownOnly: true }), neighbor), enamelMaterial());
         mesh.position.set(x, 0, 0);
+        // Las piezas del lado izquierdo son el espejo de las del derecho.
+        mesh.scale.x = neighbor.right ? 1 : -1;
         const root = rootSection(neighbor, 0.4);
         root.position.set(x, 0, 0.03);
         group.add(mesh, root);
@@ -1104,6 +1610,7 @@ function buildImplantScene(n) {
     const implant = implantModel(site.kind === 'molar' ? 4.8 : site.kind === 'incisor' && !site.upper ? 3.3 : 4.1, site.kind === 'molar' ? 10 : 11.5);
     const abutment = abutmentModel();
     const crown = new THREE.Mesh(paintTooth(toothGeometry(site, { crownOnly: true }), site), enamelMaterial(true));
+    crown.scale.x = site.right ? 1 : -1;
     const seat = -2.4;
 
     // El escaneo de la evaluación y la medida del hueso.
@@ -1435,7 +1942,7 @@ function select(n, moveCamera = true) {
     // La pieza elegida queda a la luz y las demás, un poco más oscuras.
     for (const mesh of toothMeshes) {
         const base = (mesh.userData.base ??= { color: mesh.material.color.clone(), emissive: mesh.material.emissive.clone(), intensity: mesh.material.emissiveIntensity });
-        mesh.material.color.copy(base.color).multiplyScalar(state.selected && mesh !== state.selected ? 0.55 : 1);
+        mesh.material.color.copy(base.color).multiplyScalar(state.selected && mesh !== state.selected ? 0.8 : 1);
         mesh.material.emissive.copy(mesh === state.selected ? new THREE.Color('#ffffff') : base.emissive);
         mesh.material.emissiveIntensity = mesh === state.selected ? 0.05 : base.intensity;
     }
