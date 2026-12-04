@@ -361,17 +361,7 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Actions/RegisterPaymentAction.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$full_name.',
-    'count' => 2,
-    'path' => __DIR__.'/app/Filament/Actions/SendWhatsAppAction.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Strict comparison using === between string and App\\Enums\\MessageStatus::Pending will always evaluate to false.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Actions/SendWhatsAppAction.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Using nullsafe property access "?->full_name" on left side of ?? is unnecessary. Use -> instead.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Actions/SendWhatsAppAction.php',
 ];
@@ -2731,11 +2721,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Resources/WhatsappMessages/Tables/WhatsappMessagesTable.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$full_name.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Resources/WhatsappMessages/Tables/WhatsappMessagesTable.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$name.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Resources/WhatsappMessages/Tables/WhatsappMessagesTable.php',
@@ -2783,11 +2768,6 @@ $ignoreErrors[] = [
 $ignoreErrors[] = [
     'rawMessage' => 'Strict comparison using === between string and App\\Enums\\MessageStatus::Sent will always evaluate to false.',
     'count' => 2,
-    'path' => __DIR__.'/app/Filament/Resources/WhatsappMessages/Tables/WhatsappMessagesTable.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Using nullsafe property access "?->full_name" on left side of ?? is unnecessary. Use -> instead.',
-    'count' => 1,
     'path' => __DIR__.'/app/Filament/Resources/WhatsappMessages/Tables/WhatsappMessagesTable.php',
 ];
 $ignoreErrors[] = [
@@ -6672,11 +6652,6 @@ $ignoreErrors[] = [
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$starts_at.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/WhatsApp/WhatsAppOutbox.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Cannot call method defaultBody() on string.',
     'count' => 1,
     'path' => __DIR__.'/app/Services/WhatsApp/WhatsAppOutbox.php',
 ];

@@ -75,11 +75,17 @@ class AppointmentReminders
         return $this->rescheduleRequests->expireStale();
     }
 
-    /** Deja en Avisos el recordatorio de las citas a las que ya les toca. Devuelve cuántos preparó. */
+    /**
+     * Deja en Avisos el recordatorio de las citas a las que ya les toca. Los de una familia con varias citas ese día
+     * salen juntos, en un solo mensaje que abre el de la primera cita. Devuelve cuántos preparó.
+     */
     public function prepareReminders(): int
     {
         $appointments = $this->comingUp(Appointment::query()->upcoming())
             ->with(['patient.account', 'doctor', 'treatment'])
+            // En orden: el recordatorio de la primera cita de la familia es el que se ve en Avisos (onePerMessage).
+            ->orderBy('starts_at')
+            ->orderBy('id')
             ->get()
             ->filter(fn (Appointment $appointment) => $this->isTimeToRemind($appointment));
 

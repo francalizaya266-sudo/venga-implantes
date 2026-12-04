@@ -9,7 +9,9 @@ use App\Enums\MessageStatus;
 use App\Enums\MessageTemplateKey;
 use App\Models\Account;
 use App\Models\Appointment;
+use App\Models\Doctor;
 use App\Models\MessageTemplate;
+use App\Models\Patient;
 use App\Models\Setting;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
@@ -21,6 +23,8 @@ use App\Support\CampaignText;
 use App\Support\Dates;
 use App\Support\Phone;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 
 /**
  * Bandeja de avisos de WhatsApp.
@@ -49,9 +53,29 @@ class WhatsAppOutbox
         // reemplaza además a los que todavía decían el horario anterior: la confirmación, el recordatorio, otro cambio.
         $this->discardPending($appointment, in_array($key, MessageTemplateKey::CHANGE_NOTICES, true) ? MessageTemplateKey::TELLS_THE_DATE : $key);
 
-        $message->fill(['due_at' => $dueAt])->save();
+        // Los recordatorios de una familia con varias citas ese día salen juntos, en un solo mensaje (sentTogether()).
+        $message->fill(['due_at' => $dueAt, 'family_key' => $key === MessageTemplateKey::Reminder ? $this->familyKey($appointment) : null])->save();
 
         return $message;
+    }
+
+    /**
+     * La marca que junta los recordatorios de una familia: el celular y el día de la cita. Ninguna para quien está
+     * "por confirmar" en ese celular (su cita llega aparte, para que el dueño diga si la reconoce), ni con la API de
+     * WhatsApp, donde cada recordatorio sale solo, con sus botones.
+     */
+    public function familyKey(Appointment $appointment): ?string
+    {
+        /** @var Account|null $account */
+        $account = self::patientOf($appointment)->account;
+        /** @var CarbonInterface $startsAt */
+        $startsAt = $appointment->starts_at;
+
+        if ($account === null || $this->channel() !== MessageChannel::ClickToChat || in_array((int) $appointment->patient_id, $account->guestIds(), true)) {
+            return null;
+        }
+
+        return $account->getKey().':'.$startsAt->toDateString();
     }
 
     /**
@@ -153,7 +177,11 @@ class WhatsAppOutbox
             ->where('appointment_id', $appointment->getKey())
             ->pending()
             ->get()
-            ->each(fn (WhatsappMessage $message) => $message->update(['params' => $params + ($message->params ?? [])]));
+            ->each(fn (WhatsappMessage $message) => $message->update([
+                'params' => $params + ($message->params ?? []),
+                // Si la cita cambió de día, su recordatorio sale con los de la familia de ese día.
+                'family_key' => $message->family_key === null ? null : $this->familyKey($appointment),
+            ]));
     }
 
     /** Arma el texto final. Si lleva {enlace}, se genera un enlace personal nuevo. */
@@ -171,14 +199,21 @@ class WhatsAppOutbox
         return $this->prepare($message, issueLink: false)['body'];
     }
 
-    /** @return array{body: string, params: array<string, string>} */
+    /**
+     * El texto y sus datos. El recordatorio de una familia que sale junto con otros se arma con el texto de la familia
+     * y las citas de todos.
+     *
+     * @return array{body: string, params: array<string, string>}
+     */
     public function prepare(WhatsappMessage $message, ?User $by = null, bool $issueLink = true): array
     {
-        $template = MessageTemplate::query()->where('key', $message->template_key)->where('is_active', true)->first();
-        $body = $template?->body ?? $message->template_key->defaultBody();
+        $together = $this->sentTogether($message);
+        $key = $this->sendsAs($message, $together);
+        $template = MessageTemplate::query()->where('key', $key)->where('is_active', true)->first();
+        $body = $template?->body ?? $key->defaultBody();
 
         // Un aviso preparado antes de que el recordatorio llevara {indicaciones} no las trae: va sin ellas.
-        $params = ($message->params ?? []) + ['indicaciones' => ''];
+        $params = ($together->count() > 1 ? $this->familyParams($together) : ($message->params ?? [])) + ['indicaciones' => ''];
 
         // "de mañana lunes 16 de noviembre" se arma al enviarlo: un recordatorio que sale el sábado dice "del lunes 16".
         if (str_contains($body, '{cuando}')) {
@@ -191,7 +226,7 @@ class WhatsAppOutbox
             $params['donde'] = self::whereWeAre();
         }
 
-        if ($issueLink && str_contains($body, '{enlace}') && ($link = $this->linkFor($message, $by))) {
+        if ($issueLink && str_contains($body, '{enlace}') && ($link = $this->linkFor($message, $by, $key))) {
             $params['enlace'] = $link;
         }
 
@@ -223,31 +258,39 @@ class WhatsAppOutbox
         $body ??= $this->render($message, $by);
 
         // El texto revisado trae {enlace} sin llenar: el enlace personal se crea ahora, al abrir WhatsApp.
-        if (str_contains($body, '{enlace}') && ($link = $this->linkFor($message, $by))) {
+        if (str_contains($body, '{enlace}') && ($link = $this->linkFor($message, $by, $this->sendsAs($message)))) {
             $body = str_replace('{enlace}', $link, $body);
         }
 
-        $message->forceFill(['opened_at' => now(), 'opened_by_user_id' => $by->getKey()]);
-
+        // Los demás de la familia que van en el mismo mensaje quedan como él: se abre uno, el primero.
         if ($markSent) {
-            $message->forceFill(['status' => MessageStatus::Sent, 'sent_at' => now(), 'sent_by_user_id' => $by->getKey()]);
+            $this->markSent($message, $by);
         }
 
-        $message->save();
+        $message->forceFill(['opened_at' => now(), 'opened_by_user_id' => $by->getKey()])->save();
 
         return 'https://wa.me/'.Phone::forWhatsApp($message->phone).'?text='.rawurlencode($body);
     }
 
-    /** Se abrió WhatsApp pero el mensaje no llegó a enviarse: vuelve a "Por enviar", como si no se hubiera abierto. */
+    /**
+     * Se abrió WhatsApp pero el mensaje no llegó a enviarse: vuelve a "Por enviar", como si no se hubiera abierto. Con
+     * los demás recordatorios de la familia que iban en ese mismo mensaje.
+     */
     public function markNotSent(WhatsappMessage $message): void
     {
-        $message->forceFill([
+        $this->updateTogether($message, [
             'status' => MessageStatus::Pending,
             'opened_at' => null,
             'opened_by_user_id' => null,
             'sent_at' => null,
             'sent_by_user_id' => null,
-        ])->save();
+        ]);
+    }
+
+    /** Descarta un aviso por enviar: el de una familia, con los de las demás citas que iban en el mismo mensaje. */
+    public function discard(WhatsappMessage $message): void
+    {
+        $this->updateTogether($message, ['status' => MessageStatus::Cancelled]);
     }
 
     /** Se abrió en WhatsApp y nadie dijo todavía si se envió: sigue en "Por enviar", con la pregunta pendiente. */
@@ -271,14 +314,11 @@ class WhatsAppOutbox
      * Enlace personal nuevo para quien recibe el aviso: a su presupuesto, a su cita, o a "Mi cuenta" (el aviso de su
      * primera reserva también, para que entre directo a su cuenta).
      */
-    private function linkFor(WhatsappMessage $message, ?User $by): ?string
+    private function linkFor(WhatsappMessage $message, ?User $by, MessageTemplateKey $key): ?string
     {
         if (! $message->account) {
             return null;
         }
-
-        /** @var MessageTemplateKey $key */
-        $key = $message->template_key;
 
         // El de un presupuesto abre esa hoja y nada más: no entra a Mi cuenta ni toca citas. El presupuesto se carga
         // solo entonces: el envío automático trae los avisos sin él.
@@ -296,14 +336,221 @@ class WhatsAppOutbox
             : $this->links->issue($message->account, MagicLinkPurpose::Access, null, $by);
     }
 
+    /** Quedó enviado, con los demás recordatorios de la familia que iban en el mismo mensaje. */
     public function markSent(WhatsappMessage $message, ?User $by = null, ?string $providerId = null): void
     {
-        $message->forceFill([
+        $this->updateTogether($message, [
             'status' => MessageStatus::Sent,
-            'sent_at' => now(),
+            // La misma hora para todos: así se sabe cuáles salieron juntos.
+            'sent_at' => now()->startOfSecond(),
             'sent_by_user_id' => $by?->getKey(),
             'provider_message_id' => $providerId,
-        ])->save();
+        ]);
+    }
+
+    /**
+     * Los avisos que salen en un solo mensaje: los recordatorios de una familia (un mismo celular) con varias citas el
+     * mismo día que siguen por enviar, o los que se enviaron juntos. Para cualquier otro aviso, solo él.
+     *
+     * @return EloquentCollection<int, WhatsappMessage> Por la hora de la cita.
+     */
+    public function sentTogether(WhatsappMessage $message): EloquentCollection
+    {
+        /** @var MessageStatus $status */
+        $status = $message->status;
+        $alone = new EloquentCollection([$message]);
+
+        if ($message->family_key === null || ! in_array($status, [MessageStatus::Pending, MessageStatus::Sent], true) || $message->wasShownOnPhone()) {
+            return $alone;
+        }
+
+        /** @var EloquentCollection<int, WhatsappMessage> $family */
+        $family = $message->relationLoaded('family')
+            ? $message->getRelation('family')
+            : $message->family()->with(['appointment.patient', 'appointment.doctor', 'appointment.treatment'])->get();
+        /** @var CarbonInterface|null $sentAt */
+        $sentAt = $message->sent_at;
+
+        $together = $family
+            ->filter(fn (WhatsappMessage $member) => self::wentWith($member, $status, $sentAt))
+            ->sortBy([
+                fn (WhatsappMessage $a, WhatsappMessage $b) => self::startOf($a) <=> self::startOf($b),
+                fn (WhatsappMessage $a, WhatsappMessage $b) => $a->getKey() <=> $b->getKey(),
+            ])
+            ->values();
+
+        return $together->count() > 1 ? $together : $alone;
+    }
+
+    /** Por enviar, van todos juntos; enviados, los que salieron en el mismo mensaje (a la misma hora). */
+    private static function wentWith(WhatsappMessage $member, MessageStatus $status, ?CarbonInterface $sentAt): bool
+    {
+        /** @var MessageStatus $memberStatus */
+        $memberStatus = $member->status;
+        /** @var CarbonInterface|null $memberSentAt */
+        $memberSentAt = $member->sent_at;
+
+        return $memberStatus === $status
+            && ! $member->wasShownOnPhone()
+            && ($status === MessageStatus::Pending || ($sentAt !== null && $memberSentAt?->equalTo($sentAt) === true));
+    }
+
+    /** Cuándo es la cita del recordatorio. */
+    private static function startOf(WhatsappMessage $message): ?CarbonInterface
+    {
+        /** @var Appointment|null $appointment */
+        $appointment = $message->appointment;
+        /** @var CarbonInterface|null $startsAt */
+        $startsAt = $appointment?->starts_at;
+
+        return $startsAt;
+    }
+
+    /**
+     * Para quién es: el paciente; en el recordatorio de una familia, los que tienen cita ("María Quispe y Rosa Huamán",
+     * o "María y Rosa" donde hay poco espacio, como en la lista); sin paciente, el celular.
+     */
+    public function recipient(WhatsappMessage $message, bool $firstNames = false): string
+    {
+        $together = $this->sentTogether($message);
+
+        if ($together->count() > 1) {
+            $appointments = self::appointmentsOf($together);
+
+            return $firstNames
+                ? collect(self::familyNames($appointments))->join(', ', ' y ')
+                : $appointments->map(fn (Appointment $appointment) => self::patientOf($appointment)->short_name)->unique()->join(', ', ' y ');
+        }
+
+        /** @var Patient|null $patient */
+        $patient = $message->patient;
+
+        return $patient->full_name ?? Phone::display($message->phone);
+    }
+
+    /** El nombre del aviso como sale: "Recordatorio de la cita" o, el de varias citas de una familia, "Recordatorio de la familia". */
+    public function label(WhatsappMessage $message): string
+    {
+        return $this->sendsAs($message)->getLabel();
+    }
+
+    /**
+     * Con qué texto sale: el de la familia si va junto con otros recordatorios, o el suyo.
+     *
+     * @param  EloquentCollection<int, WhatsappMessage>|null  $together
+     */
+    private function sendsAs(WhatsappMessage $message, ?EloquentCollection $together = null): MessageTemplateKey
+    {
+        /** @var MessageTemplateKey $key */
+        $key = $message->template_key;
+
+        return ($together ?? $this->sentTogether($message))->count() > 1 ? MessageTemplateKey::FamilyReminder : $key;
+    }
+
+    /**
+     * Cambia el aviso y, si va en un mensaje junto con otros recordatorios de la familia, también a ellos.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function updateTogether(WhatsappMessage $message, array $attributes): void
+    {
+        foreach ($this->sentTogether($message) as $member) {
+            if ($member->isNot($message)) {
+                $member->forceFill($attributes)->save();
+            }
+        }
+
+        $message->forceFill($attributes)->save();
+    }
+
+    /**
+     * Los datos del recordatorio de una familia: quiénes van, una línea por cita y lo que cada uno debe traer o hacer
+     * antes de venir.
+     *
+     * @param  EloquentCollection<int, WhatsappMessage>  $together
+     * @return array<string, string>
+     */
+    private function familyParams(EloquentCollection $together): array
+    {
+        $appointments = self::appointmentsOf($together);
+        $names = self::familyNames($appointments);
+        $doctors = $appointments->map(fn (Appointment $appointment) => self::doctorOf($appointment)->name)->unique();
+
+        $lines = $appointments->map(fn (Appointment $appointment) => '• '.$names[$appointment->patient_id].': '
+            .mb_strtolower(self::treatmentOf($appointment)->name).' a las '.Dates::time($appointment->starts_at)
+            .($doctors->count() === 1 ? '' : ' con '.self::doctorOf($appointment)->name));
+
+        // Lo que pide cada tratamiento, una vez por texto: "• María y Mateo: Ven con los dientes cepillados."
+        $before = $appointments
+            ->groupBy(fn (Appointment $appointment) => trim((string) self::treatmentOf($appointment)->before_instructions))
+            ->filter(fn (Collection $same, string $instructions) => $instructions !== '')
+            ->map(fn (Collection $same, string $instructions) => '• '.$same->map(fn (Appointment $appointment) => $names[$appointment->patient_id])->unique()->join(', ', ' y ').': '.$instructions);
+
+        return [
+            'pacientes' => collect($names)->join(', ', ' y '),
+            'citas' => $lines->implode("\n").($doctors->count() === 1 ? "\nTodas con ".$doctors->first().'.' : ''),
+            'indicaciones' => $before->isEmpty() ? '' : "Antes de venir:\n".$before->implode("\n"),
+            'consultorio' => (string) Setting::get('clinic.name'),
+        ];
+    }
+
+    /**
+     * Las citas de los recordatorios que van juntos, en el mismo orden.
+     *
+     * @param  EloquentCollection<int, WhatsappMessage>  $together
+     * @return Collection<int, Appointment>
+     */
+    private static function appointmentsOf(EloquentCollection $together): Collection
+    {
+        return $together->toBase()
+            ->map(function (WhatsappMessage $member): ?Appointment {
+                /** @var Appointment|null $appointment */
+                $appointment = $member->appointment;
+
+                return $appointment;
+            })
+            ->filter()
+            ->values();
+    }
+
+    private static function patientOf(Appointment $appointment): Patient
+    {
+        /** @var Patient $patient */
+        $patient = $appointment->patient;
+
+        return $patient;
+    }
+
+    private static function doctorOf(Appointment $appointment): Doctor
+    {
+        /** @var Doctor $doctor */
+        $doctor = $appointment->doctor;
+
+        return $doctor;
+    }
+
+    private static function treatmentOf(Appointment $appointment): Treatment
+    {
+        /** @var Treatment $treatment */
+        $treatment = $appointment->treatment;
+
+        return $treatment;
+    }
+
+    /**
+     * El nombre con que va cada uno en el mensaje, por paciente: el primer nombre ("María"), o nombre y apellido si dos
+     * de la familia se llaman igual.
+     *
+     * @param  Collection<int, Appointment>  $appointments
+     * @return array<int, string> Por id del paciente, en el orden de las citas.
+     */
+    private static function familyNames(Collection $appointments): array
+    {
+        $patients = $appointments->map(fn (Appointment $appointment) => self::patientOf($appointment))->unique('id');
+        $firstNames = $patients->map(fn (Patient $patient) => trim($patient->first_name));
+        $repeated = $firstNames->duplicates()->isNotEmpty();
+
+        return $patients->mapWithKeys(fn (Patient $patient) => [$patient->getKey() => $repeated ? $patient->short_name : trim($patient->first_name)])->all();
     }
 
     public function channel(): MessageChannel

@@ -11,6 +11,7 @@ enum MessageTemplateKey: string implements HasLabel
     case FirstWebBooking = 'first_web_booking';
     case AppointmentScheduled = 'appointment_scheduled';
     case Reminder = 'appointment_reminder';
+    case FamilyReminder = 'family_reminder';
     case Rescheduled = 'appointment_rescheduled';
     case Cancelled = 'appointment_cancelled';
     case RescheduleApproved = 'reschedule_approved';
@@ -98,6 +99,8 @@ enum MessageTemplateKey: string implements HasLabel
         'indicaciones' => 'lo que el tratamiento tiene escrito en "Antes de venir". Si está vacío, no pone nada',
         'cuidados' => 'lo que el tratamiento tiene escrito en "Cuidados después de la atención"',
         'enlace' => 'su enlace personal para confirmar, cambiar o cancelar la cita',
+        'pacientes' => 'los nombres de quienes tienen cita, como "María, Rosa y Mateo"',
+        'citas' => 'una línea por cita, con quién va, a qué y a qué hora, y el doctor que los atiende',
         'receta' => 'los medicamentos con sus indicaciones',
         'plan' => 'los procedimientos del plan con sus precios y las formas de pago',
         'total' => 'el total del presupuesto',
@@ -132,7 +135,7 @@ enum MessageTemplateKey: string implements HasLabel
     /** Su {enlace} abre Mi cuenta, aunque el aviso sea de una cita: así entra directo a su cuenta y la maneja desde ahí. */
     public function opensMyAccount(): bool
     {
-        return in_array($this, [self::AccessLink, self::FirstWebBooking], true);
+        return in_array($this, [self::AccessLink, self::FirstWebBooking, self::FamilyReminder], true);
     }
 
     public function getLabel(): string
@@ -142,6 +145,7 @@ enum MessageTemplateKey: string implements HasLabel
             self::FirstWebBooking => 'Primera reserva web: su enlace de Mi cuenta',
             self::AppointmentScheduled => 'Cita programada por el consultorio',
             self::Reminder => 'Recordatorio de la cita',
+            self::FamilyReminder => 'Recordatorio de la familia',
             self::Rescheduled => 'Cambio de horario',
             self::Cancelled => 'Cita cancelada por el consultorio',
             self::RescheduleApproved => 'Solicitud de cambio aprobada',
@@ -193,6 +197,10 @@ enum MessageTemplateKey: string implements HasLabel
     {
         return match ($this) {
             self::AccessLink, self::FirstWebBooking => ['enlace' => 'su enlace personal para entrar a Mi cuenta'],
+            self::FamilyReminder => [
+                'enlace' => 'su enlace personal para entrar a Mi cuenta, donde confirma cada cita',
+                'indicaciones' => 'lo que cada tratamiento tiene escrito en "Antes de venir", con el nombre de quien va. Si ninguno tiene, no pone nada',
+            ],
             self::TreatmentPlan, self::PlanFollowUp => ['enlace' => 'su enlace personal para ver el presupuesto en su celular, con sus opciones si tiene. Así sabes si lo abrió'],
             self::WaitlistOffer => [
                 'fecha' => 'el día del horario que se liberó',
@@ -221,6 +229,8 @@ enum MessageTemplateKey: string implements HasLabel
             self::FirstWebBooking => "Hola {nombre} 👋, te escribimos de {consultorio}.\nTu cita de {tratamiento} quedó reservada para el {fecha} a las {hora} con {doctor}.\n{donde}\n{precio}\n\nYa tienes tu cuenta con nosotros. Entra a Mi cuenta para confirmar tu asistencia, cambiar el horario o cancelar:\n{enlace}\n\nNo compartas este enlace con nadie.",
             self::AppointmentScheduled => "Hola {nombre}, te escribimos de {consultorio}.\nTu próxima cita de {tratamiento} es el {fecha} a las {hora} con {doctor}.\n{donde}\n\nPuedes confirmarla aquí:\n{enlace}",
             self::Reminder => "Hola {nombre}, te recordamos tu cita de {tratamiento} {cuando} a las {hora} con {doctor} en {consultorio}.\n{donde}\n{indicaciones}\n\nConfirma tu asistencia aquí:\n{enlace}",
+            // Varios de un mismo celular con cita el mismo día: un solo mensaje, que va a quien tiene el celular.
+            self::FamilyReminder => "Hola, te recordamos las citas de {pacientes} {cuando} en {consultorio}:\n{citas}\n{donde}\n{indicaciones}\n\nConfirma cada cita aquí:\n{enlace}",
             self::Rescheduled => "Hola {nombre}, tu cita de {tratamiento} cambió al {fecha} a las {hora} con {doctor}.\n\nConfirma el nuevo horario aquí:\n{enlace}",
             self::Cancelled => 'Hola {nombre}, lamentamos avisarte que tu cita del {fecha} a las {hora} fue cancelada. Escríbenos y te ayudamos a elegir otro horario.',
             self::RescheduleApproved => "Hola {nombre}, aprobamos tu cambio. Tu cita de {tratamiento} ahora es el {fecha} a las {hora} con {doctor}.\n\nDetalles aquí:\n{enlace}",

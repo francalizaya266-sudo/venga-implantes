@@ -96,6 +96,10 @@ final class HelpGuide
                     'at' => 981,
                 ],
                 [
+                    'question' => '¿Por qué un solo recordatorio para varios pacientes?',
+                    'answer' => 'Cuando varios de una familia comparten el celular y tienen cita el mismo día, en Avisos sale un solo «Recordatorio de la familia» con las citas de todos. Lo envías una vez y su enlace abre Mi cuenta, donde confirma cada cita.',
+                ],
+                [
                     'question' => '¿Cómo sé si vio su presupuesto?',
                     'answer' => 'El presupuesto que envías por WhatsApp lleva un enlace que lo abre en su celular, con sus opciones. En Presupuestos y planes, debajo del estado, dice «lo vio hace 2 horas» o «no abrió el enlace». Si no lo abrió, mejor llámalo.',
                 ],

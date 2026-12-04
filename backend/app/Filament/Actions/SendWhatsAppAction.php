@@ -158,7 +158,7 @@ final class SendWhatsAppAction
         }
 
         $url = app(WhatsAppOutbox::class)->clickToChatUrl($message, auth()->user(), $body);
-        $to = $message->patient?->full_name ?? Phone::display($message->phone);
+        $to = app(WhatsAppOutbox::class)->recipient($message);
 
         self::goToTab($url, $livewire);
 
@@ -189,14 +189,14 @@ final class SendWhatsAppAction
 
     private static function heading(WhatsappMessage $message): string
     {
-        $to = $message->patient?->full_name;
-
-        return $to ? "WhatsApp para {$to}" : 'WhatsApp a '.Phone::display($message->phone);
+        return $message->patient ? 'WhatsApp para '.app(WhatsAppOutbox::class)->recipient($message) : 'WhatsApp a '.Phone::display($message->phone);
     }
 
     private static function description(WhatsappMessage $message): string
     {
-        $to = $message->patient ? Phone::display($message->phone).'. ' : '';
+        // El de una familia va al celular de quien lo tiene, con las citas de todos.
+        $family = app(WhatsAppOutbox::class)->sentTogether($message)->count() > 1 ? 'Un solo mensaje con las citas de todos, al ' : '';
+        $to = $message->patient ? $family.Phone::display($message->phone).'. ' : '';
 
         return $to.self::DESCRIPTION.(str_contains(app(WhatsAppOutbox::class)->draft($message), '{enlace}')
             ? ' {enlace} se cambia por su enlace personal al abrirlo.'
@@ -216,6 +216,7 @@ final class SendWhatsAppAction
             ->modalSubmitActionLabel('Descartar aviso')
             ->modalCancelActionLabel('Volver')
             ->visible(fn (WhatsappMessage $record) => $record->status === MessageStatus::Pending)
-            ->action(fn (WhatsappMessage $record) => $record->update(['status' => MessageStatus::Cancelled]));
+            // El de una familia se descarta con los de las demás citas que iban en el mismo mensaje.
+            ->action(fn (WhatsappMessage $record) => app(WhatsAppOutbox::class)->discard($record));
     }
 }
