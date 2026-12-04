@@ -217,6 +217,15 @@ return [
             // apaga para todo el equipo en Ajustes › Seguridad, o para una sola persona en Usuarios.
             'double_check_required' => true,
         ],
+
+        // El enlace de cada video del manual (YouTube, Google Drive o un archivo .mp4) que sale al tocar "?" arriba.
+        // Los videos pesan demasiado para ir dentro del sistema: se suben aparte y se pegan en Ajustes › Ayuda.
+        'help' => [
+            'video_reception' => null,
+            'video_doctor' => null,
+            'video_admin' => null,
+            'video_patient' => null,
+        ],
     ],
 
     'backups' => [

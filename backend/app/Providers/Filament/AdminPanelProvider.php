@@ -226,6 +226,10 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.panel-styles'))
             // Las pantallas de entrada (entrar, olvidé mi contraseña) llevan la marca de la clínica a la izquierda.
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => auth()->check() ? '' : view('filament.auth-aside'))
+            // «?» junto al buscador: la ayuda del puesto de cada uno (su video, respuestas rápidas y su primera semana).
+            // El botón va arriba; la ventana, al final de la página, para que el video no se corte con la barra.
+            ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => auth()->check() ? view('filament.help-button') : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => auth()->check() ? Blade::render('<livewire:panel-help />') : '')
             // Quién está conectado y con qué rol: junto a la foto y al abrir su menú.
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => auth()->check() ? view('filament.user-badge', ['user' => auth()->user()]) : '')
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_BEFORE, fn () => auth()->check() ? view('filament.user-menu-header', ['user' => auth()->user()]) : '')

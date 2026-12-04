@@ -9,6 +9,7 @@ use App\Filament\Resources\MessageTemplates\MessageTemplateResource;
 use App\Filament\Resources\Supplies\SupplyResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\DoubleCheck;
+use App\Livewire\PanelHelp;
 use App\Models\Setting;
 use App\Services\Booking\WebAvailability;
 use App\Services\Web\PublicImages;
@@ -46,7 +47,13 @@ use Filament\Support\Icons\Heroicon;
  */
 class Settings extends Page
 {
-    use EditsSettings, HasSettingsMenuGroup;
+    use EditsSettings {
+        save as private saveSettings;
+    }
+    use HasSettingsMenuGroup;
+
+    /** La pestaña Ayuda en la dirección (?tab=…): la clave que Filament le da por su nombre y el de la hoja. */
+    public const HELP_TAB = 'ayuda::data::tab';
 
     /** Cada cuántos minutos se pueden ofrecer horarios: valores que caen en horas redondas. */
     public const SLOT_STEPS = [5, 10, 15, 20, 30, 60];
@@ -117,12 +124,23 @@ class Settings extends Page
             'payments.plin_qr' => 'string',
             'payments.plin_holder' => 'string',
             'inventory.deduct_on_close' => 'bool',
+            'help.video_reception' => 'string',
+            'help.video_doctor' => 'string',
+            'help.video_admin' => 'string',
+            'help.video_patient' => 'string',
         ];
     }
 
     protected function savedMessage(): string
     {
         return 'Ajustes guardados';
+    }
+
+    /** Si cambió un video de la ayuda, el «?» de arriba ya lo muestra, sin volver a cargar la pantalla. */
+    public function save(): void
+    {
+        $this->saveSettings();
+        $this->dispatch(PanelHelp::CHANGED);
     }
 
     public function form(Schema $schema): Schema
@@ -375,10 +393,39 @@ class Settings extends Page
                                             ->inline(false),
                                     ]),
                             ]),
+                        self::helpTab(),
                         self::securityTab(),
                     ]),
             ])
             ->statePath('data');
+    }
+
+    /**
+     * Los videos del manual que salen al tocar "?" arriba (HelpGuide): pesan demasiado para ir dentro del sistema, así
+     * que se suben aparte y aquí se pega su enlace.
+     */
+    private static function helpTab(): Tab
+    {
+        $video = fn (string $key, string $label, string $hint) => TextInput::make('help.video_'.$key)
+            ->label($label)
+            ->url()
+            ->maxLength(500)
+            ->placeholder('https://youtu.be/…')
+            ->helperText($hint);
+
+        return Tab::make('Ayuda')
+            ->icon(Heroicon::OutlinedQuestionMarkCircle)
+            ->schema([
+                Section::make('Videos del manual')
+                    ->description('Salen al tocar «?» arriba: a cada uno, el de su puesto. Sube cada video a YouTube como «No listado» y pega aquí su enlace: así se puede saltar a cada parte. También sirve Google Drive, compartido con «Cualquier persona con el enlace», pero ahí el video empieza siempre desde el inicio.')
+                    ->columns(2)
+                    ->schema([
+                        $video('reception', 'Recepción', 'Manual de recepción, de 19 minutos.'),
+                        $video('doctor', 'Doctor', 'Manual del doctor, de 15 minutos.'),
+                        $video('admin', 'Administración', 'Manual de administración, de 12 minutos.'),
+                        $video('patient', 'Lo que ve el paciente en la web', 'De 10 minutos. Le sale a todo el equipo.'),
+                    ]),
+            ]);
     }
 
     /**

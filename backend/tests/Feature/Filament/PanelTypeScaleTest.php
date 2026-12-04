@@ -15,10 +15,11 @@ class PanelTypeScaleTest extends TestCase
     private const SCALE = [12.0, 13.0, 14.0, 16.0, 18.0, 22.0];
 
     /**
-     * Lo que va aparte a propósito: las letras dentro del dibujo de los dientes y las cifras de arriba de los reportes y
-     * del cierre, que se achican para entrar.
+     * Lo que va aparte a propósito: las letras dentro del dibujo de los dientes, las cifras de arriba de los reportes y
+     * del cierre, que se achican para entrar, y los títulos en la letra de la web: el de cada pantalla y la frase grande
+     * de la pantalla de entrada.
      */
-    private const APART = ['.odv-face-name', '.fi-wi-stats-overview-stat-value'];
+    private const APART = ['.odv-face-name', '.fi-wi-stats-overview-stat-value', '.fi-header-heading', '.auth-aside-slogan'];
 
     public function test_every_text_of_the_panel_uses_one_of_the_six_sizes_of_the_scale(): void
     {
