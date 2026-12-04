@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Account\AppCodeController;
 use App\Http\Controllers\Api\V1\Account\HealthController;
 use App\Http\Controllers\Api\V1\Account\LinkController;
 use App\Http\Controllers\Api\V1\Account\NoticesController;
+use App\Http\Controllers\Api\V1\Account\SurveyController;
 use App\Http\Controllers\Api\V1\Booking\BookingController;
 use App\Http\Controllers\Api\V1\Booking\WaitlistController;
 use App\Http\Controllers\Api\V1\Site\FaqController;
@@ -110,4 +111,15 @@ Route::controller(LinkController::class)
         Route::get('change', 'change')->name('change');
         Route::get('change/slots', 'changeSlots')->name('change.slots');
         Route::post('change', 'saveChange')->name('change.save');
+    });
+
+// La encuesta de una pregunta que llega por WhatsApp al día siguiente de la atención: se responde con un toque.
+Route::controller(SurveyController::class)
+    ->prefix('surveys/{token}')
+    ->name('surveys.')
+    ->where(['token' => '[A-Za-z0-9]{32}'])
+    ->middleware('throttle:patient-api')
+    ->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::post('/', 'answer')->name('answer');
     });

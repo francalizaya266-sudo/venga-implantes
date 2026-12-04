@@ -162,6 +162,12 @@ return [
             'max_reschedule_options' => 3,
         ],
 
+        // La encuesta de una pregunta al día siguiente de la atención. Viene encendida cuando los avisos salen solos: a
+        // mano, recepción tendría que enviarla una por una (se puede encender igual en Ajustes › Avisos).
+        'surveys' => [
+            'enabled' => env('WHATSAPP_DRIVER', 'click_to_chat') === 'cloud_api',
+        ],
+
         // Las horas de los avisos. Se cambian en Ajustes › Avisos; lo del .env es solo el valor con que nacen.
         'reminders' => [
             // Desde qué hora del día anterior (el último en que se atiende antes de la cita) queda listo el recordatorio.

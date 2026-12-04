@@ -26,7 +26,7 @@
     },
     {
       "name": "Enlaces de WhatsApp",
-      "description": "El enlace personal que llega por WhatsApp: de una cita o de acceso a Mi cuenta."
+      "description": "El enlace personal que llega por WhatsApp: de una cita, de acceso a Mi cuenta o de la encuesta de una pregunta."
     }
   ],
   "paths": {
@@ -2907,6 +2907,143 @@
           }
         }
       }
+    },
+    "/surveys/{token}": {
+      "get": {
+        "operationId": "surveys.show",
+        "tags": [
+          "Enlaces de WhatsApp"
+        ],
+        "summary": "La encuesta de una pregunta",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Token"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Abrir el enlace no responde nada (la vista previa de WhatsApp también lo abre): la nota se guarda recién al tocarla.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SurveyData"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El token no tiene la forma de un enlace (32 letras y números). Uno con la forma correcta que no existe o venció responde 200 con \"kind\": \"closed\".",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados pedidos seguidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "surveys.answer",
+        "tags": [
+          "Enlaces de WhatsApp"
+        ],
+        "summary": "Responder la encuesta",
+        "description": "Guarda la nota y, si viene, el comentario. Mientras el enlace sirve se puede cambiar la nota: vale la última. Sin \"comment\", el comentario que ya dejó se queda.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Token"
+          },
+          {
+            "$ref": "#/components/parameters/Xsrf"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SurveyAnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Guardada. Con una nota de 6 o menos, el mensaje avisa que lo van a llamar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "El token no tiene la forma de un enlace (32 letras y números).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "419": {
+            "description": "La sesión venció y la cabecera X-XSRF-TOKEN ya no vale: la web pide /site para renovarla y reintenta una vez.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "La encuesta ya cerró (o no existe), o la nota no es un número del 0 al 10.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rejected"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados pedidos seguidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5056,6 +5193,80 @@
             "additionalProperties": false
           }
         ]
+      },
+      "SurveyData": {
+        "description": "\"closed\" si el enlace ya no sirve (pasaron 14 días o no existe); si no, la pregunta con la nota y el comentario que ya dejó.",
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "const": "closed"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "visit",
+              "score",
+              "comment"
+            ],
+            "properties": {
+              "kind": {
+                "const": "survey"
+              },
+              "visit": {
+                "type": "string",
+                "description": "De qué atención se pregunta: \"Sobre la atención de Rosa del martes 3 de diciembre con Dr. Vega.\" A un familiar por confirmar no se le nombra."
+              },
+              "score": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 10,
+                "description": "La nota que ya tocó; null si todavía no respondió."
+              },
+              "comment": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "SurveyAnswerRequest": {
+        "type": "object",
+        "required": [
+          "score"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "0 es nada probable y 10, muy probable."
+          },
+          "comment": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500,
+            "description": "Opcional. Sin este campo, el comentario que ya dejó se queda."
+          }
+        },
+        "additionalProperties": false
       },
       "Message": {
         "type": "object",

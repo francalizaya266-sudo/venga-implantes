@@ -92,6 +92,7 @@ final class ChangeHistory
         'reminders.day_before_at' => 'Hora del recordatorio de la cita',
         'reminders.flag_unconfirmed_at' => 'Hora en que pasa a "llamar" si no confirma',
         'reminders.installment_days_before' => 'Días antes para el aviso de una cuota',
+        'surveys.enabled' => 'Encuesta de una pregunta al día siguiente',
         'plans.valid_days' => 'Un presupuesto vale por',
         DatabaseBackup::KEEP_SETTING => 'Copias de los datos que se guardan',
         ExtraCopy::FOLDER_SETTING => 'Carpeta de la copia extra',
@@ -232,7 +233,7 @@ final class ChangeHistory
         ],
     ];
 
-    private const YES_NO = ['is_dentist', 'is_active', 'must_change_password', 'skips_double_check', DoubleCheck::REQUIRED_SETTING, 'is_public', 'accepts_online_booking', 'show_price', 'is_evaluation', 'online_bookable', 'for_two', 'allows_upfront', 'allows_installments', 'reports.doctors_see_own', 'inventory.deduct_on_close'];
+    private const YES_NO = ['is_dentist', 'is_active', 'must_change_password', 'skips_double_check', DoubleCheck::REQUIRED_SETTING, 'is_public', 'accepts_online_booking', 'show_price', 'is_evaluation', 'online_bookable', 'for_two', 'allows_upfront', 'allows_installments', 'reports.doctors_see_own', 'inventory.deduct_on_close', 'surveys.enabled'];
 
     private const MONEY = ['price_from', 'price', 'upfront_discount', 'down_payment', 'monthly_amount', 'reports.monthly_goal', 'amount', 'discount'];
 

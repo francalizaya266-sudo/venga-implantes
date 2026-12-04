@@ -55,6 +55,9 @@ class Settings extends Page
     /** La pestaña Ayuda en la dirección (?tab=…): la clave que Filament le da por su nombre y el de la hoja. */
     public const HELP_TAB = 'ayuda::data::tab';
 
+    /** La pestaña Avisos, igual: ahí se enciende la encuesta de una pregunta. */
+    public const NOTICES_TAB = 'avisos::data::tab';
+
     /** Cada cuántos minutos se pueden ofrecer horarios: valores que caen en horas redondas. */
     public const SLOT_STEPS = [5, 10, 15, 20, 30, 60];
 
@@ -116,6 +119,7 @@ class Settings extends Page
             'reminders.day_before_at' => 'string',
             'reminders.flag_unconfirmed_at' => 'string',
             'reminders.installment_days_before' => 'int',
+            'surveys.enabled' => 'bool',
             'plans.valid_days' => 'int',
             'reports.doctors_see_own' => 'bool',
             'reports.monthly_goal' => 'optional_int',
@@ -318,6 +322,13 @@ class Settings extends Page
                                     ->schema([
                                         self::number('reminders.installment_days_before', 'El aviso de una cuota se prepara', 1, 15, 'días antes de que venza')
                                             ->helperText('Queda en Avisos para enviarlo. Si lo que el paciente tiene a favor ya cubre la cuota, no se prepara.'),
+                                    ]),
+                                Section::make('Encuesta de una pregunta')
+                                    ->description('Al día siguiente de la atención: «Del 0 al 10, ¿qué tan probable es que nos recomiendes?». Se responde con un toque y las notas se ven en el reporte Encuesta.')
+                                    ->schema([
+                                        Toggle::make('surveys.enabled')
+                                            ->label('Enviar la encuesta al día siguiente de la atención')
+                                            ->helperText('Queda en Avisos a la hora del recordatorio: una por celular y no más de una cada 90 días. Una nota de 6 o menos te avisa en la campana para que llames. No cambia a quién se le pide la opinión en Google. Con los avisos a mano, cada encuesta se envía desde Avisos como los recordatorios.'),
                                     ]),
                                 // Si los avisos salen solos o a mano no se cambia aquí, pero no se veía en ninguna pantalla.
                                 Section::make('Cómo salen los avisos')

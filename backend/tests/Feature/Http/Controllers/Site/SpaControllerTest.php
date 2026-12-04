@@ -10,6 +10,7 @@ use App\Models\Campaign;
 use App\Models\Patient;
 use App\Models\RememberedDevice;
 use App\Models\Review;
+use App\Models\SatisfactionSurvey;
 use App\Models\Setting;
 use App\Models\SmileCase;
 use App\Models\Treatment;
@@ -331,6 +332,22 @@ class SpaControllerTest extends TestCase
         $this->assertSame(['kind' => 'expired'], $this->preloaded($expired)["/api/v1/links/{$unknown}"]['body']['data']);
         // Pero sin cita no hay horario que cambiar.
         $change->assertNotFound();
+    }
+
+    public function test_the_survey_link_opens_with_its_question_and_one_that_closed_says_so_without_an_error(): void
+    {
+        $survey = SatisfactionSurvey::factory()->create();
+        $unknown = str_repeat('x', 32);
+
+        $open = $this->get(route('patient.survey', $survey->token));
+        $closed = $this->get(route('patient.survey', $unknown));
+
+        $open->assertOk()->assertSee('<title>Una sola pregunta · ', false)->assertSee('<meta name="robots" content="noindex', false);
+        $this->assertSame('survey', $this->preloaded($open)["/api/v1/surveys/{$survey->token}"]['body']['data']['kind']);
+        $closed->assertOk()->assertSee('<title>Encuesta cerrada · ', false);
+        $this->assertSame(['kind' => 'closed'], $this->preloaded($closed)["/api/v1/surveys/{$unknown}"]['body']['data']);
+        // Abrir la página tampoco responde nada.
+        $this->assertNull($survey->fresh()->answered_at);
     }
 
     public function test_an_address_that_does_not_exist_opens_the_web_with_the_clinic_data_to_explain_the_error(): void

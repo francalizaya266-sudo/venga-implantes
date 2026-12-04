@@ -174,6 +174,10 @@ final class HelpGuide
                     'at' => 275,
                 ],
                 [
+                    'question' => '¿Qué nota le ponen los pacientes a su atención?',
+                    'answer' => 'En Reportes › Encuesta, por doctor y por mes: es la pregunta del 0 al 10 que les llega al día siguiente. Quien pone 6 o menos te sale en la campana para que lo llames; después toca «Ya llamé» y anota qué se habló. La encuesta se enciende en Configuración › Ajustes, pestaña Avisos.',
+                ],
+                [
                     'question' => '¿Cómo pongo el botón para reservar desde Google?',
                     'answer' => 'En Página web › Puesta a punto, en «Reservar desde Google», están tu enlace para copiar y los pasos. Se hace una sola vez, en el perfil del consultorio en Google.',
                 ],

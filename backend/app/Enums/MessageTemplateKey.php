@@ -32,6 +32,7 @@ enum MessageTemplateKey: string implements HasLabel
     case MissedVisit = 'missed_visit';
     case DaySummary = 'day_summary';
     case ImplantCard = 'implant_card';
+    case SatisfactionSurvey = 'satisfaction_survey';
 
     /** Avisos que le dicen al paciente cuándo es su cita y con quién. */
     public const TELLS_THE_DATE = [
@@ -125,6 +126,7 @@ enum MessageTemplateKey: string implements HasLabel
         'siguiente' => 'el siguiente día de atención',
         'sin_confirmar' => 'cuántas citas de ese día siguen sin confirmar',
         'implantes' => 'cada implante con su pieza, marca, medida, lote, serie, fecha y quién lo colocó',
+        'encuesta' => 'el enlace donde responde la pregunta con un toque',
     ];
 
     /** Su {enlace} abre Mi cuenta, aunque el aviso sea de una cita: así entra directo a su cuenta y la maneja desde ahí. */
@@ -161,6 +163,7 @@ enum MessageTemplateKey: string implements HasLabel
             self::MissedVisit => 'Faltó o canceló y no tiene otra cita',
             self::DaySummary => 'Resumen del día para quien administra',
             self::ImplantCard => 'Carné de implantes',
+            self::SatisfactionSurvey => 'Encuesta de una pregunta al día siguiente',
         };
     }
 
@@ -239,6 +242,8 @@ enum MessageTemplateKey: string implements HasLabel
             self::DaySummary => "Resumen del {fecha} en {consultorio}\nCobrado: {cobrado}\nArqueo: {arqueo} · cerró {cerro}\nPacientes atendidos: {atendidos} · Faltas: {faltas} · Citas sin cerrar: {sin_cerrar}\nDescuentos puestos antes de cobrar: {descuentos}\nPrecios cambiados y descuentos al cobrar: {precios}\nCitas del {siguiente} sin confirmar: {sin_confirmar}",
             // El carné de implantes: lo que el paciente le muestra a otro dentista (ImplantCard).
             self::ImplantCard => "Hola {nombre}, te escribimos de {consultorio}.\nEste es tu carné de implantes. Guárdalo y muéstraselo a cualquier dentista que te atienda:\n\n{implantes}\n\nTe esperamos cada año para el control de tu implante.",
+            // Al día siguiente de la atención (SatisfactionSurvey): una sola pregunta, que se responde con un toque.
+            self::SatisfactionSurvey => "Hola {nombre}, gracias por venir a {consultorio}. Una sola pregunta: del 0 al 10, ¿qué tan probable es que nos recomiendes a un familiar o amigo?\n\nResponde con un toque aquí:\n{encuesta}",
         };
     }
 }

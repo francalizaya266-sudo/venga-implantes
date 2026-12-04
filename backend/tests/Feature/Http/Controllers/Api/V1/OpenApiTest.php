@@ -40,7 +40,7 @@ class OpenApiTest extends TestCase
             ->sortKeys()
             ->all();
 
-        $this->assertCount(43, $routes);
+        $this->assertCount(45, $routes);
         $this->assertSame($routes, $documented);
     }
 

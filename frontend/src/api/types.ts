@@ -522,6 +522,10 @@ export interface HealthData {
 export type LinkData =
   { kind: 'expired' } | { kind: 'access' } | { kind: 'appointment'; title: string; appointment: AppointmentCard };
 
+/** La encuesta de una pregunta del enlace de WhatsApp: "closed" si ya no sirve. */
+export type SurveyData =
+  { kind: 'closed' } | { kind: 'survey'; visit: string; score: number | null; comment: string | null };
+
 export interface ChangeData extends SlotPicker {
   appointment: { what: string; now: string; doctor: string };
   can_change: boolean;

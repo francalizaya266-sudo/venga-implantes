@@ -237,6 +237,8 @@ main, .site-footer { container-type: inline-size; }
     main .how li { grid-template-columns: minmax(0, 1fr); }
     main .how img { grid-row: auto; }
     main .promo-art { display: none; }
+    /* Las notas de la encuesta, de a cuatro: de a seis, el «10» quedaba justo en su botón. */
+    main .scores { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     main .promo-band .promo-text { padding-right: 24px; }
     /* Dos que siguen sin entrar: la fecha grande del próximo horario libre ("noviembre") va un poco más chica, y en
        los pasos de la reserva, de a tres en el ancho, "Servicio" se parte con su guion. */
@@ -458,8 +460,8 @@ a.choice { text-decoration: none; }
 }
 .chip[aria-pressed="true"] { background: var(--ink); color: #fff; }
 /* Todo lo que se toca responde al dedo: se achica apenas al presionar. */
-.chip, .day, .time { transition: background-color .15s ease, color .15s ease, transform .16s var(--ease-out); }
-.chip:active, .day:active, .time:active { transform: scale(.96); }
+.chip, .day, .time, .score { transition: background-color .15s ease, color .15s ease, transform .16s var(--ease-out); }
+.chip:active, .day:active, .time:active, .score:active { transform: scale(.96); }
 
 /* En el celular la tira se desliza: entran cuatro días y medio, y el último, cortado, avisa que siguen más a la derecha. */
 .days { display: grid; grid-auto-flow: column; grid-auto-columns: max(calc((100% - 4 * 8px) / 4.5), 3.5rem); gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 -2px; scroll-snap-type: x proximity; scrollbar-width: none; }
@@ -488,6 +490,20 @@ a.choice { text-decoration: none; }
 .time[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .time:disabled { opacity: .45; cursor: not-allowed; }
 .times-note { margin: 0; font-weight: 650; color: var(--accent); }
+
+/* La encuesta de una pregunta: del 0 al 10. En el celular, de a seis por fila (0 a 5 y 6 a 10) para que cada número
+   mida un dedo; desde la tableta, los once en una fila. Ningún número tiene otro color: la nota no se sugiere. */
+.survey-question legend { font-size: 1.1875rem; font-weight: 750; line-height: 1.35; }
+/* El fieldset trae margen 0 y le ganaría a .stack-lg: la pregunta quedaba pegada a la línea de la atención. */
+.stack-lg > fieldset.survey-question { margin-top: 32px; }
+.scores { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+@media (min-width: 600px) { .scores { grid-template-columns: repeat(11, minmax(0, 1fr)); } }
+.score {
+    border: 0; border-radius: 12px; min-height: 52px; padding: 8px 0; cursor: pointer;
+    background: var(--surface); color: var(--ink); font: 750 1.125rem/1 var(--font); font-variant-numeric: tabular-nums;
+}
+.score[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.score:disabled { cursor: progress; }
 
 .summary { background: var(--surface); border-radius: var(--radius); padding: 16px 18px; }
 .summary .what { font-weight: 750; font-size: 1.125rem; }
@@ -1810,6 +1826,7 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
     .choice.with-art.urgent:hover { background: #c9eee6; }
     .day:not([aria-pressed="true"]):hover { background: var(--surface-strong); }
     .time:not([aria-pressed="true"]):hover { background: var(--surface-strong); }
+    .score:not([aria-pressed="true"]):hover { background: var(--surface-strong); }
     .wa-float:hover { background: #0f7a41; }
     .menu > summary:hover { background: var(--surface-strong); }
     .menu[open] > summary:hover { background: var(--ink); }
@@ -1853,7 +1870,7 @@ a.chip { text-decoration: none; display: inline-flex; align-items: center; }
    cambios de color y de opacidad se quedan porque ayudan a entender qué pasó. */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition-property: color, background-color, border-color, opacity !important; }
-    .btn:active, .choice:active, .chip:active, .day:active, .time:active, .free-times a:active { transform: none; }
+    .btn:active, .choice:active, .chip:active, .day:active, .time:active, .score:active, .free-times a:active { transform: none; }
     .faqs details[open] summary::after { transform: none; content: "−"; }
     .faq-list .faqs details[open] summary::after { transform: rotate(180deg); content: ""; }
     .faqs details[open] > .prose, .menu[open] > .menu-panel { animation: fade .15s ease; }
