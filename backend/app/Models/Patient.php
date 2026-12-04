@@ -166,6 +166,12 @@ class Patient extends Model
         return $this->hasMany(WhatsappMessage::class);
     }
 
+    /** Cada contacto de seguimiento y lo que pasó (agendó, más adelante, no contestó o no le interesa). */
+    public function followUpContacts(): HasMany
+    {
+        return $this->hasMany(FollowUpContact::class);
+    }
+
     protected function fullName(): Attribute
     {
         return Attribute::get(fn () => trim("{$this->first_name} {$this->last_name}"));

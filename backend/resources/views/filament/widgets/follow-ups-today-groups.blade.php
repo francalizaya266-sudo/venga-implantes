@@ -1,5 +1,6 @@
 {{-- Los grupos de un bloque de "Por hacer hoy". Sin personas, la línea lleva a su lista; con personas, se abre ahí
-     mismo. Lo que la persona abrió o cerró se respeta aunque la tarjeta se actualice (wire:ignore.self). --}}
+     mismo. Lo que la persona abrió o cerró se respeta aunque la tarjeta se actualice (wire:ignore.self). En los de
+     seguimiento, cada persona se cierra con "Resultado", y debajo se dice cuántos ya contactados esperan su fecha. --}}
 @foreach ($groups as $section)
     @if ($section['rows'] === [])
         <a href="{{ $section['url'] }}" class="dash-task" aria-labelledby="follow-up-{{ $section['key'] }}" wire:key="follow-up-{{ $section['key'] }}">
@@ -31,6 +32,9 @@
                                     {{ $row['contacted'] }}
                                 </small>
                             @endif
+                            @if ($row['last'] ?? null)
+                                <small class="dash-last">{{ $row['last'] }}</small>
+                            @endif
                         </div>
                         <div class="dash-row-actions">
                             @if ($row['can_message'] && $section['template'])
@@ -39,14 +43,22 @@
                             @if ($row['new_appointment_url'])
                                 <x-filament::link :href="$row['new_appointment_url']" icon="heroicon-m-calendar-days" size="sm" color="gray">Nueva cita</x-filament::link>
                             @endif
+                            @if ($section['topic'])
+                                {{ ($this->resultAction)(['topic' => $section['topic'], 'patient' => $row['patient_id']]) }}
+                            @endif
                         </div>
                     </li>
                 @endforeach
             </ul>
 
+            @if (($section['resting'] ?? 0) > 0)
+                <p class="dash-resting">{{ $section['resting'] === 1 ? '1 ya contactado vuelve' : $section['resting'].' ya contactados vuelven' }} a salir en la fecha acordada.</p>
+            @endif
+
             @if ($section['url'])
+                @php($listed = $section['listed'] ?? $section['count'])
                 <x-filament::link :href="$section['url']" size="sm" class="dash-group-more">
-                    {{ $section['count'] > count($section['rows']) ? 'Ver los '.$section['count'] : 'Ver lista' }}
+                    {{ $listed > count($section['rows']) ? 'Ver los '.$listed : 'Ver lista' }}
                 </x-filament::link>
             @endif
         </details>

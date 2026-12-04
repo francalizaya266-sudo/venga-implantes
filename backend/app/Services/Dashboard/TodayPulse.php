@@ -8,6 +8,7 @@ use App\Models\Consent;
 use App\Models\Consultation;
 use App\Models\DailyClosing;
 use App\Models\DeskNote;
+use App\Models\FollowUpContact;
 use App\Models\LabOrder;
 use App\Models\Payment;
 use App\Models\RescheduleRequest;
@@ -50,6 +51,7 @@ class TodayPulse
         RescheduleRequest::class,
         ScheduleBlock::class,
         DeskNote::class,
+        FollowUpContact::class,
         TreatmentPlan::class,
         TreatmentPlanItem::class,
         TreatmentPlanInstallment::class,

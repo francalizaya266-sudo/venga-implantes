@@ -3,6 +3,7 @@
 namespace App\Filament\Support;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\FollowUpTopic;
 use App\Enums\LabOrderStatus;
 use App\Enums\MessageTemplateKey;
 use App\Enums\PatientRelationship;
@@ -21,10 +22,12 @@ use App\Models\Payment;
 use App\Models\TreatmentPlan;
 use App\Models\User;
 use App\Services\Clinical\ConsentService;
+use App\Services\Dashboard\FollowUpResults;
 use App\Services\Dashboard\FollowUps;
 use App\Services\Patients\PatientInsights;
 use App\Support\Money;
 use App\Support\Phone;
+use Illuminate\Support\Str;
 
 /**
  * Lo que hay que saber de un paciente de un vistazo, bajo su nombre: primero el siguiente paso (continuar la
@@ -103,13 +106,14 @@ final class PatientSummary
             return self::step('schedule', 'Agendar: '.$item->label(withTooth: $user->canSeeClinical()), collect([
                 $sessions ? ucfirst($sessions) : null,
                 'de su plan'.($item->plan->doctor ? ' con '.$item->plan->doctor->name : ''),
+                self::lastFollowUp($patient, FollowUpTopic::Unscheduled),
             ])->filter()->implode(' · '), 'Agendar', 'heroicon-m-calendar-days', url: AppointmentResource::nextVisitUrl($patient, null));
         }
 
         $plan = $insights->planAwaitingAnswer($patient);
 
         if ($plan) {
-            return self::step('plan_answer', 'Presupuesto sin respuesta', Money::format($plan->total()).' · se le presentó '.$plan->proposed_at->diffForHumans(), 'Recordar por WhatsApp', 'heroicon-m-clipboard-document-list',
+            return self::step('plan_answer', 'Presupuesto sin respuesta', collect([Money::format($plan->total()), 'se le presentó '.$plan->proposed_at->diffForHumans(), self::lastFollowUp($patient, FollowUpTopic::Proposed)])->filter()->implode(' · '), 'Recordar por WhatsApp', 'heroicon-m-clipboard-document-list',
                 action: $withActions && $patient->account ? ['name' => 'followUp', 'arguments' => ['template' => MessageTemplateKey::PlanFollowUp->value]] : null);
         }
 
@@ -129,7 +133,7 @@ final class PatientSummary
         if ($missed) {
             $contacted = self::contactedLabel($patient, MessageTemplateKey::MissedVisit);
 
-            return self::step('missed', ($missed->status === AppointmentStatus::NoShow ? 'Faltó a su cita del ' : 'Se canceló su cita del ').$missed->starts_at->translatedFormat('j \d\e F'), collect([$missed->treatment->name, 'sigue sin otra cita', $contacted])->filter()->implode(' · '), $canBook ? 'Agendar' : null, 'heroicon-m-arrow-path',
+            return self::step('missed', ($missed->status === AppointmentStatus::NoShow ? 'Faltó a su cita del ' : 'Se canceló su cita del ').$missed->starts_at->translatedFormat('j \d\e F'), collect([$missed->treatment->name, 'sigue sin otra cita', $contacted, self::lastFollowUp($patient, FollowUpTopic::Missed)])->filter()->implode(' · '), $canBook ? 'Agendar' : null, 'heroicon-m-arrow-path',
                 url: $canBook ? AppointmentResource::newUrl(['patient' => $patient->getKey(), 'treatment' => $missed->treatment_id, 'doctor' => $missed->doctor_id]) : null,
                 remind: self::remind($patient, MessageTemplateKey::MissedVisit, $withActions && $contacted === null));
         }
@@ -139,7 +143,7 @@ final class PatientSummary
         if ($checkup && $checkup['due'] && ! $insights->hasUpcomingVisit($patient)) {
             $contacted = self::contactedLabel($patient, MessageTemplateKey::CheckupRecall);
 
-            return self::step('checkup', 'Le toca su '.$checkup['kind']->checkupLabel(), collect(['Última visita '.$patient->last_visit_at->diffForHumans(), $contacted])->filter()->implode(' · '), $canBook ? 'Agendar' : null, 'heroicon-m-clock',
+            return self::step('checkup', 'Le toca su '.$checkup['kind']->checkupLabel(), collect(['Última visita '.$patient->last_visit_at->diffForHumans(), $contacted, self::lastFollowUp($patient, FollowUpTopic::Checkup)])->filter()->implode(' · '), $canBook ? 'Agendar' : null, 'heroicon-m-clock',
                 url: $canBook ? AppointmentResource::newUrl(['patient' => $patient->getKey()]) : null,
                 remind: self::remind($patient, MessageTemplateKey::CheckupRecall, $withActions && $contacted === null));
         }
@@ -231,6 +235,14 @@ final class PatientSummary
                 default => $missed.' faltas',
             },
         ])->filter()->implode(' · ');
+    }
+
+    /** "no contestó el lun. 1 dic.": lo último que se anotó al contactarlo por esto (en "Por hacer hoy › Resultado"). */
+    private static function lastFollowUp(Patient $patient, FollowUpTopic $topic): ?string
+    {
+        $last = app(FollowUpResults::class)->latest([$patient->getKey()], $topic)[$patient->getKey()] ?? null;
+
+        return $last ? Str::lcfirst($last->summary()) : null;
     }
 
     /** "Le escribiste hace 3 días": si se le mandó este aviso hace poco (los mismos días que cuenta Hoy). */

@@ -10,6 +10,10 @@ use App\Enums\ConfirmationChannel;
 use App\Enums\Dentition;
 use App\Enums\DiscountType;
 use App\Enums\DocumentType;
+use App\Enums\FollowUpReason;
+use App\Enums\FollowUpResult;
+use App\Enums\FollowUpTopic;
+use App\Enums\MessageStatus;
 use App\Enums\MessageTemplateKey;
 use App\Enums\OdontogramType;
 use App\Enums\PatientRelationship;
@@ -26,6 +30,7 @@ use App\Models\Charge;
 use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\Faq;
+use App\Models\FollowUpContact;
 use App\Models\Icd10Code;
 use App\Models\OdontogramCondition;
 use App\Models\Patient;
@@ -36,11 +41,14 @@ use App\Models\Supplier;
 use App\Models\Supply;
 use App\Models\SupplyBatch;
 use App\Models\Treatment;
+use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
 use App\Models\User;
+use App\Models\WhatsappMessage;
 use App\Services\Billing\BillingService;
 use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\ConsentService;
+use App\Services\Dashboard\FollowUpResults;
 use App\Services\Inventory\InventoryService;
 use App\Services\Inventory\StarterCatalog;
 use App\Services\WhatsApp\WhatsAppOutbox;
@@ -231,6 +239,7 @@ class DemoSeeder extends Seeder
         $this->history($vega, $treatments->all(), $reception);
         $this->inventory($admin, $reception);
         $this->implantCase($vega, $treatments->all(), $reception, $files, $consents, $workday(0)->setTime(16, 30));
+        $this->followUps($vega, $treatments->all(), $reception);
 
         $this->command?->info("Demo lista. Entra a /panel con {$admin->email} / password");
     }
@@ -669,6 +678,83 @@ class DemoSeeder extends Seeder
             'started_at' => $status === AppointmentStatus::Completed ? $startsAt : null,
             'finished_at' => $status === AppointmentStatus::Completed ? $startsAt->addMinutes($minutes + 5) : null,
         ]);
+    }
+
+    /**
+     * El seguimiento de estos días, para "Por hacer hoy" y Dinero en espera. De los que faltaron, uno dijo que agendaba
+     * y ya vino (lo recuperado), otro pidió que le escriban más adelante, otro no contestó y a otro se le escribió por
+     * WhatsApp. Además, un presupuesto de implante sin respuesta y uno de blanqueamiento que no le interesó por el precio.
+     *
+     * @param  array<string, Treatment>  $treatments
+     */
+    private function followUps(Doctor $doctor, array $treatments, User $reception): void
+    {
+        $today = CarbonImmutable::today();
+        // Días de este mes, para que salgan en el reporte del mes.
+        $daysAgo = fn (int $days) => $today->subDays($days)->max($today->startOfMonth());
+        $missed = Patient::query()->missedAndNotRebooked()->with('account')->latest('id')->limit(4)->get();
+        $contact = fn (Patient $patient, FollowUpResult $result, CarbonImmutable $at, int $quietDays, ?string $note = null) => FollowUpContact::create([
+            'patient_id' => $patient->id, 'topic' => FollowUpTopic::Missed, 'doctor_id' => $doctor->id, 'result' => $result, 'note' => $note,
+            'next_contact_on' => $at->startOfDay()->addDays($quietDays), 'contacted_at' => $at, 'created_by_user_id' => $reception->id,
+        ]);
+
+        if ($cameBack = $missed->get(0)) {
+            $treatment = $cameBack->appointments()->missedAndNotRebooked()->with('treatment')->latest('starts_at')->firstOrFail()->treatment;
+            $contact($cameBack, FollowUpResult::Booked, $daysAgo(3)->setTime(10, 15), 14);
+            $visitDay = $today->subDay()->isSunday() ? $today->subDays(2) : $today->subDay();
+            $visit = $this->appointment($cameBack, $doctor, $treatment, $this->freeSlot($doctor, $treatment, $visitDay->max($daysAgo(3))), AppointmentStatus::Completed, BookingChannel::Reception);
+            $visit->forceFill(['created_at' => $daysAgo(3)->setTime(10, 20)])->save();
+            $cameBack->forceFill(['last_visit_at' => $visit->starts_at])->save();
+            Charge::create([
+                'patient_id' => $cameBack->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $treatment->name, 'amount' => (float) $treatment->price_from, 'charged_at' => $visit->starts_at->addMinutes(40), 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $cameBack->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => (float) $treatment->price_from, 'method' => PaymentMethod::Yape, 'paid_at' => $visit->starts_at->addMinutes(50), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+
+        if ($later = $missed->get(1)) {
+            $contact($later, FollowUpResult::Later, $daysAgo(2)->setTime(11, 40), 15, 'Pidió que le escribamos después de la quincena');
+        }
+
+        if ($noAnswer = $missed->get(2)) {
+            $contact($noAnswer, FollowUpResult::NoAnswer, $daysAgo(1)->setTime(17, 30), 3);
+        }
+
+        if ($written = $missed->get(3)) {
+            WhatsappMessage::create([
+                'account_id' => $written->account_id, 'patient_id' => $written->id, 'template_key' => MessageTemplateKey::MissedVisit,
+                'phone' => $written->account?->phone ?? '+51900000000', 'status' => MessageStatus::Sent, 'sent_at' => $daysAgo(1)->setTime(12, 5), 'sent_by_user_id' => $reception->id,
+            ]);
+        }
+
+        // Dos presupuestos: el del implante sigue sin respuesta; el del blanqueamiento no le interesó por el precio.
+        [$waiting, $declined] = Patient::query()->whereNotNull('last_visit_at')->whereDoesntHave('treatmentPlans')->whereNotIn('id', $missed->modelKeys())->orderBy('id')->limit(2)->get()->all();
+
+        foreach ([[$waiting, 'implante', 9], [$declined, 'blanqueamiento', 12]] as [$patient, $slug, $days]) {
+            $plan = TreatmentPlan::create(['patient_id' => $patient->id, 'doctor_id' => $doctor->id, 'title' => $treatments[$slug]->name, 'status' => TreatmentPlanStatus::Proposed, 'proposed_at' => $today->subDays($days)->setTime(12, 0)]);
+            $plan->items()->create(['treatment_id' => $treatments[$slug]->id, 'description' => $treatments[$slug]->name, 'unit_price' => (float) $treatments[$slug]->price_from]);
+        }
+
+        app(FollowUpResults::class)->record($declined, FollowUpTopic::Proposed, ['result' => FollowUpResult::Declined, 'reason' => FollowUpReason::Price, 'note' => 'Prefiere esperar al próximo año'], $reception);
+    }
+
+    /** La primera hora libre del doctor ese día para el tratamiento: la demo no cruza citas. */
+    private function freeSlot(Doctor $doctor, Treatment $treatment, CarbonImmutable $day): CarbonImmutable
+    {
+        foreach ([9, 10, 11, 12, 15, 16, 17, 18] as $hour) {
+            foreach ([0, 30] as $minute) {
+                $at = $day->setTime($hour, $minute);
+
+                if (! Appointment::query()->whereBelongsTo($doctor)->where('starts_at', '<', $at->addMinutes($doctor->durationFor($treatment)))->where('ends_at', '>', $at)->exists()) {
+                    return $at;
+                }
+            }
+        }
+
+        return $day->setTime(19, 0);
     }
 
     private function nextWorkday(CarbonImmutable $date): CarbonImmutable
