@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Consultations\Pages;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ConsultationGap;
 use App\Filament\Concerns\HasNoBreadcrumbs;
 use App\Filament\Resources\Consultations\ConsultationResource;
 use App\Filament\Resources\Patients\PatientResource;
@@ -11,7 +12,10 @@ use App\Models\Appointment;
 use App\Models\Consultation;
 use App\Models\Patient;
 use App\Models\Treatment;
+use App\Models\User;
+use App\Services\Clinical\ConsultationGaps;
 use App\Services\Clinical\ConsultationService;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
@@ -19,6 +23,8 @@ use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 class ListConsultations extends ListRecords
@@ -30,8 +36,20 @@ class ListConsultations extends ListRecords
     protected ?string $subheading = 'Cada visita atendida, con lo que se le hizo. Lo normal es abrirla con "Atender" en la cita; aquí también atiendes a alguien sin cita.';
 
     /**
+     * Lo que les falta a las atenciones terminadas del último mes, calculado una vez por pedido: lo usan el número
+     * de la pestaña, su lista y la columna "Le falta".
+     *
+     * @var array<int, array{doctor_id: int, gaps: list<ConsultationGap>, reopens_until: CarbonImmutable|null}>|null
+     */
+    protected ?array $incomplete = null;
+
+    /**
      * "Sin terminar" cuenta lo mismo que el número del menú: las atenciones propias que siguen abiertas (o
      * todas, para quien no atiende). Mientras una siga abierta no se cobra ni avanza el plan.
+     *
+     * "Incompletas": las terminadas del último mes a las que les falta algo de la historia. Su número cuenta las
+     * que todavía se pueden completar (reabriéndolas en sus primeras 24 horas, o firmando el consentimiento), y
+     * van primero; las demás quedan a la vista del doctor y del administrador.
      */
     public function getTabs(): array
     {
@@ -41,9 +59,89 @@ class ListConsultations extends ListRecords
                 ->badge(fn () => self::unfinished(ConsultationResource::getEloquentQuery())->count() ?: null)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereNull('closed_at')),
+            'incomplete' => Tab::make('Incompletas')
+                ->badge(fn () => $this->stillToComplete() ?: null)
+                ->badgeColor('warning')
+                ->modifyQueryUsing(fn (Builder $query) => $this->onlyIncomplete($query)),
             'today' => Tab::make('De hoy')
                 ->modifyQueryUsing(fn (Builder $query) => $query->whereDate('attended_at', today())),
         ];
+    }
+
+    /** En "Incompletas", lo que le falta a cada una en lugar del estado (todas están terminadas). */
+    public function table(Table $table): Table
+    {
+        $table->getColumn('closed_at')?->hidden(fn () => $this->activeTab === 'incomplete');
+
+        return $table->pushColumns([
+            TextColumn::make('gaps')
+                ->label('Le falta')
+                ->state(fn (Consultation $record) => array_map(fn (ConsultationGap $gap) => $gap->getLabel(), $this->incompleteConsultations()[$record->getKey()]['gaps'] ?? []))
+                ->badge()
+                ->color(fn (Consultation $record) => isset($this->incompleteConsultations()[$record->getKey()]) && ConsultationGaps::canStillBeCompleted($this->incompleteConsultations()[$record->getKey()]) ? 'warning' : 'gray')
+                ->description(fn (Consultation $record) => $this->howToComplete($record))
+                ->visible(fn () => $this->activeTab === 'incomplete')
+                ->extraCellAttributes(['style' => 'min-width: 15rem'])
+                ->wrap(),
+        ]);
+    }
+
+    /**
+     * Las incompletas que ve quien mira: el administrador, las de todos; un doctor, las suyas, que son las que
+     * puede reabrir.
+     *
+     * @return array<int, array{doctor_id: int, gaps: list<ConsultationGap>, reopens_until: CarbonImmutable|null}>
+     */
+    public function incompleteConsultations(): array
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if (! $user->isAdmin() && $user->doctorId() === null) {
+            return [];
+        }
+
+        return $this->incomplete ??= app(ConsultationGaps::class)->recent($user->isAdmin() ? null : $user->doctorId());
+    }
+
+    /** Las que todavía se pueden completar; para quien atiende, las suyas (como "Sin terminar"). */
+    private function stillToComplete(): int
+    {
+        $doctorId = auth()->user()->doctorId();
+
+        return collect($this->incompleteConsultations())
+            ->filter(fn (array $entry) => ($doctorId === null || $entry['doctor_id'] === $doctorId) && ConsultationGaps::canStillBeCompleted($entry))
+            ->count();
+    }
+
+    /** Solo las incompletas, primero las que todavía se pueden completar: son las que cuenta el número de la pestaña. */
+    private function onlyIncomplete(Builder $query): Builder
+    {
+        $incomplete = $this->incompleteConsultations();
+        $first = array_keys(array_filter($incomplete, fn (array $entry) => ConsultationGaps::canStillBeCompleted($entry)));
+
+        return $query
+            ->whereKey(array_keys($incomplete))
+            ->when($first !== [], fn (Builder $query) => $query->orderByRaw('case when '.$query->qualifyColumn('id').' in ('.implode(',', array_map('intval', $first)).') then 0 else 1 end'));
+    }
+
+    /** Cómo se completa: reabriéndola mientras se pueda, y el consentimiento, en su ficha. */
+    private function howToComplete(Consultation $record): ?string
+    {
+        $entry = $this->incompleteConsultations()[$record->getKey()] ?? null;
+
+        if ($entry === null) {
+            return null;
+        }
+
+        $until = $entry['reopens_until'];
+
+        return collect([
+            collect($entry['gaps'])->contains(fn (ConsultationGap $gap) => $gap->needsReopening())
+                ? ($until ? 'Se puede reabrir hasta '.($until->isToday() ? 'hoy' : 'mañana').' a las '.$until->format('H:i').'.' : 'Ya no se puede reabrir: pasaron 24 horas.')
+                : null,
+            in_array(ConsultationGap::Consent, $entry['gaps'], true) ? 'El consentimiento se firma en su ficha, en Consentimientos.' : null,
+        ])->filter()->implode(' ');
     }
 
     /** Las que siguen abiertas; para un doctor, las suyas, que son las que le toca terminar. */

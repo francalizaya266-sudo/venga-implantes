@@ -3,6 +3,7 @@
 namespace App\Services\Clinical;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ConsultationGap;
 use App\Enums\VisitType;
 use App\Exceptions\ClinicalException;
 use App\Models\Appointment;
@@ -177,21 +178,18 @@ final class ConsultationService
     }
 
     /**
-     * Lo que suele olvidarse al terminar: el diagnóstico, el consentimiento firmado, la firma del paquete que se
+     * Lo que suele olvidarse al terminar: lo que pide la historia según el tipo de visita (examen, diagnóstico,
+     * evolución, las indicaciones de una cirugía), el consentimiento firmado, la firma del paquete que se
      * empezó, la orden de laboratorio de la corona y los avisos de la receta.
-     * No impide terminar: el doctor decide.
+     * No impide terminar: el doctor decide. Lo que quede sin completar sale en Atenciones › Incompletas.
      *
-     * @param  array<string, mixed>  $data  Lo que hay en pantalla (diagnoses, treatments, planItems, prescription_items).
+     * @param  array<string, mixed>  $data  Lo que hay en pantalla (diagnoses, clinical_exam, procedures, procedure_details, indications, treatments, planItems, prescription_items).
      * @return list<string>
      */
     public function closingChecks(Consultation $consultation, array $data): array
     {
         $appointment = $consultation->appointment;
-        $checks = [];
-
-        if (collect($data['diagnoses'] ?? [])->filter(fn ($row) => filled($row['icd10_code_id'] ?? null))->isEmpty()) {
-            $checks[] = 'Falta el diagnóstico.';
-        }
+        $checks = array_map(fn (ConsultationGap $gap) => $gap->warning(), app(ConsultationGaps::class)->onScreen($consultation, $data));
 
         if ($appointment && app(ConsentService::class)->signedForVisit($appointment) === false) {
             $checks[] = 'Falta firmar el consentimiento de '.mb_strtolower($appointment->treatment->name).'.';

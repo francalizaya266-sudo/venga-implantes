@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ConsultationGap;
 use App\Enums\FollowUpReason;
 use App\Enums\FollowUpResult;
 use App\Enums\FollowUpTopic;
@@ -37,6 +38,7 @@ use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Services\Clinical\ConsentService;
+use App\Services\Clinical\ConsultationGaps;
 use App\Services\Dashboard\FollowUpResults;
 use App\Services\Dashboard\FollowUps;
 use App\Services\Inventory\SupplyForecast;
@@ -61,6 +63,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * "Por hacer hoy" de recepción, al costado de la agenda, en dos bloques. "Resolver hoy": lo que espera a
@@ -80,7 +83,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     use RefreshesWithToday;
 
     /** Lo que se resuelve hoy, en este orden; lo demás es seguimiento. */
-    private const RESOLVE = ['waits', 'left-open', 'consents', 'earlier-open', 'messages', 'requests', 'installments', 'lab', 'supplies', 'supplies-soon', 'tray', 'batches'];
+    private const RESOLVE = ['waits', 'left-open', 'consents', 'earlier-open', 'incomplete', 'messages', 'requests', 'installments', 'lab', 'supplies', 'supplies-soon', 'tray', 'batches'];
 
     /** De lo que se resuelve hoy, lo que no puede esperar: su número se marca y cuenta en "N urgentes". */
     private const URGENT = ['waits', 'left-open', 'consents', 'earlier-open', 'messages', 'requests', 'installments', 'lab', 'supplies', 'batches'];
@@ -358,6 +361,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             $this->leftOpenAppointments(),
             $this->consentsToSign(),
             $this->earlierOpenConsultations(),
+            $this->incompleteConsultations(),
             $this->dueMessages(),
             $this->pendingRequests(),
             $this->awaitingAnswer($followUps),
@@ -517,6 +521,49 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
                 $doctor = $consultation->doctor;
 
                 return $patient->full_name.' ('.collect([$doctor?->name, ($consultation->attended_at ?? $consultation->created_at)->diffForHumans()])->filter()->implode(', ').')';
+            })).'.',
+            'template' => null,
+            'rows' => [],
+        ];
+    }
+
+    /**
+     * Atenciones terminadas a las que les falta algo de la historia y que su doctor todavía puede reabrir (las
+     * primeras 24 horas): después ya no se completan. Solo para el administrador, como las abiertas; si además
+     * atiende, las suyas están en su tarjeta (OpenConsultations).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function incompleteConsultations(): ?array
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if (! $user->isAdmin() || ! ConsultationResource::canViewAny()) {
+            return null;
+        }
+
+        $own = $user->canSeeClinical() ? $user->doctorId() : null;
+        $entries = array_filter(
+            app(ConsultationGaps::class)->recent(reopenable: true),
+            fn (array $entry) => $entry['doctor_id'] !== $own && collect($entry['gaps'])->contains(fn (ConsultationGap $gap) => $gap->needsReopening()),
+        );
+        $consultations = Consultation::query()->whereKey(array_keys($entries))->with(['patient', 'doctor'])->latest('attended_at')->get();
+
+        return [
+            'key' => 'incomplete',
+            'title' => $own === null ? 'Atenciones con la historia incompleta' : 'Atenciones de otros doctores con la historia incompleta',
+            'hint' => 'Su doctor puede reabrirlas hasta 24 horas después de terminarlas',
+            'count' => $consultations->count(),
+            'url' => ConsultationResource::getUrl('index', ['tab' => 'incomplete']),
+            'summary' => self::firstNames($consultations->map(function (Consultation $consultation) use ($entries): string {
+                /** @var Patient $patient */
+                $patient = $consultation->patient;
+                /** @var Doctor|null $doctor */
+                $doctor = $consultation->doctor;
+                $gaps = array_values(array_filter($entries[$consultation->getKey()]['gaps'], fn (ConsultationGap $gap) => $gap->needsReopening()));
+
+                return $patient->full_name.' ('.collect([$doctor?->name, Str::lcfirst(ConsultationGap::sentence($gaps))])->filter()->implode(', ').')';
             })).'.',
             'template' => null,
             'rows' => [],

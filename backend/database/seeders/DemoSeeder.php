@@ -240,6 +240,7 @@ class DemoSeeder extends Seeder
         $this->inventory($admin, $reception);
         $this->implantCase($vega, $treatments->all(), $reception, $files, $consents, $workday(0)->setTime(16, 30));
         $this->followUps($vega, $treatments->all(), $reception);
+        $this->incompleteVisits($vega, $treatments->all(), $reception);
 
         $this->command?->info("Demo lista. Entra a /panel con {$admin->email} / password");
     }
@@ -741,10 +742,75 @@ class DemoSeeder extends Seeder
         app(FollowUpResults::class)->record($declined, FollowUpTopic::Proposed, ['result' => FollowUpResult::Declined, 'reason' => FollowUpReason::Price, 'note' => 'Prefiere esperar al próximo año'], $reception);
     }
 
-    /** La primera hora libre del doctor ese día para el tratamiento: la demo no cruza citas. */
-    private function freeSlot(Doctor $doctor, Treatment $treatment, CarbonImmutable $day): CarbonImmutable
+    /**
+     * Tres atenciones con la historia incompleta, para Atenciones › Incompletas y la tarjeta de Hoy: dos del último
+     * día de atención, que todavía se pueden reabrir (a la extracción le faltan las indicaciones; a la evaluación,
+     * el diagnóstico), y una de la semana pasada sin nota de evolución, que ya no.
+     *
+     * @param  array<string, Treatment>  $treatments
+     */
+    private function incompleteVisits(Doctor $doctor, array $treatments, User $reception): void
     {
-        foreach ([9, 10, 11, 12, 15, 16, 17, 18] as $hour) {
+        $today = CarbonImmutable::today();
+        $lastWorkday = $today->subDay()->isSunday() ? $today->subDays(2) : $today->subDay();
+        $lastWeek = $today->subDays(6)->isSunday() ? $today->subDays(7) : $today->subDays(6);
+        $code = fn (string $code) => Icd10Code::where('code', $code)->value('id');
+
+        $visits = [
+            ['Jorge Luis', 'Salazar Ríos', 'extraccion-simple', $lastWorkday, [
+                'chief_complaint' => 'Le quedó un resto de muela arriba a la derecha y le molesta al masticar.',
+                'clinical_exam' => 'Resto radicular de 16 con movilidad. Encía sin inflamación.',
+                'procedures' => 'Anestesia infiltrativa con lidocaína 2 %. Extracción del resto radicular sin complicaciones. Hemostasia con gasa.',
+                'procedure_details' => ['tooth' => '16', 'anesthetic' => 'Lidocaína 2 %', 'cartridges' => 1, 'complications' => 'Ninguna'],
+            ], ['K08.3', '16']],
+            ['Milagros', 'Huanca Flores', 'evaluacion-o-primera-consulta', $lastWorkday, [
+                'chief_complaint' => 'Quiere saber por qué le sangran las encías al cepillarse.',
+                'clinical_exam' => 'Encías inflamadas en el sector anterior inferior, con sarro abundante. Sin caries visibles.',
+                'next_steps' => 'Limpieza con destartraje y control en un mes.',
+            ], null],
+            ['Ricardo', 'Torres Cáceres', 'curacion-con-resina', $lastWeek, [
+                'chief_complaint' => 'Sensibilidad al frío en una muela de abajo.',
+                'clinical_exam' => 'Caries de esmalte y dentina en la cara oclusal de 46.',
+            ], ['K02.1', '46']],
+        ];
+
+        foreach ($visits as [$firstName, $lastName, $slug, $day, $written, $diagnosis]) {
+            $treatment = $treatments[$slug];
+            $patient = Patient::factory()->create(['first_name' => $firstName, 'last_name' => $lastName]);
+            $appointment = $this->appointment($patient, $doctor, $treatment, $this->freeSlot($doctor, $treatment, $day, latestFirst: true), AppointmentStatus::Completed, BookingChannel::Reception);
+            $patient->forceFill(['first_visit_at' => $appointment->starts_at, 'last_visit_at' => $appointment->starts_at])->save();
+            $consultation = Consultation::create([
+                'patient_id' => $patient->id,
+                'doctor_id' => $doctor->id,
+                'appointment_id' => $appointment->id,
+                'attended_at' => $appointment->starts_at,
+                ...$written,
+                'closed_at' => $appointment->starts_at->addMinutes(40),
+            ]);
+            $consultation->treatments()->attach($treatment->id);
+
+            if ($diagnosis) {
+                $consultation->diagnoses()->create(['icd10_code_id' => $code($diagnosis[0]), 'tooth' => $diagnosis[1]]);
+            }
+
+            $price = (float) $treatment->price_from;
+            Charge::create([
+                'patient_id' => $patient->id, 'appointment_id' => $appointment->id, 'consultation_id' => $consultation->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $treatment->name, 'amount' => $price, 'charged_at' => $consultation->closed_at, 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $patient->id, 'appointment_id' => $appointment->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => $price, 'method' => PaymentMethod::Yape, 'paid_at' => $consultation->closed_at->addMinutes(10), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+    }
+
+    /** La primera hora libre del doctor ese día para el tratamiento (o la última, con latestFirst): la demo no cruza citas. */
+    private function freeSlot(Doctor $doctor, Treatment $treatment, CarbonImmutable $day, bool $latestFirst = false): CarbonImmutable
+    {
+        $hours = [9, 10, 11, 12, 15, 16, 17, 18];
+
+        foreach ($latestFirst ? array_reverse($hours) : $hours as $hour) {
             foreach ([0, 30] as $minute) {
                 $at = $day->setTime($hour, $minute);
 

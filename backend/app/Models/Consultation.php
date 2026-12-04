@@ -121,23 +121,13 @@ class Consultation extends Model
     /** Por qué viene: evaluación, sesión de un plan, control, urgencia o primera vez por esto. */
     public function visitType(): VisitType
     {
-        $treatment = $this->appointment?->treatment;
-
-        return match (true) {
-            (bool) $treatment?->is_evaluation => VisitType::Evaluation,
-            $this->plannedWork()->isNotEmpty() => VisitType::PlanSession,
-            TreatmentKind::isControl($treatment) => VisitType::Control,
-            $this->appointment_id === null || TreatmentKind::isUrgent($treatment) => VisitType::Urgent,
-            default => VisitType::FirstVisit,
-        };
+        return VisitType::of($this->appointment?->treatment, $this->appointment_id !== null, fn () => $this->plannedWork()->isNotEmpty());
     }
 
     /** Qué datos propios lleva la evolución. Un control solo lleva los de la ortodoncia (en los demás no se trabaja). */
     public function procedureKind(): TreatmentKind
     {
-        $kind = TreatmentKind::for($this->mainTreatment());
-
-        return $this->visitType() === VisitType::Control && $kind !== TreatmentKind::Orthodontics ? TreatmentKind::Other : $kind;
+        return TreatmentKind::forVisit($this->mainTreatment(), $this->visitType());
     }
 
     /** "PA 120/80 · Pulso 72 lpm · 36.5 °C · Dolor 7/10 · Peso 18 kg". */
