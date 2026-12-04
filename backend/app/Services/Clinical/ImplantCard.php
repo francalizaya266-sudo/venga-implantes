@@ -220,12 +220,7 @@ final class ImplantCard
             'tooth' => $tooth,
             'toothName' => Teeth::nameOf($tooth),
             'brand' => $brand,
-            'size' => match (true) {
-                $diameter !== null && $length !== null => "Ø {$diameter} × {$length} mm",
-                $diameter !== null => "Ø {$diameter} mm",
-                $length !== null => "{$length} mm de largo",
-                default => null,
-            },
+            'size' => self::size($diameter, $length),
             'torque' => $torque !== null ? "{$torque} Ncm" : null,
             'lot' => $lot,
             'serials' => $serials,
@@ -238,6 +233,40 @@ final class ImplantCard
                 $lot === null && $serials === [] ? 'el lote o la serie' : null,
             ])),
         ];
+    }
+
+    /**
+     * El implante que se anotó en la evolución mientras se atiende: "Straumann BLT · Ø 4.1 × 10 mm", y lo que falta
+     * para saber cuál es (la marca, el diámetro, el largo). El lote y el torque se anotan después de colocarlo.
+     *
+     * @param  array<string, mixed>  $details  Los datos propios de la evolución, como están en pantalla.
+     * @return array{line: string|null, missing: list<string>}
+     */
+    public static function toUse(array $details): array
+    {
+        $brand = self::text($details['brand'] ?? null);
+        $diameter = self::number($details['diameter'] ?? null);
+        $length = self::number($details['length'] ?? null);
+
+        return [
+            'line' => collect([$brand, self::size($diameter, $length)])->filter()->implode(' · ') ?: null,
+            'missing' => array_values(array_filter([
+                $brand === null ? 'la marca' : null,
+                $diameter === null ? 'el diámetro' : null,
+                $length === null ? 'el largo' : null,
+            ])),
+        ];
+    }
+
+    /** "Ø 4.1 × 10 mm", "Ø 4.1 mm" o "10 mm de largo", con las medidas ya escritas como números. Null sin medidas. */
+    private static function size(?string $diameter, ?string $length): ?string
+    {
+        return match (true) {
+            $diameter !== null && $length !== null => "Ø {$diameter} × {$length} mm",
+            $diameter !== null => "Ø {$diameter} mm",
+            $length !== null => "{$length} mm de largo",
+            default => null,
+        };
     }
 
     /** Un dato propio de la evolución ("brand", "lot"…), como se anotó. */

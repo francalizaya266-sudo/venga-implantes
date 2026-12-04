@@ -34,6 +34,7 @@ use App\Http\Controllers\Clinical\ClinicalFileController;
 use App\Http\Controllers\Clinical\ImplantCardController;
 use App\Http\Controllers\Clinical\Mouth3dController;
 use App\Http\Controllers\Clinical\PrintController;
+use App\Http\Controllers\Clinical\SurgeryReportController;
 use App\Http\Controllers\Reports\AgendaDayController;
 use App\Http\Controllers\Reports\CashClosingController;
 use App\Http\Controllers\Reports\EarningsExportController;
@@ -274,6 +275,7 @@ class AdminPanelProvider extends PanelProvider
                 Route::get('imprimir/historia/{patient}', [PrintController::class, 'history'])->name('print.history');
                 Route::get('imprimir/implantes/{patient}', [ImplantCardController::class, 'show'])->name('print.implants');
                 Route::post('imprimir/implantes/{patient}/whatsapp', [ImplantCardController::class, 'whatsapp'])->name('print.implants.whatsapp');
+                Route::get('imprimir/cirugia/{consultation}', [SurgeryReportController::class, 'show'])->name('print.surgery');
                 Route::get('mostrar/atencion/{consultation}', [PrintController::class, 'present'])->name('present.consultation');
                 Route::get('mostrar/boca/{patient}', [Mouth3dController::class, 'show'])->name('present.mouth');
                 Route::get('archivos/{file}', [ClinicalFileController::class, 'show'])->name('clinical-files.show');

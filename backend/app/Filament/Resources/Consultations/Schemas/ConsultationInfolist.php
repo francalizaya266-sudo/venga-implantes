@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Consultations\Schemas;
 
+use App\Filament\Resources\Consultations\Pages\ViewConsultation;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Support\ClinicalAlerts;
 use App\Filament\Support\PageLayout;
@@ -13,6 +14,7 @@ use App\Models\PrescriptionItem;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
+use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Services\Inventory\InventoryService;
@@ -52,6 +54,13 @@ class ConsultationInfolist
                             ->label('Signos vitales')
                             ->state(fn (Consultation $record) => $record->vitalsSummary())
                             ->hidden(fn ($state) => blank($state))
+                            ->columnSpanFull(),
+                        // En la cirugía del implante: lo que se revisó antes de empezar.
+                        TextEntry::make('surgery_checklist')
+                            ->label('Lista de la cirugía')
+                            ->state(fn (Consultation $record) => self::surgeryChecks($record))
+                            ->listWithLineBreaks()
+                            ->visible(fn ($livewire) => $livewire instanceof ViewConsultation && $livewire->isImplantSurgery())
                             ->columnSpanFull(),
                         RepeatableEntry::make('diagnoses')
                             ->label('Diagnóstico')
@@ -155,6 +164,19 @@ class ConsultationInfolist
      *
      * @return Collection<int, TreatmentPlan>
      */
+    /**
+     * La lista de la cirugía en renglones: "✓ Medicación previa. La tomó.", "✗ Tomografía revisada. No se marcó.".
+     *
+     * @return list<string>
+     */
+    private static function surgeryChecks(Consultation $consultation): array
+    {
+        return array_map(
+            fn (array $check) => trim(($check['done'] ? '✓ ' : '✗ ').$check['label'].'. '.($check['detail'] ?? ($check['done'] ? '' : 'No se marcó.'))),
+            ImplantSurgery::checklist($consultation),
+        );
+    }
+
     public static function plans(Consultation $consultation): Collection
     {
         return TreatmentPlan::query()

@@ -17,6 +17,7 @@ use App\Models\Consultation;
 use App\Models\TreatmentPlan;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\ImplantCard;
+use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Support\Money;
@@ -90,14 +91,7 @@ class ViewConsultation extends ViewRecord
             SendWhatsAppAction::compose('sendPrescription', fn () => app(PrescriptionService::class)->whatsappDraft($this->getConsultation()->prescription))
                 ->label('Enviar receta por WhatsApp')
                 ->visible(fn () => $this->getConsultation()->prescription !== null && $this->getConsultation()->patient->account_id !== null),
-            // En la cirugía del implante: el carné con sus datos (marca, medida, lote y serie), para entregárselo.
-            Action::make('implantCard')
-                ->label('Carné de implantes')
-                ->icon(Heroicon::OutlinedIdentification)
-                ->color('gray')
-                ->visible(fn () => auth()->user()->can('viewClinical', $this->getConsultation()->patient) && app(ImplantCard::class)->isSurgery($this->getConsultation()))
-                ->url(fn () => ImplantCard::printUrl($this->getConsultation()->patient_id))
-                ->openUrlInNewTab(),
+            ...$this->implantSurgeryActions(),
             $showsCloseOut ? null : Action::make('book')
                 ->label('Programar cita')
                 ->icon(Heroicon::OutlinedCalendarDays)
@@ -113,6 +107,31 @@ class ViewConsultation extends ViewRecord
                 ->color('gray')
                 ->url(fn () => PatientResource::getUrl('clinical', ['record' => $this->getConsultation()->patient])),
         ]));
+    }
+
+    /**
+     * En la cirugía del implante: su informe en una hoja y el carné con sus datos (marca, medida, lote y serie).
+     *
+     * @return list<Action>
+     */
+    private function implantSurgeryActions(): array
+    {
+        return [
+            Action::make('surgeryReport')
+                ->label('Informe de la cirugía')
+                ->icon(Heroicon::OutlinedDocumentText)
+                ->color('gray')
+                ->visible(fn () => $this->isImplantSurgery())
+                ->url(fn () => ImplantSurgery::reportUrl($this->getConsultation()))
+                ->openUrlInNewTab(),
+            Action::make('implantCard')
+                ->label('Carné de implantes')
+                ->icon(Heroicon::OutlinedIdentification)
+                ->color('gray')
+                ->visible(fn () => $this->isImplantSurgery())
+                ->url(fn () => ImplantCard::printUrl($this->getConsultation()->patient_id))
+                ->openUrlInNewTab(),
+        ];
     }
 
     /** Cobrar: "Cobrar ahora" en la franja del cobro o, en una atención de otro día, arriba. Una atención sin cita también se cobra desde aquí. */
@@ -195,4 +214,14 @@ class ViewConsultation extends ViewRecord
         /** @var Consultation */
         return $this->getRecord();
     }
+
+    /** Si en esta atención se colocó un implante y quien la ve ve lo clínico: lleva su informe y su carné. Una vez por pedido. */
+    public function isImplantSurgery(): bool
+    {
+        return $this->implantSurgery ??= auth()->user()->can('viewClinical', $this->getConsultation()->patient)
+            && app(ImplantCard::class)->isSurgery($this->getConsultation());
+    }
+
+    /** Lo de isImplantSurgery(), mientras dura el pedido (no viaja con la página). */
+    private ?bool $implantSurgery = null;
 }

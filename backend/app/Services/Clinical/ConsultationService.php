@@ -201,6 +201,9 @@ final class ConsultationService
             $checks[] = 'Falta que firme el paquete: lo hecho del paquete no se cobra hasta que firme cómo lo pagará.';
         }
 
+        // En la cirugía del implante: lo que quedó sin marcar en su lista y el implante sin anotar.
+        array_push($checks, ...ImplantSurgery::closingChecks($consultation, (array) ($data['procedure_details'] ?? [])));
+
         if ($labWork = $this->labWorkWithoutOrder($consultation, $worked, (array) ($data['treatments'] ?? []))) {
             $checks[] = 'Hoy se hizo '.Str::lcfirst($labWork->name).' y no hay orden de laboratorio. Si sale al laboratorio, anótala en ⋮ › Mandar al laboratorio.';
         }

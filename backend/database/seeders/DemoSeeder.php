@@ -521,21 +521,31 @@ class DemoSeeder extends Seeder
     private function implantSurgery(Patient $patient, Doctor $doctor, Treatment $implant, TreatmentPlanItem $fixture, ClinicalFileService $files, ConsentService $consents): Appointment
     {
         $surgery = $this->appointment($patient, $doctor, $implant, CarbonImmutable::today()->subDays(90)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
-        $surgery->update(['treatment_plan_item_id' => $fixture->id]);
+        // Se agendó al salir de la evaluación: el consentimiento que firmó antes de la cirugía vale para esa cita.
+        $surgery->forceFill(['treatment_plan_item_id' => $fixture->id, 'created_at' => $surgery->starts_at->subDays(14)])->save();
         $visit = Consultation::create([
             'patient_id' => $patient->id,
             'doctor_id' => $doctor->id,
             'appointment_id' => $surgery->id,
             'attended_at' => $surgery->starts_at,
             'chief_complaint' => 'Cirugía del implante en 36.',
+            'vital_signs' => ['blood_pressure' => '120/80', 'heart_rate' => 72],
             'procedures' => 'Anestesia local. Colocación de implante de 4.1 × 10 mm en 36 con buena estabilidad. Tapa de cicatrización y sutura.',
             // Lo que sale en su carné de implantes, con la serie que se descuenta abajo.
             'procedure_details' => ['tooth' => '36', 'brand' => 'Straumann BLT', 'lot' => 'ST-2291', 'diameter' => 4.1, 'length' => 10, 'torque' => 35],
+            // La lista de la cirugía: la tomografía revisada y el antibiótico de antes, tomado.
+            'surgery_checklist' => ['tomography' => 'reviewed', 'premedication' => 'taken'],
             'indications' => 'Frío las primeras horas, dieta blanda por 3 días, no fumar y no tocar la zona con la lengua.',
             'next_steps' => 'Control a los 7 días para retirar puntos. Pilar en 6 semanas.',
             'closed_at' => $surgery->starts_at->addMinutes(80),
         ]);
         $visit->planItems()->attach($fixture->id);
+        $missingTooth = Icd10Code::where('code', 'K08.1')->value('id');
+
+        if ($missingTooth) {
+            $visit->diagnoses()->create(['icd10_code_id' => $missingTooth, 'tooth' => '36']);
+        }
+
         $this->implantOdontogram($patient, $doctor, $visit, OdontogramType::Evolution, 'implante');
 
         $serial = SupplyBatch::query()->where('serial', 'ST-48214')->first();
@@ -555,7 +565,9 @@ class DemoSeeder extends Seeder
             ['medication' => 'Ibuprofeno 400 mg', 'instructions' => '1 tableta cada 8 horas por 3 días, después de comer', 'sort_order' => 2],
         ]);
         $files->store($patient, $this->demoImage('periapical-36.jpg'), ClinicalFileType::Xray, $doctor->user, $visit, 'Control del implante en 36', $surgery->starts_at->addMinutes(70));
-        $consents->sign($patient, $consents->templateFor($implant), $implant, $consents->defaultSigner($patient), $this->demoSignature(), $doctor->user);
+        $consents->sign($patient, $consents->templateFor($implant), $implant, $consents->defaultSigner($patient), $this->demoSignature(), $doctor->user)
+            ->forceFill(['signed_at' => $surgery->starts_at->subMinutes(15)])
+            ->save();
 
         return $surgery;
     }

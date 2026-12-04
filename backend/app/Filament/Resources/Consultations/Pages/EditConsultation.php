@@ -20,6 +20,7 @@ use App\Models\Consultation;
 use App\Models\Patient;
 use App\Models\Supply;
 use App\Services\Clinical\ConsultationService;
+use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Services\Inventory\InventoryService;
@@ -384,6 +385,21 @@ class EditConsultation extends EditRecord
 
         $this->data['treatments'] = ConsultationForm::withoutWhatThePlanCovers($this->data['treatments'] ?? [], $added);
         $this->data['prices'] = ConsultationForm::pricesFor($consultation, $this->data['treatments'], $current, $this->data['prices'] ?? []);
+    }
+
+    /**
+     * Un punto de la lista de la cirugía del implante ("tomography", "premedication"…), de un toque: se guarda en el
+     * momento, como el odontograma. Tocar la respuesta ya marcada la quita.
+     */
+    public function markSurgeryCheck(string $check, string $value): void
+    {
+        $consultation = $this->getConsultation();
+
+        if (! auth()->user()->can('update', $consultation)) {
+            return;
+        }
+
+        ImplantSurgery::mark($consultation, $check, $value, auth()->user());
     }
 
     /** Guarda, cierra la atención, marca la cita como atendida y ofrece programar la siguiente. */

@@ -49,6 +49,25 @@ final class ConsentService
     }
 
     /**
+     * El consentimiento firmado que vale para la cita, para decir cuándo se firmó: el último de su tratamiento sin
+     * retirar (si alguno vale para la cita, el último también). Null si falta o si la cita no lo pide.
+     */
+    public function signedConsentForVisit(Appointment $appointment): ?Consent
+    {
+        if ($this->signedForVisit($appointment) !== true) {
+            return null;
+        }
+
+        return Consent::query()
+            ->where('patient_id', $appointment->patient_id)
+            ->where('treatment_id', $appointment->treatment_id)
+            ->whereNull('revoked_at')
+            ->latest('signed_at')
+            ->latest('id')
+            ->first();
+    }
+
+    /**
      * Lo mismo para varias citas a la vez (las tarjetas de la agenda), con dos consultas.
      *
      * Un tratamiento con texto propio (una cirugía, un implante) se firma para cada cita: vale lo firmado desde

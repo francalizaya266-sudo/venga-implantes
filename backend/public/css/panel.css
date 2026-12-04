@@ -911,6 +911,65 @@ button.agenda-slot:focus-visible { outline: 2px solid var(--primary-600); outlin
 /* Lo que hay que revisar antes de empezar (anticoagulantes, embarazo…): una idea por renglón. */
 .consult-risks { margin: .25rem 0 0; padding-left: 1.1rem; list-style: disc; display: grid; gap: .3rem; }
 /*
+ * La lista de la cirugía del implante: un renglón por punto, con su marca redonda a la izquierda. Verde lo listo; ámbar
+ * lo que falta y no se marca aquí (firmar el consentimiento, anotar el implante); gris lo que se marca de un toque.
+ * La tomografía se toca en todo el renglón (48 px de alto); la medicación previa, con sus dos botones.
+ */
+.sc-list { display: grid; gap: .5rem; margin: 0; padding: 0; list-style: none; }
+.sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; border-radius: .75rem; background: var(--gray-50); box-shadow: inset 0 0 0 1px var(--gray-200); }
+.sc-row.is-done { background: var(--success-50); box-shadow: inset 0 0 0 1px var(--success-200); }
+.sc-row.is-missing { background: var(--warning-50); box-shadow: inset 0 0 0 1px var(--warning-200); }
+.sc-main { flex: 1 1 15rem; display: flex; align-items: center; gap: .75rem; min-width: 0; min-height: 3rem; padding: .5rem .75rem; border-radius: .75rem; color: inherit; text-align: start; }
+button.sc-main { cursor: pointer; }
+button.sc-main:focus-visible, .sc-choice:focus-visible, .sc-link:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+.sc-mark { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 9999px; background: #fff; box-shadow: inset 0 0 0 2px var(--gray-300); color: #fff; }
+.sc-row.is-done .sc-mark { background: var(--success-600); box-shadow: none; }
+.sc-row.is-missing .sc-mark { box-shadow: inset 0 0 0 2px var(--warning-500); }
+.sc-icon { width: 1rem; height: 1rem; }
+.sc-text { display: grid; gap: .1rem; min-width: 0; }
+.sc-label { font-size: .875rem; font-weight: 600; line-height: 1.35; color: var(--gray-950); }
+.sc-detail { font-size: .8125rem; line-height: 1.4; color: var(--gray-600); overflow-wrap: anywhere; }
+.sc-row.is-done .sc-detail { color: var(--success-800); }
+.sc-row.is-missing .sc-detail { color: var(--warning-800); }
+.sc-actions { display: flex; align-items: center; gap: .5rem; margin-inline-start: auto; padding: .375rem .625rem; }
+.sc-choices { display: inline-flex; gap: .25rem; padding: .25rem; border-radius: .625rem; background: #fff; box-shadow: inset 0 0 0 1px var(--gray-200); }
+.sc-choice { min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; font-size: .8125rem; font-weight: 600; color: var(--gray-700); cursor: pointer; }
+.sc-choice[aria-pressed="true"] { background: var(--success-600); color: #fff; }
+.sc-link { font-size: .8125rem; font-weight: 600; color: var(--warning-800); text-decoration: underline; text-underline-offset: 2px; }
+.sc-status { margin: .75rem 0 0; font-size: .8125rem; color: var(--gray-600); }
+.sc-status.is-ready { font-weight: 600; color: var(--success-700); }
+/* En el celular, «La tomó», «Firmar ahora» o el enlace bajan a su propia línea, alineados con el texto. */
+@media (max-width: 40rem) { .sc-actions { flex-basis: 100%; margin-inline-start: 0; padding: 0 .75rem .625rem 3rem; } }
+@media (hover: hover) {
+    button.sc-main:hover { background: rgb(15 23 42 / .03); }
+    .sc-choice[aria-pressed="false"]:hover { background: var(--gray-100); }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .sc-row { transition: background-color 150ms ease, box-shadow 150ms ease; }
+    button.sc-main:active, .sc-choice:active { transform: scale(.98); }
+}
+@media (pointer: coarse) {
+    .sc-choice { min-height: 2.75rem; padding-inline: .9rem; }
+    .sc-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
+}
+.dark .sc-row { background: rgb(255 255 255 / .03); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.dark .sc-row.is-done { background: rgb(16 185 129 / .1); box-shadow: inset 0 0 0 1px rgb(16 185 129 / .3); }
+.dark .sc-row.is-missing { background: rgb(245 158 11 / .1); box-shadow: inset 0 0 0 1px rgb(245 158 11 / .3); }
+.dark .sc-mark { background: transparent; box-shadow: inset 0 0 0 2px var(--gray-500); }
+.dark .sc-label { color: #fff; }
+.dark .sc-detail { color: var(--gray-400); }
+.dark .sc-row.is-done .sc-detail { color: var(--success-300); }
+.dark .sc-row.is-missing .sc-detail { color: var(--warning-300); }
+.dark .sc-choices { background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.dark .sc-choice { color: var(--gray-300); }
+.dark .sc-link { color: var(--warning-300); }
+.dark .sc-status { color: var(--gray-400); }
+.dark .sc-status.is-ready { color: var(--success-300); }
+@media (hover: hover) {
+    .dark button.sc-main:hover { background: rgb(255 255 255 / .04); }
+    .dark .sc-choice[aria-pressed="false"]:hover { background: rgb(255 255 255 / .07); }
+}
+/*
  * "Dictar" (public/js/dictation.js), junto al nombre de cada nota y en el buscador del odontograma. Mientras
  * escucha se pone en rojo y el micrófono late; debajo de la nota, el aviso de que la voz pasa a texto por internet.
  */

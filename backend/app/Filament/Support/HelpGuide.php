@@ -139,6 +139,10 @@ final class HelpGuide
                     'at' => 466,
                 ],
                 [
+                    'question' => '¿Qué reviso antes de la cirugía del implante?',
+                    'answer' => 'En la atención de la cirugía, arriba, está la lista de la cirugía: el consentimiento, la tomografía, la medicación previa y el implante a usar. Marca cada punto con un toque. Ya terminada la atención, toca «Informe de la cirugía» para imprimir la hoja con todo.',
+                ],
+                [
                     'question' => '¿Cómo termino la atención?',
                     'answer' => 'Toca «Terminar atención». Arriba te queda lo que sigue: su presupuesto para que lo acepte, el aviso a recepción para que cobre y la fecha de su próxima sesión.',
                     'video' => 'doctor',

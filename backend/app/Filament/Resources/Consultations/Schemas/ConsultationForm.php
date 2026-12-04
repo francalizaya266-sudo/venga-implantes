@@ -35,6 +35,7 @@ use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Clinical\ConsentService;
 use App\Services\Clinical\ConsultationService;
+use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\MedicationCheck;
 use App\Services\Clinical\PediatricDose;
 use App\Services\Clinical\PrescriptionService;
@@ -128,6 +129,8 @@ class ConsultationForm
                     ->icon(Heroicon::OutlinedShieldExclamation)
                     ->warning()
                     ->visible(fn (?Consultation $record) => $record && self::risks($record) !== []),
+
+                self::surgeryChecklist(),
 
                 Section::make('Motivo y examen')
                     ->id('motivo')
@@ -472,6 +475,28 @@ class ConsultationForm
     }
 
     /**
+     * En la cirugía del implante, lo que se revisa antes de anestesiar: el consentimiento, la tomografía, la medicación
+     * previa y el implante a usar (el de la evolución, como está en pantalla). Sale en el informe de la cirugía.
+     */
+    private static function surgeryChecklist(): Section
+    {
+        return Section::make('Lista de la cirugía')
+            ->id('cirugia')
+            ->key('surgeryChecklist')
+            ->icon(Heroicon::OutlinedShieldCheck)
+            ->description('Antes de anestesiar. Cada toque se guarda solo y sale en el informe de la cirugía.')
+            ->visible(fn (?Consultation $record) => $record && ImplantSurgery::isPlanned($record))
+            ->schema([
+                View::make('filament.clinical.surgery-checklist')
+                    ->key('surgeryChecks')
+                    ->viewData(fn (?Consultation $record, $livewire) => [
+                        'checks' => $record ? ImplantSurgery::checklist($record, self::detailsOnScreen($livewire)) : [],
+                        'marks' => ImplantSurgery::MARKS,
+                    ]),
+            ]);
+    }
+
+    /**
      * Separador de cada paso de la atención: número, nombre y para qué sirve.
      *
      * @param  string|Closure(?Consultation): string  $description
@@ -710,6 +735,18 @@ class ConsultationForm
                 ->link()
                 ->visible(fn (Get $get) => blank($get("procedure_details.{$key}")))
                 ->action(fn (Set $set) => $set("procedure_details.{$key}", $last['value'])));
+    }
+
+    /**
+     * Los datos propios de la evolución como están en pantalla, aunque todavía no se hayan guardado.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function detailsOnScreen(mixed $livewire): ?array
+    {
+        $details = $livewire->data['procedure_details'] ?? null;
+
+        return is_array($details) ? $details : null;
     }
 
     /** @param  list<string>  $items */
