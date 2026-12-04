@@ -190,6 +190,10 @@ final class HelpGuide
                     'answer' => 'En Reportes › Encuesta, por doctor y por mes: es la pregunta del 0 al 10 que les llega al día siguiente. Quien pone 6 o menos te sale en la campana para que lo llames; después toca «Ya llamé» y anota qué se habló. La encuesta se enciende en Configuración › Ajustes, pestaña Avisos.',
                 ],
                 [
+                    'question' => '¿Cuánto esperan los pacientes para pasar?',
+                    'answer' => 'En Reportes › Espera en sala, por doctor y por día. La demora se cuenta desde la hora de la cita (o desde que llegó, si llegó tarde) hasta que pasa a consulta. Sale de lo que marca recepción: para que sea fiel, toca «Llegó» apenas entra el paciente.',
+                ],
+                [
                     'question' => '¿Cómo pongo el botón para reservar desde Google?',
                     'answer' => 'En Página web › Puesta a punto, en «Reservar desde Google», están tu enlace para copiar y los pasos. Se hace una sola vez, en el perfil del consultorio en Google.',
                 ],

@@ -1519,6 +1519,8 @@ button.pt-chip { transition: transform 160ms ease-out; }
 .report-table td:not(.num) { white-space: normal; }
 /* En el celular, columnas más juntas y letra un punto menor: así entran más antes de tener que deslizar. */
 @media (max-width: 40rem) { .report-table { font-size: .8125rem; } .report-table th, .report-table td { padding-inline: .4rem; } }
+/* En el celular, un título largo («Demora promedio», «6 o menos») pasa a dos líneas antes que obligar a deslizar la tabla. */
+@media (max-width: 40rem) { .report-table thead th { white-space: normal; vertical-align: bottom; } }
 .report-table tfoot td { font-weight: 700; color: var(--gray-950); border-bottom: 0; border-top: 1px solid var(--gray-300); }
 .dark .report-table tfoot td { color: #fff; border-color: rgb(255 255 255 / .2); }
 .report-table .empty { text-align: center; color: var(--gray-500); padding: 1.5rem; }

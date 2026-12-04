@@ -674,6 +674,7 @@ class DemoSeeder extends Seeder
         BookingChannel $via = BookingChannel::Web,
     ): Appointment {
         $minutes = $doctor->durationFor($treatment);
+        [$arrivedAt, $passedAt] = $this->visitTimes($patient, $startsAt);
 
         return Appointment::create([
             'patient_id' => $patient->id,
@@ -687,10 +688,34 @@ class DemoSeeder extends Seeder
             'is_new_patient' => $treatment->is_evaluation,
             'confirmed_at' => $status === AppointmentStatus::Pending ? null : $startsAt->subDay(),
             'confirmed_via' => $status === AppointmentStatus::Pending ? null : ConfirmationChannel::PatientLink,
-            'checked_in_at' => in_array($status, [AppointmentStatus::CheckedIn, AppointmentStatus::Completed], true) ? $startsAt->subMinutes(5) : null,
-            'started_at' => $status === AppointmentStatus::Completed ? $startsAt : null,
-            'finished_at' => $status === AppointmentStatus::Completed ? $startsAt->addMinutes($minutes + 5) : null,
+            'checked_in_at' => match ($status) {
+                AppointmentStatus::CheckedIn => $startsAt->subMinutes(5),
+                AppointmentStatus::Completed => $arrivedAt,
+                default => null,
+            },
+            'started_at' => $status === AppointmentStatus::Completed ? $passedAt : null,
+            'finished_at' => $status === AppointmentStatus::Completed ? $passedAt->addMinutes($minutes + 5) : null,
         ]);
+    }
+
+    /**
+     * Cuándo llegó y cuándo pasó a consulta, como en un consultorio de verdad (para el reporte de espera): casi todos
+     * llegan unos minutos antes y algunos tarde, el doctor se va atrasando a medida que avanza el turno y, de vez en
+     * cuando, recepción no marcó la llegada (entonces queda a la hora en que pasó). Sale siempre igual para la misma
+     * cita, sin tocar el azar fijo de la historia.
+     *
+     * @return array{CarbonImmutable, CarbonImmutable}
+     */
+    private function visitTimes(Patient $patient, CarbonImmutable $startsAt): array
+    {
+        $roll = crc32($patient->id.'|'.$startsAt->toDateTimeString());
+        // De 20 minutos antes a 5 después.
+        $arrivedAt = $startsAt->addSeconds($roll % 1500 - 1200);
+        // Hasta 10 minutos, más 4 por cada hora que lleva el turno (la mañana desde las 9, la tarde desde las 15).
+        $hoursIntoShift = max(0, $startsAt->hour - ($startsAt->hour >= 15 ? 15 : 9));
+        $passedAt = $arrivedAt->max($startsAt)->addSeconds(intdiv($roll, 1500) % 600 + $hoursIntoShift * 240);
+
+        return [$roll % 12 === 0 ? $passedAt : $arrivedAt, $passedAt];
     }
 
     /**

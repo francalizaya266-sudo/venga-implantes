@@ -394,22 +394,36 @@ class Appointment extends Model
     }
 
     /**
-     * Minutos de demora: lo que lleva esperando desde que le tocaba pasar, que es la hora de su cita o, si llegó
-     * tarde, su llegada. Quien llegó media hora antes no tiene demora mientras no sea su hora. Null si no está en sala.
+     * Minutos de demora: lo que lleva esperando desde que le tocaba pasar (dueAt). Quien llegó media hora antes no
+     * tiene demora mientras no sea su hora. Null si no está en sala.
      */
     public function delayMinutes(): ?int
     {
-        if ($this->waitingMinutes() === null) {
+        $due = $this->dueAt();
+
+        if ($this->waitingMinutes() === null || $due === null) {
             return null;
         }
 
+        return (int) max(0, $due->diffInMinutes(now(), false));
+    }
+
+    /**
+     * Cuándo le tocaba pasar: a la hora de su cita o, si llegó tarde, al llegar. Desde ahí se cuenta la demora, en
+     * la sala de espera y en el reporte de espera. Null si no se marcó que llegó.
+     */
+    public function dueAt(): ?CarbonInterface
+    {
         /** @var CarbonInterface $startsAt */
         $startsAt = $this->starts_at;
-        /** @var CarbonInterface $arrivedAt */
+        /** @var CarbonInterface|null $arrivedAt */
         $arrivedAt = $this->checked_in_at;
-        $due = $startsAt->gt($arrivedAt) ? $startsAt : $arrivedAt;
 
-        return (int) max(0, $due->diffInMinutes(now(), false));
+        if ($arrivedAt === null) {
+            return null;
+        }
+
+        return $startsAt->gt($arrivedAt) ? $startsAt : $arrivedAt;
     }
 
     /** Lleva LONG_WAIT_MINUTES o más de demora: la espera va en rojo y hay que avisar a su doctor o explicarle. */
