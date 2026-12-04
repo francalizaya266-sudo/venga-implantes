@@ -519,6 +519,8 @@ class DemoSeeder extends Seeder
             'attended_at' => $surgery->starts_at,
             'chief_complaint' => 'Cirugía del implante en 36.',
             'procedures' => 'Anestesia local. Colocación de implante de 4.1 × 10 mm en 36 con buena estabilidad. Tapa de cicatrización y sutura.',
+            // Lo que sale en su carné de implantes, con la serie que se descuenta abajo.
+            'procedure_details' => ['tooth' => '36', 'brand' => 'Straumann BLT', 'lot' => 'ST-2291', 'diameter' => 4.1, 'length' => 10, 'torque' => 35],
             'indications' => 'Frío las primeras horas, dieta blanda por 3 días, no fumar y no tocar la zona con la lengua.',
             'next_steps' => 'Control a los 7 días para retirar puntos. Pilar en 6 semanas.',
             'closed_at' => $surgery->starts_at->addMinutes(80),

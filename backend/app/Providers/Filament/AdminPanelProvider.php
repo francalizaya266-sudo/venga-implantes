@@ -31,6 +31,7 @@ use App\Http\Controllers\Backup\BackupDownloadController;
 use App\Http\Controllers\Backup\BackupFilesDownloadController;
 use App\Http\Controllers\Billing\PaymentReceiptController;
 use App\Http\Controllers\Clinical\ClinicalFileController;
+use App\Http\Controllers\Clinical\ImplantCardController;
 use App\Http\Controllers\Clinical\PrintController;
 use App\Http\Controllers\Reports\AgendaDayController;
 use App\Http\Controllers\Reports\CashClosingController;
@@ -269,6 +270,8 @@ class AdminPanelProvider extends PanelProvider
                 Route::post('imprimir/plan/{plan}/entregado', [PrintController::class, 'planDelivered'])->name('print.plan.delivered');
                 Route::get('imprimir/consentimiento/{consent}', [PrintController::class, 'consent'])->name('print.consent');
                 Route::get('imprimir/historia/{patient}', [PrintController::class, 'history'])->name('print.history');
+                Route::get('imprimir/implantes/{patient}', [ImplantCardController::class, 'show'])->name('print.implants');
+                Route::post('imprimir/implantes/{patient}/whatsapp', [ImplantCardController::class, 'whatsapp'])->name('print.implants.whatsapp');
                 Route::get('mostrar/atencion/{consultation}', [PrintController::class, 'present'])->name('present.consultation');
                 Route::get('archivos/{file}', [ClinicalFileController::class, 'show'])->name('clinical-files.show');
                 Route::get('reportes/ingresos/imprimir', [EarningsExportController::class, 'print'])->name('reports.earnings.print');

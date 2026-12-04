@@ -11,6 +11,7 @@ use App\Filament\Resources\Patients\RelationManagers\ConsultationsRelationManage
 use App\Filament\Resources\Patients\RelationManagers\TreatmentPlansRelationManager;
 use App\Filament\Resources\Patients\Schemas\ClinicalRecordInfolist;
 use App\Models\Patient;
+use App\Services\Clinical\ImplantCard;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ViewRecord;
@@ -22,6 +23,9 @@ use Illuminate\Contracts\Support\Htmlable;
 class ViewClinicalRecord extends ViewRecord
 {
     protected static string $resource = PatientResource::class;
+
+    /** Si tiene implantes colocados (y entonces su carné): se averigua una vez por pedido. */
+    private ?bool $hasImplants = null;
 
     /**
      * Baja hasta las pestañas y se queda ahí mientras termina de cargar lo de arriba (el odontograma llega
@@ -116,6 +120,14 @@ class ViewClinicalRecord extends ViewRecord
                 ->icon(Heroicon::OutlinedPrinter)
                 ->color('gray')
                 ->url(fn () => Filament::getPanel('admin')->route('print.history', ['patient' => $this->getRecord()]))
+                ->openUrlInNewTab(),
+            // Con implantes colocados: su carné, para imprimir con el carné para la billetera o enviarlo por WhatsApp.
+            Action::make('implantCard')
+                ->label('Carné de implantes')
+                ->icon(Heroicon::OutlinedIdentification)
+                ->color('gray')
+                ->visible(fn () => $this->hasImplants ??= app(ImplantCard::class)->implants($patient) !== [])
+                ->url(fn () => ImplantCard::printUrl($patient))
                 ->openUrlInNewTab(),
             Action::make('patient')
                 ->label('Ficha del paciente')

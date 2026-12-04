@@ -347,7 +347,8 @@ class ConsultationForm
                             Section::make('Nota de evolución')
                                 ->id('evolucion')
                                 ->icon(Heroicon::OutlinedWrenchScrewdriver)
-                                ->description('Cómo fue: anestesia, técnica, materiales e incidencias.')
+                                // En el implante, la marca, el lote y la medida que se anotan aquí salen en su carné de implantes.
+                                ->description(fn (?Consultation $record) => 'Cómo fue: anestesia, técnica, materiales e incidencias.'.($record?->procedureKind() === TreatmentKind::Implant ? ' En la cirugía, la marca, el lote y la medida del implante salen en su carné de implantes.' : ''))
                                 ->schema([
                                     Grid::make(['default' => 2, 'sm' => 3])
                                         ->key('procedureDetails')

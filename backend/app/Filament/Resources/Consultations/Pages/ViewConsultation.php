@@ -14,6 +14,7 @@ use App\Filament\Support\VisitCloseOut;
 use App\Models\Appointment;
 use App\Models\Consultation;
 use App\Services\Clinical\ConsultationService;
+use App\Services\Clinical\ImplantCard;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
 use Carbon\CarbonInterface;
@@ -84,6 +85,14 @@ class ViewConsultation extends ViewRecord
             SendWhatsAppAction::compose('sendPrescription', fn () => app(PrescriptionService::class)->whatsappDraft($this->getConsultation()->prescription))
                 ->label('Enviar receta por WhatsApp')
                 ->visible(fn () => $this->getConsultation()->prescription !== null && $this->getConsultation()->patient->account_id !== null),
+            // En la cirugía del implante: el carné con sus datos (marca, medida, lote y serie), para entregárselo.
+            Action::make('implantCard')
+                ->label('Carné de implantes')
+                ->icon(Heroicon::OutlinedIdentification)
+                ->color('gray')
+                ->visible(fn () => auth()->user()->can('viewClinical', $this->getConsultation()->patient) && app(ImplantCard::class)->isSurgery($this->getConsultation()))
+                ->url(fn () => ImplantCard::printUrl($this->getConsultation()->patient_id))
+                ->openUrlInNewTab(),
             $showsCloseOut ? null : Action::make('book')
                 ->label('Programar cita')
                 ->icon(Heroicon::OutlinedCalendarDays)
