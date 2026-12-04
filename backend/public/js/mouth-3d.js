@@ -905,18 +905,12 @@ function buildArch(which) {
         toothMeshes.push(mesh);
 
         if (tooth.look.brackets && !tooth.look.missing) {
-            const bracket = bracketModel(Math.min(3.2, tooth.md * 0.42), tooth.look.brackets);
-            bracket.position.set(0, tooth.hc * 0.5, toothShape(tooth.key).side(0, tooth.hc * 0.5, 1) ?? tooth.bl / 2);
-            mesh.add(bracket);
-            brackets.push(bracket.userData.slot);
+            brackets.push(addBracket(mesh, tooth));
         }
 
         // El removible: su arco de alambre por delante de las piezas, a la altura del cuello.
         if (tooth.look.bow && !tooth.look.missing) {
-            const anchor = new THREE.Object3D();
-            anchor.position.set(0, tooth.hc * 0.32, (toothShape(tooth.key).side(0, tooth.hc * 0.32, 1) ?? tooth.bl / 2) + 0.45);
-            mesh.add(anchor);
-            bow.push({ anchor, state: tooth.look.bow });
+            bow.push({ anchor: addBowAnchor(mesh, tooth), state: tooth.look.bow });
         }
     }
 
@@ -927,23 +921,43 @@ function buildArch(which) {
         group.add(buildPalate(gum.userData.rim));
     }
 
-    // El arco pasa por la ranura de cada bracket, de una punta del tramo a la otra.
+    // El arco pasa por la ranura de cada bracket, de una punta del tramo a la otra; el del removible, rojo si está mal.
     if (brackets.length > 1) {
-        group.updateMatrixWorld(true);
-        const points = brackets.map((slot) => group.worldToLocal(slot.getWorldPosition(new THREE.Vector3())));
-        group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 10, 0.28, 8), archWire));
+        wireThrough(group, brackets, 0.28, archWire);
     }
 
     if (bow.length > 1) {
-        group.updateMatrixWorld(true);
-        const points = bow.map(({ anchor }) => group.worldToLocal(anchor.getWorldPosition(new THREE.Vector3())));
-        const material = bow.some(({ state }) => state === 'bad') ? ligatures.bad : archWire;
-        group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 10, 0.36, 8), material));
+        wireThrough(group, bow.map(({ anchor }) => anchor), 0.36, bow.some(({ state }) => state === 'bad') ? ligatures.bad : archWire);
     }
 
     group.userData.placed = placed;
 
     return group;
+}
+
+/** El bracket de una pieza, pegado a la mitad de su cara de afuera. Devuelve su ranura: por ahí pasa el arco. */
+function addBracket(mesh, tooth) {
+    const bracket = bracketModel(Math.min(3.2, tooth.md * 0.42), tooth.look.brackets);
+    bracket.position.set(0, tooth.hc * 0.5, toothShape(tooth.key).side(0, tooth.hc * 0.5, 1) ?? tooth.bl / 2);
+    mesh.add(bracket);
+
+    return bracket.userData.slot;
+}
+
+/** Por dónde pasa el arco del removible frente a una pieza: un poco por delante de su cara, a la altura del cuello. */
+function addBowAnchor(mesh, tooth) {
+    const anchor = new THREE.Object3D();
+    anchor.position.set(0, tooth.hc * 0.32, (toothShape(tooth.key).side(0, tooth.hc * 0.32, 1) ?? tooth.bl / 2) + 0.45);
+    mesh.add(anchor);
+
+    return anchor;
+}
+
+/** Un alambre que pasa por cada punto dado (en el orden de la arcada), dentro del grupo de la arcada. */
+function wireThrough(group, anchors, radius, material) {
+    group.updateMatrixWorld(true);
+    const points = anchors.map((anchor) => group.worldToLocal(anchor.getWorldPosition(new THREE.Vector3())));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), points.length * 10, radius, 8), material));
 }
 
 /** Cuánto abulta la encía sobre la raíz de cada pieza (la del canino se nota más). */
@@ -2373,6 +2387,44 @@ function reveal(element, visible) {
  */
 export function mount(options) {
     destroy();
+    usePage(options);
+    makeRenderer(options.fallback ?? 'Este equipo no puede mostrar el modelo en 3D.');
+    listening = new AbortController();
+    buildScenes();
+
+    Object.assign(state, { mode: 'mouth', shown: false, selected: null, autoOpened: false, view: 'front', playing: false, needsRender: true, last: performance.now(), pulse: 0, running: true });
+    orbit = new Orbit(canvas, () => {
+        hideHint();
+        requestRender();
+    }, listening.signal);
+    listen();
+    listenToTabs(listening.signal);
+    listenToViews(listening.signal);
+    listenToSteps(listening.signal);
+
+    if (ui.hint) {
+        ui.hint.textContent = options.hintText ?? (touch ? 'Arrastre con un dedo para girarla y use dos dedos para acercar.' : 'Arrastre para girarla y use la rueda del mouse para acercar.');
+        ui.hint.hidden = false;
+    }
+
+    resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
+    resize();
+    reveal(ui.views, true);
+    reveal(ui.legend, data.hasOdontogram);
+    setMode(data.openImplant && data.implant ? 'implant' : 'mouth');
+    reveal(note, false);
+    requestAnimationFrame(frame);
+
+    return {
+        update,
+        select: (n, moveCamera = true) => select(n, moveCamera),
+        destroy,
+    };
+}
+
+/** Lo que la página le da: la boca, el lienzo, su escenario y las partes que tenga (las que no, quedan en null). */
+function usePage(options) {
     data = options.data;
     canvas = options.canvas;
     stage = options.stage;
@@ -2388,11 +2440,10 @@ export function mount(options) {
         timeChip: options.timeChip ?? null,
         tabs: options.tabs ?? [],
     };
+}
 
-    makeRenderer(options.fallback ?? 'Este equipo no puede mostrar el modelo en 3D.');
-    listening = new AbortController();
-    const signal = listening.signal;
-
+/** Las dos escenas, la boca y el implante, con sus luces; la mandíbula cuelga de su bisagra, cerrada. */
+function buildScenes() {
     Object.assign(mouth, { scene: new THREE.Scene(), upper: null, lower: null, jaw: new THREE.Group(), open: false });
     Object.assign(implantView, { scene: new THREE.Scene(), group: null, tooth: null, step: 1, parts: null, clock: null });
     lights(mouth.scene);
@@ -2401,14 +2452,10 @@ export function mount(options) {
     mouth.jaw.rotation.x = JAW.closed;
     mouth.scene.add(mouth.jaw);
     buildMouth();
+}
 
-    Object.assign(state, { mode: 'mouth', shown: false, selected: null, autoOpened: false, view: 'front', playing: false, needsRender: true, last: performance.now(), pulse: 0, running: true });
-    orbit = new Orbit(canvas, () => {
-        hideHint();
-        requestRender();
-    }, signal);
-    listen();
-
+/** Las pestañas "Su boca" y "Su implante": con el mouse o con las flechas del teclado. */
+function listenToTabs(signal) {
     for (const tab of ui.tabs) {
         tab.addEventListener('click', () => setMode(tab.dataset.mode), { signal });
         tab.addEventListener('keydown', (event) => {
@@ -2419,7 +2466,10 @@ export function mount(options) {
             }
         }, { signal });
     }
+}
 
+/** De frente, arriba, abajo, y abrir o cerrar la boca. */
+function listenToViews(signal) {
     ui.views?.addEventListener('click', (event) => {
         const button = event.target.closest('button');
 
@@ -2443,7 +2493,10 @@ export function mount(options) {
         select(null, false);
         setView(button.dataset.view);
     }, { signal });
+}
 
+/** Los pasos del implante: el anterior, el siguiente o verlo de corrido. */
+function listenToSteps(signal) {
     ui.stepControls?.addEventListener('click', (event) => {
         const action = event.target.closest('button')?.dataset.step;
 
@@ -2463,26 +2516,6 @@ export function mount(options) {
             }
         }
     }, { signal });
-
-    if (ui.hint) {
-        ui.hint.textContent = options.hintText ?? (touch ? 'Arrastre con un dedo para girarla y use dos dedos para acercar.' : 'Arrastre para girarla y use la rueda del mouse para acercar.');
-        ui.hint.hidden = false;
-    }
-
-    resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(stage);
-    resize();
-    reveal(ui.views, true);
-    reveal(ui.legend, data.hasOdontogram);
-    setMode(data.openImplant && data.implant ? 'implant' : 'mouth');
-    reveal(note, false);
-    requestAnimationFrame(frame);
-
-    return {
-        update,
-        select: (n, moveCamera = true) => select(n, moveCamera),
-        destroy,
-    };
 }
 
 /**

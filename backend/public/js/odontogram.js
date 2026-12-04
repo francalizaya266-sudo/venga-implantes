@@ -543,7 +543,11 @@
                 scroller.scrollLeft += box.left - view.left - (view.width - box.width) / 2;
             }
 
-            const card = opened?.getClientRects().length ? opened : null;
+            this.scrollToTooth(box, tooth, opened?.getClientRects().length ? opened : null);
+        },
+
+        // Sube o baja la página lo justo para ver la pieza y, si va debajo del dibujo, su ficha.
+        scrollToTooth(box, tooth, card) {
             const floating = card && getComputedStyle(card).position === 'fixed';
             // Encima de la ficha que sale desde abajo, medida ya en su lugar (sin su animación de entrada).
             const bottom = floating ? window.innerHeight - parseFloat(getComputedStyle(card).bottom) - card.offsetHeight - 8 : window.innerHeight - 8;
