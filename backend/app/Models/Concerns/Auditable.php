@@ -17,21 +17,22 @@ trait Auditable
     /** Atributos que nunca se guardan en la auditoría. */
     protected static array $auditExcluded = ['created_at', 'updated_at', 'password', 'remember_token'];
 
+    /** Cada evento llega con el modelo que usa este trait (self), que es el que sabe escribir su auditoría. */
     public static function bootAuditable(): void
     {
-        static::created(fn (Model $model) => $model->writeAudit('created', [], $model->getAttributes()));
+        static::created(fn (self $model) => $model->writeAudit('created', [], $model->getAttributes()));
 
-        static::updated(function (Model $model) {
+        static::updated(function (self $model) {
             $changes = $model->getChanges();
             $original = array_intersect_key($model->getOriginal(), $changes);
 
             $model->writeAudit('updated', $original, $changes);
         });
 
-        static::deleted(fn (Model $model) => $model->writeAudit('deleted', $model->getAttributes(), []));
+        static::deleted(fn (self $model) => $model->writeAudit('deleted', $model->getAttributes(), []));
 
         if (method_exists(static::class, 'restored')) {
-            static::restored(fn (Model $model) => $model->writeAudit('restored', [], ['deleted_at' => null]));
+            static::restored(fn (self $model) => $model->writeAudit('restored', [], ['deleted_at' => null]));
         }
     }
 

@@ -4116,11 +4116,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Models/Campaign.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Model::writeAudit().',
-    'count' => 160,
-    'path' => __DIR__.'/app/Models/Concerns/Auditable.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model&object{pivot: Illuminate\\Database\\Eloquent\\Relations\\Pivot}::$treatment.',
     'count' => 1,
     'path' => __DIR__.'/app/Models/Consultation.php',

@@ -56,10 +56,11 @@ class PatientDocumentTest extends TestCase
             ->assertHasNoActionErrors()
             ->assertNotified('Orden de radiografía o tomografía lista');
 
-        // Queda en su historia, con el doctor y la atención, y sin lo que se dejó vacío.
+        // Queda en su historia, con el doctor y la atención, y sin lo que se dejó vacío. MySQL guarda el JSON con sus
+        // claves en otro orden: se compara lo que dice, no el orden.
         $document = PatientDocument::sole();
         $this->assertSame([PatientDocumentType::Imaging, $this->doctor->id, $this->consultation->id], [$document->type, $document->doctor_id, $document->consultation_id]);
-        $this->assertSame(['exam' => 'Tomografía (cone beam)', 'area' => 'Pieza 36', 'reason' => 'Evaluación para implante'], $document->data);
+        $this->assertEquals(['exam' => 'Tomografía (cone beam)', 'area' => 'Pieza 36', 'reason' => 'Evaluación para implante'], $document->data);
 
         $this->get(PatientDocumentAction::printUrl($document))
             ->assertOk()
