@@ -25,9 +25,11 @@ use App\Models\User;
 use App\Services\Clinical\ConsentService;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
+use App\Support\PatientWords;
 use App\Support\Phone;
 use App\Support\Signatures;
 use App\Support\Teeth;
+use App\Support\TreatmentSteps;
 use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -154,8 +156,9 @@ class PrintController extends Controller
     }
 
     /**
-     * "Mostrar al paciente": su odontograma, sus radiografías y fotos y su plan con precios, en una pantalla limpia
-     * para girarla hacia él y explicarle. Sin antecedentes, notas internas ni menús.
+     * "Mostrar al paciente": su odontograma, lo que encontramos y el paso a paso de su tratamiento en sus palabras,
+     * sus radiografías y fotos y su plan con precios, en una pantalla limpia para girarla hacia él y explicarle.
+     * Sin antecedentes, notas internas ni menús.
      */
     public function present(Consultation $consultation, TreatmentPlanService $plans): View
     {
@@ -180,6 +183,7 @@ class PrintController extends Controller
         $items = $plan ? TreatmentPlanItem::query()
             ->where('treatment_plan_id', $plan->getKey())
             ->whereNot('status', PlanItemStatus::Cancelled)
+            ->with('treatment')
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get() : collect();
@@ -188,7 +192,7 @@ class PrintController extends Controller
             ...$drawing,
             'patient' => $consultation->patient,
             'backUrl' => ConsultationResource::urlFor($consultation),
-            'toTreat' => collect(OdontogramChart::groups($odontogram->entries ?? collect()))->where('state', 'bad')->values(),
+            'findings' => self::findings($odontogram),
             'counts' => collect(['bad', 'good', 'missing'])->mapWithKeys(fn (string $flag) => [$flag => collect($drawing['teeth'])->filter(fn (array $tooth) => $tooth['flags'][$flag])->count()])->all(),
             'photos' => ClinicalFile::query()
                 ->where('patient_id', $patientId)
@@ -199,9 +203,28 @@ class PrintController extends Controller
                 ->limit(self::PHOTOS)
                 ->get(),
             'plan' => $plan,
+            'journeys' => TreatmentSteps::journeys($items, $consultation),
             'lines' => TreatmentPlan::lines($items),
             'paymentOptions' => $plan && $plan->accepted_at === null ? $plans->paymentOptions($plan) : [],
         ]);
+    }
+
+    /**
+     * Lo que hay que tratar, cada hallazgo con dónde está y qué es en palabras del paciente.
+     *
+     * @return Collection<int, array{ids: list<int>, tooth: int, where: string, surfaces: string|null, name: string, meaning: string|null, state: string, code: string, abbreviation: string|null, treatable: bool, new: bool, what: string, risk: string|null, fix: string, place: string|null}>
+     */
+    private static function findings(?Odontogram $odontogram): Collection
+    {
+        return collect(OdontogramChart::groups($odontogram->entries ?? collect()))
+            ->where('state', 'bad')
+            ->map(fn (array $finding) => [
+                ...$finding,
+                ...PatientWords::finding($finding['code'], $finding['abbreviation'], $finding['name']),
+                // En un puente ("13 a 23") el lugar de la primera pieza no dice dónde está.
+                'place' => $finding['where'] === (string) $finding['tooth'] ? PatientWords::place($finding['tooth']) : null,
+            ])
+            ->values();
     }
 
     /**

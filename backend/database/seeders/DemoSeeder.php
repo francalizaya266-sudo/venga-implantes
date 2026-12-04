@@ -472,7 +472,7 @@ class DemoSeeder extends Seeder
      */
     private function implantEvaluation(Patient $patient, Doctor $doctor, array $treatments): array
     {
-        $first = $this->appointment($patient, $doctor, $treatments['evaluacion-o-primera-consulta'], CarbonImmutable::today()->subDays(62)->setTime(10, 0), AppointmentStatus::Completed);
+        $first = $this->appointment($patient, $doctor, $treatments['evaluacion-o-primera-consulta'], CarbonImmutable::today()->subDays(104)->setTime(10, 0), AppointmentStatus::Completed);
         $evaluation = Consultation::create([
             'patient_id' => $patient->id,
             'doctor_id' => $doctor->id,
@@ -510,7 +510,7 @@ class DemoSeeder extends Seeder
     /** La cirugía: implante de 4.1 × 10 mm en 36, con su serie del inventario, su receta, su radiografía y el consentimiento. */
     private function implantSurgery(Patient $patient, Doctor $doctor, Treatment $implant, TreatmentPlanItem $fixture, ClinicalFileService $files, ConsentService $consents): Appointment
     {
-        $surgery = $this->appointment($patient, $doctor, $implant, CarbonImmutable::today()->subDays(45)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
+        $surgery = $this->appointment($patient, $doctor, $implant, CarbonImmutable::today()->subDays(90)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
         $surgery->update(['treatment_plan_item_id' => $fixture->id]);
         $visit = Consultation::create([
             'patient_id' => $patient->id,

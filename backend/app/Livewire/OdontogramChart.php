@@ -814,7 +814,7 @@ class OdontogramChart extends Component
      *
      * @param  Collection<int, OdontogramEntry>  $entries
      * @param  list<int>  $newIds
-     * @return list<array{ids: list<int>, tooth: int, where: string, surfaces: string|null, name: string, meaning: string|null, state: string, code: string, treatable: bool, new: bool}>
+     * @return list<array{ids: list<int>, tooth: int, where: string, surfaces: string|null, name: string, meaning: string|null, state: string, code: string, abbreviation: string|null, treatable: bool, new: bool}>
      */
     public static function groups(Collection $entries, array $newIds = []): array
     {
@@ -833,6 +833,7 @@ class OdontogramChart extends Component
                     'meaning' => OdontogramAbbreviations::full($first->condition->code, $first->abbreviation),
                     'state' => $first->state->value,
                     'code' => $first->condition->code,
+                    'abbreviation' => $first->abbreviation,
                     'treatable' => OdontogramService::canMarkTreated($first),
                     'new' => $group->contains(fn (OdontogramEntry $e) => in_array($e->id, $newIds, true)),
                 ];
