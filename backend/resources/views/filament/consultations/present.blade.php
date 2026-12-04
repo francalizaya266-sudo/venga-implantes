@@ -1,4 +1,5 @@
 @use('App\Enums\PlanItemStatus')
+@use('App\Services\Clinical\Mouth3d')
 @use('App\Support\Money')
 @use('App\Support\TreatmentScenes')
 {{--
@@ -48,7 +49,15 @@
         .hello .date { margin: 0; }
 
         .card { min-width: 0; background: #fff; border-radius: 20px; padding: 24px 28px; box-shadow: 0 0 0 1px rgb(16 41 79 / .06), 0 1px 2px rgb(16 41 79 / .04), 0 12px 32px -20px rgb(16 41 79 / .28); }
-        .card > h2 { margin: 0 0 14px; font-size: 1.4rem; line-height: 1.25; }
+        .card > h2, .card-head h2 { margin: 0 0 14px; font-size: 1.4rem; line-height: 1.25; }
+        .card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+        .card-head h2 { margin: 0; }
+        /* Abre la boca en 3D: el botón azul de la marca, con un cubo. */
+        .to-3d { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 600; font-size: .95rem; text-decoration: none; box-shadow: 0 8px 18px -10px rgb(18 51 97 / .7); }
+        .to-3d:hover { background: var(--navy-deep); }
+        .to-3d:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+        .to-3d svg { width: 18px; height: 18px; flex: none; }
+        .journey-3d { margin: 0; padding: 0 20px 20px; }
         .card > .lead { margin: -8px 0 16px; color: var(--muted); }
 
         .counts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
@@ -168,7 +177,13 @@
 
     @if ($odontogram)
         <section class="card" aria-labelledby="mouth">
-            <h2 id="mouth">Su boca hoy</h2>
+            <div class="card-head">
+                <h2 id="mouth">Su boca hoy</h2>
+                <a class="to-3d" href="{{ Mouth3d::url($patient) }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+                    Verla en 3D
+                </a>
+            </div>
             <div class="counts">
                 <span class="count is-bad"><b>{{ $counts['bad'] }}</b> {{ $counts['bad'] === 1 ? 'pieza por tratar' : 'piezas por tratar' }}</span>
                 @if ($counts['good'] > 0)
@@ -261,6 +276,14 @@
                             </li>
                         @endforeach
                     </ol>
+                    @if ($journey['kind'] === 'implant' && $journey['teeth'] !== [])
+                        <p class="journey-3d">
+                            <a class="to-3d" href="{{ Mouth3d::url($patient, $journey['teeth'][0]) }}">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m21 7.5-9-5.25L3 7.5m18 0-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9"/></svg>
+                                Ver su implante en 3D
+                            </a>
+                        </p>
+                    @endif
                 </details>
             @endforeach
         </section>

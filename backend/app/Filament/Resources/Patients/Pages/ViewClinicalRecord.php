@@ -10,8 +10,10 @@ use App\Filament\Resources\Patients\RelationManagers\ConsentsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ConsultationsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\TreatmentPlansRelationManager;
 use App\Filament\Resources\Patients\Schemas\ClinicalRecordInfolist;
+use App\Models\Odontogram;
 use App\Models\Patient;
 use App\Services\Clinical\ImplantCard;
+use App\Services\Clinical\Mouth3d;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ViewRecord;
@@ -26,6 +28,9 @@ class ViewClinicalRecord extends ViewRecord
 
     /** Si tiene implantes colocados (y entonces su carné): se averigua una vez por pedido. */
     private ?bool $hasImplants = null;
+
+    /** Si ya tiene odontograma (y entonces su boca en 3D): se averigua una vez por pedido. */
+    private ?bool $hasOdontogram = null;
 
     /**
      * Baja hasta las pestañas y se queda ahí mientras termina de cargar lo de arriba (el odontograma llega
@@ -120,6 +125,14 @@ class ViewClinicalRecord extends ViewRecord
                 ->icon(Heroicon::OutlinedPrinter)
                 ->color('gray')
                 ->url(fn () => Filament::getPanel('admin')->route('print.history', ['patient' => $this->getRecord()]))
+                ->openUrlInNewTab(),
+            // Su boca en 3D para girarla y mostrársela: cada pieza con lo que tiene y, si le toca, su implante paso a paso.
+            Action::make('mouth3d')
+                ->label('Ver en 3D')
+                ->icon(Heroicon::OutlinedCube)
+                ->color('gray')
+                ->visible(fn () => $this->hasOdontogram ??= Odontogram::query()->where('patient_id', $patient->getKey())->exists())
+                ->url(fn () => Mouth3d::url($patient))
                 ->openUrlInNewTab(),
             // Con implantes colocados: su carné, para imprimir con el carné para la billetera o enviarlo por WhatsApp.
             Action::make('implantCard')

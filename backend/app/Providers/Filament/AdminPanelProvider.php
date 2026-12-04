@@ -32,6 +32,7 @@ use App\Http\Controllers\Backup\BackupFilesDownloadController;
 use App\Http\Controllers\Billing\PaymentReceiptController;
 use App\Http\Controllers\Clinical\ClinicalFileController;
 use App\Http\Controllers\Clinical\ImplantCardController;
+use App\Http\Controllers\Clinical\Mouth3dController;
 use App\Http\Controllers\Clinical\PrintController;
 use App\Http\Controllers\Reports\AgendaDayController;
 use App\Http\Controllers\Reports\CashClosingController;
@@ -273,6 +274,7 @@ class AdminPanelProvider extends PanelProvider
                 Route::get('imprimir/implantes/{patient}', [ImplantCardController::class, 'show'])->name('print.implants');
                 Route::post('imprimir/implantes/{patient}/whatsapp', [ImplantCardController::class, 'whatsapp'])->name('print.implants.whatsapp');
                 Route::get('mostrar/atencion/{consultation}', [PrintController::class, 'present'])->name('present.consultation');
+                Route::get('mostrar/boca/{patient}', [Mouth3dController::class, 'show'])->name('present.mouth');
                 Route::get('archivos/{file}', [ClinicalFileController::class, 'show'])->name('clinical-files.show');
                 Route::get('reportes/ingresos/imprimir', [EarningsExportController::class, 'print'])->name('reports.earnings.print');
                 Route::get('reportes/ingresos/excel', [EarningsExportController::class, 'excel'])->name('reports.earnings.excel');

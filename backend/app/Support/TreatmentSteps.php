@@ -137,7 +137,7 @@ final class TreatmentSteps
      * salen. Si se muestra durante la atención ($visit abierta), lo que se trabaja en ella es "hoy".
      *
      * @param  Collection<int, TreatmentPlanItem>  $items
-     * @return list<array{kind: string, title: string, where: string|null, steps: list<array{title: string, text: string}>, current: int, done: bool, badge: string}>
+     * @return list<array{kind: string, title: string, where: string|null, teeth: list<int>, steps: list<array{title: string, text: string}>, current: int, done: bool, badge: string}>
      */
     public static function journeys(Collection $items, ?Consultation $visit = null): array
     {
@@ -155,7 +155,7 @@ final class TreatmentSteps
     /**
      * @param  Collection<int, TreatmentPlanItem>  $items
      * @param  list<int>  $todayIds
-     * @return array{kind: string, title: string, where: string|null, steps: list<array{title: string, text: string}>, current: int, done: bool, badge: string}
+     * @return array{kind: string, title: string, where: string|null, teeth: list<int>, steps: list<array{title: string, text: string}>, current: int, done: bool, badge: string}
      */
     private static function journey(string $kind, Collection $items, array $todayIds): array
     {
@@ -170,6 +170,8 @@ final class TreatmentSteps
             'kind' => $kind,
             'title' => $items->first()->description,
             'where' => PatientWords::teeth($items->pluck('tooth')),
+            // Las piezas FDI del procedimiento, para abrirlo en 3D en la pieza que es.
+            'teeth' => $items->pluck('tooth')->map(fn (mixed $tooth) => trim((string) $tooth))->filter(fn (string $tooth) => Teeth::nameOf($tooth) !== null)->map(fn (string $tooth) => (int) $tooth)->unique()->values()->all(),
             'steps' => $steps,
             'current' => $current,
             'done' => $open->isEmpty(),

@@ -36,6 +36,29 @@ final class PatientWords
         'impactacion' => ['Un diente que quedó atrapado dentro del hueso, sin salir.', 'Puede empujar a los dientes vecinos o infectarse.', 'Le decimos si conviene retirarlo.'],
     ];
 
+    /** @var array<string, string> Lo que ya está tratado (en azul), en pocas palabras. */
+    private const TREATED = [
+        'restauracion' => 'Un relleno en buen estado.',
+        'sellante' => 'Un sellante que protege sus surcos.',
+        'tratamiento_pulpar' => 'Una endodoncia bien sellada.',
+        'corona' => 'Una corona (funda) en buen estado.',
+        'implante' => 'Un implante en buen estado.',
+        'ausente' => 'Aquí falta un diente.',
+        'erupcion' => 'Un diente que está saliendo.',
+        'protesis_fija' => 'Un puente en buen estado.',
+        'protesis_removible' => 'Una prótesis removible en buen estado.',
+        'protesis_total' => 'Una dentadura en buen estado.',
+        'ortodoncia_fija' => 'Brackets para ordenar sus dientes.',
+        'ortodoncia_removible' => 'Un aparato removible para ordenar sus dientes.',
+        'edentulo_total' => 'Aquí faltan todos los dientes.',
+    ];
+
+    /** Lo que ya está tratado o en buen estado, dicho en pocas palabras: "Un relleno en buen estado." */
+    public static function treated(string $code, string $name): string
+    {
+        return self::TREATED[$code] ?? $name.'.';
+    }
+
     /**
      * El hallazgo dicho en palabras del paciente: qué tiene, qué pasa si no se trata y qué haremos.
      *
