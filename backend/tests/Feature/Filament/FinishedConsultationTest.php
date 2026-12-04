@@ -100,7 +100,7 @@ class FinishedConsultationTest extends TestCase
         // El día en que se terminó, "Cobrar ahora" y "Agendar" están en las franjas: arriba no se repiten.
         $page = Livewire::test(ViewConsultation::class, ['record' => $consultation->getRouteKey()])
             ->assertSeeInOrder(['Cobro', 'Debe S/ 120.00', 'Cobrar ahora', 'Próxima cita', 'Agendar']);
-        $this->assertSame(['Reabrir para corregir', 'Laboratorio', 'Historia clínica'], $this->headerButtons($page));
+        $this->assertSame(['Reabrir para corregir', 'Documento', 'Laboratorio', 'Historia clínica'], $this->headerButtons($page));
 
         // "Cobrar ahora" sigue abriendo el cobro.
         $page->call('mountAction', 'collect')
@@ -111,7 +111,7 @@ class FinishedConsultationTest extends TestCase
         $this->travelTo(now()->addDays(2));
         $page = Livewire::test(ViewConsultation::class, ['record' => $consultation->getRouteKey()])
             ->assertDontSee('Cobrar ahora');
-        $this->assertSame(['Cobrar', 'Programar cita', 'Laboratorio', 'Historia clínica'], $this->headerButtons($page));
+        $this->assertSame(['Cobrar', 'Programar cita', 'Documento', 'Laboratorio', 'Historia clínica'], $this->headerButtons($page));
     }
 
     public function test_the_plan_goes_under_the_visit_when_the_side_is_narrow(): void

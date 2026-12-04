@@ -16,6 +16,7 @@ use App\Models\Consultation;
 use App\Models\Odontogram;
 use App\Models\OdontogramEntry;
 use App\Models\Patient;
+use App\Models\PatientDocument;
 use App\Models\Prescription;
 use App\Models\Setting;
 use App\Models\TreatmentPlan;
@@ -63,6 +64,24 @@ class PrintController extends Controller
                 ->implode('; '),
             'slogan' => Setting::get('clinic.slogan'),
             'items' => $prescription->items->map(fn ($item) => ['medication' => $item->medication, 'instructions' => $prescriptions->instructionsOf($item)]),
+        ]);
+    }
+
+    /** Un documento para el paciente (constancia, orden de imágenes, derivación o descanso), tal como se entregó. */
+    public function document(PatientDocument $document): View
+    {
+        abort_unless(auth()->user()->can('viewClinical', $document->patient), 403);
+
+        $document->load('patient.account', 'doctor');
+
+        return view('print.document', [
+            'document' => $document,
+            'type' => $document->type,
+            'data' => $document->data,
+            'patient' => $document->patient,
+            'doctor' => $document->doctor,
+            'phone' => filled($phone = data_get($document->patient, 'account.phone')) ? Phone::display($phone) : null,
+            'slogan' => Setting::get('clinic.slogan'),
         ]);
     }
 

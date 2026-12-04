@@ -127,6 +127,7 @@
                     <x-filament::dropdown.list.item icon="heroicon-o-arrow-down-tray" wire:click="save">Guardar ahora</x-filament::dropdown.list.item>
                     <x-filament::dropdown.list.item icon="heroicon-o-document-duplicate" wire:click="mountAction('template')">Usar plantilla</x-filament::dropdown.list.item>
                     <x-filament::dropdown.list.item icon="heroicon-o-pencil" wire:click="mountAction('signConsent')">Firmar consentimiento</x-filament::dropdown.list.item>
+                    <x-filament::dropdown.list.item icon="heroicon-o-document-text" wire:click="mountAction('patientDocument')">Documento para el paciente</x-filament::dropdown.list.item>
                     @if ($historyUrl)
                         <x-filament::dropdown.list.item icon="heroicon-o-folder-open" tag="a" :href="$historyUrl" target="_blank">Historia clínica</x-filament::dropdown.list.item>
                     @endif

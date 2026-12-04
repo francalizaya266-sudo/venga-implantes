@@ -267,6 +267,7 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authenticatedRoutes(function () {
                 Route::get('imprimir/receta/{prescription}', [PrintController::class, 'prescription'])->name('print.prescription');
+                Route::get('imprimir/documento/{document}', [PrintController::class, 'document'])->name('print.document');
                 Route::get('imprimir/plan/{plan}', [PrintController::class, 'plan'])->name('print.plan');
                 Route::post('imprimir/plan/{plan}/entregado', [PrintController::class, 'planDelivered'])->name('print.plan.delivered');
                 Route::get('imprimir/consentimiento/{consent}', [PrintController::class, 'consent'])->name('print.consent');

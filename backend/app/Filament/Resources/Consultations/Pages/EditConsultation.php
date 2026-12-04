@@ -6,6 +6,7 @@ use App\Enums\DiagnosisType;
 use App\Enums\VisitType;
 use App\Exceptions\ClinicalException;
 use App\Filament\Actions\EditMedicalBackgroundAction;
+use App\Filament\Actions\PatientDocumentAction;
 use App\Filament\Actions\SendToLabAction;
 use App\Filament\Actions\SignConsentAction;
 use App\Filament\Resources\Consultations\ConsultationResource;
@@ -165,6 +166,12 @@ class EditConsultation extends EditRecord
     {
         return SignConsentAction::make(fn () => $this->getConsultation()->patient, fn () => $this->getConsultation()->appointment?->treatment)
             ->label('Consentimiento');
+    }
+
+    /** Constancia, orden de radiografía o tomografía, derivación o descanso médico, llenos con sus datos. */
+    public function patientDocumentAction(): Action
+    {
+        return PatientDocumentAction::make(fn () => $this->getConsultation());
     }
 
     /** Lo que sale al laboratorio en esta atención (la corona, la prótesis): se anota sin salir de ella. */
