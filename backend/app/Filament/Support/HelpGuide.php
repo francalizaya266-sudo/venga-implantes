@@ -155,6 +155,10 @@ final class HelpGuide
                     'answer' => 'En la atención de la cirugía, arriba, está la lista de la cirugía: el consentimiento, la tomografía, la medicación previa y el implante a usar. Marca cada punto con un toque. Ya terminada la atención, toca «Informe de la cirugía» para imprimir la hoja con todo.',
                 ],
                 [
+                    'question' => '¿Dónde dejo la tomografía?',
+                    'answer' => 'No hace falta subirla: el centro de imágenes da un enlace para verla. En la historia, «Radiografías y fotos» › «Enlace de tomografía», pégalo. Queda a un toque, sin ocupar espacio, y en la lista de la cirugía sale «Abrir la tomografía».',
+                ],
+                [
                     'question' => '¿Cómo termino la atención?',
                     'answer' => 'Toca «Terminar atención». Arriba te queda lo que sigue: su presupuesto para que lo acepte, el aviso a recepción para que cobre y la fecha de su próxima sesión.',
                     'video' => 'doctor',

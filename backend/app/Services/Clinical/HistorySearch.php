@@ -294,7 +294,7 @@ final class HistorySearch
             ...$this->plans($patient),
             ...ClinicalFile::query()->where('patient_id', $patient->getKey())->get()->map(fn (ClinicalFile $file) => self::entry(
                 kind: $file->type->getLabel(),
-                icon: 'heroicon-o-photo',
+                icon: $file->isLink() ? 'heroicon-o-link' : 'heroicon-o-photo',
                 date: $file->taken_at ?? $file->created_at,
                 title: (string) ($file->title ?: $file->type->getLabel()),
                 fields: ['Título' => $file->title],

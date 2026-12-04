@@ -11,6 +11,7 @@ use App\Enums\VisitType;
 use App\Exceptions\ClinicalException;
 use App\Filament\Actions\IncludeInPackageAction;
 use App\Filament\Actions\SendWhatsAppAction;
+use App\Filament\Actions\TomographyLinkAction;
 use App\Filament\Actions\UploadClinicalFilesAction;
 use App\Filament\Forms\QuickTextarea;
 use App\Filament\Resources\Consultations\ConsultationResource;
@@ -33,6 +34,7 @@ use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Services\Billing\BillingService;
+use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\ConsentService;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\ImplantSurgery;
@@ -209,6 +211,9 @@ class ConsultationForm
                     ->headerActions([
                         UploadClinicalFilesAction::make(fn (Consultation $record) => $record->patient, fn (Consultation $record) => $record)
                             ->label('Subir')
+                            ->link()
+                            ->visible(fn (?Consultation $record) => $record && auth()->user()->can('update', $record)),
+                        TomographyLinkAction::make(fn (Consultation $record) => $record->patient, fn (Consultation $record) => $record, 'addTomographyLink')
                             ->link()
                             ->visible(fn (?Consultation $record) => $record && auth()->user()->can('update', $record)),
                     ])
@@ -492,6 +497,8 @@ class ConsultationForm
                     ->viewData(fn (?Consultation $record, $livewire) => [
                         'checks' => $record ? ImplantSurgery::checklist($record, self::detailsOnScreen($livewire)) : [],
                         'marks' => ImplantSurgery::MARKS,
+                        // La tomografía a un toque, si en la historia está su enlace.
+                        'tomography' => $record ? app(ClinicalFileService::class)->latestTomography($record->patient_id) : null,
                     ]),
             ]);
     }

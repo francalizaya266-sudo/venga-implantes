@@ -11,11 +11,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Radiografía, foto clínica o documento adjunto (disco privado).
+ * Radiografía, foto clínica o documento adjunto (disco privado), o el enlace de una tomografía: la guarda el centro de
+ * imágenes y en la historia queda solo su enlace, sin archivo.
  *
  * @property ClinicalFileType $type
  */
-#[Fillable(['patient_id', 'consultation_id', 'type', 'title', 'disk', 'path', 'mime_type', 'size_bytes', 'taken_at', 'uploaded_by_user_id'])]
+#[Fillable(['patient_id', 'consultation_id', 'type', 'title', 'disk', 'path', 'link', 'mime_type', 'size_bytes', 'taken_at', 'uploaded_by_user_id'])]
 class ClinicalFile extends Model
 {
     use Auditable, SoftDeletes;
@@ -48,9 +49,22 @@ class ClinicalFile extends Model
         return str_starts_with((string) $this->mime_type, 'image/');
     }
 
-    /** Dirección dentro del panel: solo la abre quien puede ver la historia del paciente. */
+    /** Es el enlace de una tomografía: se ve en la página del centro de imágenes, no hay archivo en el disco. */
+    public function isLink(): bool
+    {
+        return $this->link !== null;
+    }
+
+    /**
+     * Dirección para abrirlo: dentro del panel, donde solo lo abre quien puede ver la historia del paciente, o la del
+     * centro de imágenes si es un enlace.
+     */
     public function url(bool $thumbnail = false): string
     {
+        if ($this->link !== null) {
+            return $this->link;
+        }
+
         return Filament::getPanel('admin')->route('clinical-files.show', ['file' => $this, 'mini' => $thumbnail ? 1 : null]);
     }
 }

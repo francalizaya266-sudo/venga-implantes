@@ -2,7 +2,8 @@
     La lista de la cirugía del implante, en Atender: un renglón por punto, con su marca redonda a la izquierda. El
     consentimiento y el implante los sabe el sistema (con el botón para firmarlo o el enlace para anotarlo); la
     tomografía se marca tocando el renglón entero y la medicación previa con sus dos botones. Cada toque se guarda en el
-    momento (markSurgeryCheck).
+    momento (markSurgeryCheck). Si en la historia está el enlace de la tomografía, se abre desde su renglón; si no, ahí
+    mismo se agrega.
 --}}
 @php
     $ready = collect($checks)->where('done', true)->count();
@@ -55,6 +56,14 @@
                 @elseif ($check['key'] === 'consent' && ! $check['done'] && ! $check['manual'])
                     <div class="sc-actions">
                         <x-filament::button size="sm" color="warning" wire:click="mountAction('signConsent')">Firmar ahora</x-filament::button>
+                    </div>
+                @elseif ($check['key'] === 'tomography')
+                    <div class="sc-actions">
+                        @if ($tomography)
+                            <a class="sc-link is-plain" href="{{ $tomography->url() }}" target="_blank" rel="noopener noreferrer">Abrir la tomografía{{ $tomography->taken_at ? ' del '.$tomography->taken_at->format('d/m/Y') : '' }}</a>
+                        @else
+                            <button type="button" class="sc-link is-plain" wire:click="mountAction('tomographyLink')">Agregar su enlace</button>
+                        @endif
                     </div>
                 @elseif ($check['key'] === 'implant' && ! $check['done'])
                     <div class="sc-actions">

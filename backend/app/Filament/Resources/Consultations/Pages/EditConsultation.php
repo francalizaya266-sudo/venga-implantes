@@ -10,6 +10,7 @@ use App\Filament\Actions\HistorySearchAction;
 use App\Filament\Actions\PatientDocumentAction;
 use App\Filament\Actions\SendToLabAction;
 use App\Filament\Actions\SignConsentAction;
+use App\Filament\Actions\TomographyLinkAction;
 use App\Filament\Resources\Consultations\ConsultationResource;
 use App\Filament\Resources\Consultations\Schemas\ConsultationForm;
 use App\Filament\Resources\Consultations\Schemas\SuppliesUsedField;
@@ -169,6 +170,12 @@ class EditConsultation extends EditRecord
     {
         return SignConsentAction::make(fn () => $this->getConsultation()->patient, fn () => $this->getConsultation()->appointment?->treatment)
             ->label('Consentimiento');
+    }
+
+    /** El enlace de la tomografía, desde su renglón en la lista de la cirugía: queda en la historia y unido a la atención. */
+    public function tomographyLinkAction(): Action
+    {
+        return TomographyLinkAction::make(fn () => $this->getConsultation()->patient, fn () => $this->getConsultation());
     }
 
     /** Constancia, orden de radiografía o tomografía, derivación o descanso médico, llenos con sus datos. */

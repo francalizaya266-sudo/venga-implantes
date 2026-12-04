@@ -19,6 +19,7 @@ use App\Models\Treatment;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
 use App\Models\User;
+use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\PrescriptionService;
@@ -147,6 +148,30 @@ class ImplantSurgeryTest extends TestCase
         ImplantSurgery::mark($surgery->fresh(), 'tomography', 'reviewed', $case['doctor']->user);
 
         $this->assertNull($surgery->fresh()->surgery_checklist);
+    }
+
+    public function test_the_tomography_row_opens_the_latest_link_and_without_one_it_is_added_right_there(): void
+    {
+        $case = $this->implantCase();
+        $surgery = $this->attend($case, '2026-11-02 09:00');
+        $this->actingAs($case['doctor']->user);
+        $files = app(ClinicalFileService::class);
+
+        Livewire::test(EditConsultation::class, ['record' => $surgery->getRouteKey()])
+            ->assertSee('Agregar su enlace')
+            ->assertDontSee('Abrir la tomografía')
+            ->callAction('tomographyLink', data: ['link' => 'https://visor.imagenes.example/estudio/nueva', 'taken_at' => '2026-10-28'])
+            ->assertHasNoActionErrors()
+            ->assertSee('Abrir la tomografía del 28/10/2026')
+            ->assertSeeHtml('href="https://visor.imagenes.example/estudio/nueva"');
+
+        // La de hace un año queda en la historia, pero la que se abre es la última.
+        $files->storeLink($case['patient'], 'https://visor.imagenes.example/estudio/vieja', $case['doctor']->user, takenAt: now()->subYear());
+
+        Livewire::test(EditConsultation::class, ['record' => $surgery->getRouteKey()])
+            ->assertSeeHtml('href="https://visor.imagenes.example/estudio/nueva"')
+            ->assertDontSeeHtml('href="https://visor.imagenes.example/estudio/vieja"');
+        $this->assertSame($surgery->id, $files->latestTomography($case['patient']->id)?->consultation_id);
     }
 
     public function test_the_consent_comes_from_its_signature_and_without_a_consent_text_it_is_marked_by_hand(): void

@@ -943,6 +943,8 @@ button.sc-main:focus-visible, .sc-choice:focus-visible, .sc-link:focus-visible {
 .sc-choice { min-height: 2.25rem; padding: .25rem .75rem; border-radius: .5rem; font-size: .8125rem; font-weight: 600; color: var(--gray-700); cursor: pointer; }
 .sc-choice[aria-pressed="true"] { background: var(--success-600); color: #fff; }
 .sc-link { font-size: .8125rem; font-weight: 600; color: var(--warning-800); text-decoration: underline; text-underline-offset: 2px; }
+/* Lo que no falta, solo está a mano (abrir la tomografía, agregar su enlace): en el color del panel. */
+.sc-link.is-plain { color: var(--primary-700); cursor: pointer; }
 .sc-status { margin: .75rem 0 0; font-size: .8125rem; color: var(--gray-600); }
 .sc-status.is-ready { font-weight: 600; color: var(--success-700); }
 /* En el celular, «La tomó», «Firmar ahora» o el enlace bajan a su propia línea, alineados con el texto. */
@@ -970,6 +972,7 @@ button.sc-main:focus-visible, .sc-choice:focus-visible, .sc-link:focus-visible {
 .dark .sc-choices { background: rgb(255 255 255 / .05); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
 .dark .sc-choice { color: var(--gray-300); }
 .dark .sc-link { color: var(--warning-300); }
+.dark .sc-link.is-plain { color: var(--primary-300); }
 .dark .sc-status { color: var(--gray-400); }
 .dark .sc-status.is-ready { color: var(--success-300); }
 @media (hover: hover) {

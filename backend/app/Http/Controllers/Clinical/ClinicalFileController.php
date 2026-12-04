@@ -15,6 +15,8 @@ class ClinicalFileController extends Controller
     public function show(Request $request, ClinicalFile $file, ClinicalFileService $files): StreamedResponse
     {
         abort_unless(auth()->user()->can('view', $file), 403);
+        // El enlace de una tomografía no tiene archivo aquí: se abre en la página del centro de imágenes.
+        abort_if($file->path === null, 404);
 
         $path = $request->boolean('mini') ? ($files->thumbnailPath($file) ?? $file->path) : $file->path;
 

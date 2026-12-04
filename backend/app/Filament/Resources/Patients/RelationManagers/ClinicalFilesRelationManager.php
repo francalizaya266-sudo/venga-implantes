@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Patients\RelationManagers;
 
 use App\Enums\ClinicalFileType;
+use App\Filament\Actions\TomographyLinkAction;
 use App\Filament\Actions\UploadClinicalFilesAction;
 use App\Models\ClinicalFile;
 use App\Models\Patient;
@@ -23,7 +24,10 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
-/** Radiografías, fotos y documentos del paciente, en cuadrícula. Se abren en tamaño completo con un toque. */
+/**
+ * Radiografías, fotos y documentos del paciente, en cuadrícula. Se abren en tamaño completo con un toque; la tomografía,
+ * con el enlace del centro de imágenes.
+ */
 class ClinicalFilesRelationManager extends RelationManager
 {
     protected static string $relationship = 'clinicalFiles';
@@ -53,6 +57,13 @@ class ClinicalFilesRelationManager extends RelationManager
     {
         return $schema->components([
             TextInput::make('title')->label('Descripción')->maxLength(255),
+            TextInput::make('link')
+                ->label('Enlace')
+                ->url()
+                ->rule('url:http,https')
+                ->maxLength(2048)
+                ->required()
+                ->visible(fn (?ClinicalFile $record) => $record?->isLink() ?? false),
             Select::make('type')->label('Tipo')->options(ClinicalFileType::class)->required(),
             DatePicker::make('taken_at')->label('Fecha')->maxDate(today())->required(),
         ]);
@@ -79,7 +90,11 @@ class ClinicalFilesRelationManager extends RelationManager
                         ->extraImgAttributes(fn (ClinicalFile $record) => ['alt' => $record->title, 'loading' => 'lazy', 'style' => 'object-fit: cover; width: 100%; border-radius: .5rem; background: #0f172a']),
                     TextColumn::make('title')
                         ->weight('bold')
-                        ->icon(fn (ClinicalFile $record) => $record->isImage() ? null : Heroicon::OutlinedDocumentText)
+                        ->icon(fn (ClinicalFile $record) => match (true) {
+                            $record->isLink() => Heroicon::OutlinedLink,
+                            $record->isImage() => null,
+                            default => Heroicon::OutlinedDocumentText,
+                        })
                         ->limit(40),
                     TextColumn::make('type')
                         ->badge()
@@ -97,6 +112,9 @@ class ClinicalFilesRelationManager extends RelationManager
             ->headerActions([
                 UploadClinicalFilesAction::make(fn () => $patient)
                     ->visible(fn () => auth()->user()->can('updateClinical', $patient)),
+                TomographyLinkAction::make(fn () => $patient)
+                    ->color('gray')
+                    ->visible(fn () => auth()->user()->can('updateClinical', $patient)),
             ])
             ->recordActions([
                 EditAction::make()->iconButton(),
@@ -108,6 +126,6 @@ class ClinicalFilesRelationManager extends RelationManager
                     ->modalSubmitActionLabel('Quitar'),
             ])
             ->emptyStateHeading('Sin radiografías ni fotos')
-            ->emptyStateDescription('Súbelas desde aquí o desde la atención. Se guardan comprimidas.');
+            ->emptyStateDescription('Súbelas desde aquí o desde la atención. Se guardan comprimidas. De la tomografía basta con el enlace del centro de imágenes.');
     }
 }
