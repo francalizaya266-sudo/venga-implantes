@@ -72,6 +72,12 @@ class Agenda extends Page
     /** Píxeles por minuto en la grilla. */
     public const SCALE = 1.4;
 
+    /**
+     * En la semana las columnas son angostas y el nombre del paciente va en dos líneas en vez de cortarse: cada hora es
+     * más alta, para que en una cita de media hora entren el nombre entero, la hora y el tratamiento.
+     */
+    public const WEEK_SCALE = 1.9;
+
     protected string $view = 'filament.pages.agenda';
 
     protected static ?string $title = 'Agenda';
@@ -733,7 +739,7 @@ class Agenda extends Page
             'columns' => $columns,
             'from' => $from,
             'to' => $to,
-            'scale' => self::SCALE,
+            'scale' => $this->mode === 'week' ? self::WEEK_SCALE : self::SCALE,
             'hours' => range(intdiv($from, 60), intdiv($to - 1, 60)),
             'doctors' => $this->managesAll() ? $this->doctors()->mapWithKeys(fn (Doctor $doctor) => [$doctor->getKey() => $doctor->name.($doctor->is_active ? '' : ' (ya no atiende)')]) : collect(),
             'wholeClinic' => $this->wholeClinic(),

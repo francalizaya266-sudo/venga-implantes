@@ -477,6 +477,31 @@ class AgendaCalendarTest extends TestCase
             ->assertSee('10:00 · Pendiente · '.$treatment->name);
     }
 
+    public function test_the_week_has_taller_hours_so_names_fit_whole_in_its_narrow_columns(): void
+    {
+        $this->freezeMonday();
+        $treatment = Treatment::factory()->create(['duration_minutes' => 60]);
+        $doctor = $this->doctorOffering($treatment);
+        Appointment::factory()->for($doctor)->for($treatment)->for(Patient::factory()->state(['first_name' => 'Benjamín']))->at('2026-11-02 10:00', 15)->create();
+        Appointment::factory()->for($doctor)->for($treatment)->for(Patient::factory()->state(['first_name' => 'Rosa']))->at('2026-11-02 11:00', 60)->create();
+
+        $this->actingAs(User::factory()->reception()->create());
+
+        $day = Livewire::test(Agenda::class)->html();
+        $this->assertStringContainsString('data-scale="'.Agenda::SCALE.'"', $day);
+
+        // En la semana cada hora mide más: en la columna angosta el nombre baja a una segunda línea y no se corta.
+        $week = Livewire::test(Agenda::class, ['mode' => 'week', 'doctor' => $doctor->id])->html();
+        $this->assertStringContainsString('data-scale="'.Agenda::WEEK_SCALE.'"', $week);
+        $this->assertStringContainsString('--hour: '.(60 * Agenda::WEEK_SCALE).'px', $week);
+
+        // La de un cuarto de hora tiene alto para una sola línea; en la de una hora también el tratamiento baja a dos.
+        $this->assertMatchesRegularExpression('/class="agenda-appt [^"]*fits-one-line[^"]*"[^>]*>\s*<span class="appt-lines">\s*<b>Benjamín/s', $week);
+        $this->assertMatchesRegularExpression('/class="agenda-appt [^"]*is-tall[^"]*"[^>]*>\s*<span class="appt-lines">\s*<b>Rosa/s', $week);
+        $this->assertSame(1, substr_count($week, 'fits-one-line'));
+        $this->assertSame(1, substr_count($week, 'is-tall'));
+    }
+
     public function test_new_appointment_from_the_header_comes_with_the_day_being_viewed(): void
     {
         $this->freezeMonday();

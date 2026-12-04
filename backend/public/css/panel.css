@@ -291,6 +291,7 @@
     font-size: .8125rem; line-height: 1.3; text-decoration: none; cursor: pointer;
     transition: box-shadow 160ms ease, transform 160ms var(--ag-ease);
     animation: agenda-in 240ms var(--ag-ease) backwards;
+    container: appt / inline-size;
 }
 .agenda-appt::before { content: ""; position: absolute; left: .3125rem; top: .3125rem; bottom: .3125rem; width: .1875rem; border-radius: 9999px; background: var(--c-accent); }
 .agenda-appt b { display: block; font-weight: 600; letter-spacing: -.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -387,6 +388,23 @@
 /* En modo oscuro, el rojo y el ámbar claros, como la espera larga. */
 .dark .agenda-appt .appt-alert-mark { color: var(--danger-300); }
 .dark .agenda-appt .appt-alert-mark.is-caution { color: var(--warning-300); }
+.agenda-appt .appt-lines { display: block; }
+/*
+ * En una tarjeta angosta (la semana, varios doctores o citas lado a lado) el nombre no se corta: baja a una segunda
+ * línea. Debajo van la hora con el tratamiento y el estado, solo si entran enteros: las líneas van en columna y la que
+ * no cabe pasa a una segunda columna que queda fuera de la tarjeta. Así nunca se ve media línea, sea el nombre de una
+ * o de dos líneas. En una cita larga (is-tall, desde unos 85 px) el tratamiento también baja a una segunda línea.
+ * El celular queda en el globo al pasar el mouse y al abrirla.
+ */
+@container appt (max-width: 11rem) {
+    .agenda-appt .appt-lines { display: flex; flex-flow: column wrap; align-content: flex-start; height: 100%; overflow: hidden; }
+    .agenda-appt .appt-lines > * { flex: none; width: 100%; }
+    .agenda-appt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: break-word; line-height: 1.15; }
+    .agenda-appt.fits-one-line b { -webkit-line-clamp: 1; }
+    .agenda-appt small { line-height: 1.25; }
+    .agenda-appt.is-tall small:first-of-type { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+    .agenda-appt .appt-phone { display: none; }
+}
 @container (max-width: 12rem) {
     .agenda-appt .tag { display: none; }
     .agenda-appt .appt-alert-mark { display: inline; }
