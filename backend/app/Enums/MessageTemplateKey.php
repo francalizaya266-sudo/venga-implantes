@@ -14,6 +14,7 @@ enum MessageTemplateKey: string implements HasLabel
     case FamilyReminder = 'family_reminder';
     case Rescheduled = 'appointment_rescheduled';
     case Cancelled = 'appointment_cancelled';
+    case DayClosed = 'day_closed';
     case RescheduleApproved = 'reschedule_approved';
     case RescheduleRejected = 'reschedule_rejected';
     case AccessLink = 'access_link';
@@ -52,6 +53,16 @@ enum MessageTemplateKey: string implements HasLabel
     ];
 
     /**
+     * Avisos que dejan sin valor lo que se le dijo de la fecha: el nuevo reemplaza a los que todavía decían el horario
+     * anterior (la confirmación, el recordatorio, otro cambio). Los de un cambio de horario y el que le pide elegir
+     * otro porque ese día no se atiende.
+     */
+    public const REPLACE_THE_DATE = [
+        ...self::CHANGE_NOTICES,
+        self::DayClosed,
+    ];
+
+    /**
      * Avisos que también pueden salir en la pantalla del celular del paciente (y solo ahí, si así lo eligió): los de
      * sus citas y sus cuotas. Los enlaces para entrar, las recetas, los planes y lo que pide una respuesta siguen por
      * WhatsApp.
@@ -79,6 +90,7 @@ enum MessageTemplateKey: string implements HasLabel
         self::RescheduleApproved,
         self::RescheduleRejected,
         self::Aftercare,
+        self::DayClosed,
     ];
 
     /** Los datos de la cita que cualquiera de esos avisos puede llevar, aunque su texto original no los use. */
@@ -118,6 +130,7 @@ enum MessageTemplateKey: string implements HasLabel
         'promocion' => 'el nombre de la promoción y lo que ofrece',
         'pagina' => 'el enlace a la página de la promoción',
         'que_paso' => '"No pudimos verte en tu cita de…" si faltó, o "Se canceló tu cita de…" si se canceló',
+        'motivo' => 'por qué no se atiende, como "El Dr. Vega no podrá atender el lunes 7 de diciembre." Se escribe al avisar',
         'cobrado' => 'lo cobrado en el día, por medio de pago',
         'arqueo' => 'cómo salió el arqueo de caja',
         'cerro' => 'quién cerró la caja',
@@ -148,6 +161,7 @@ enum MessageTemplateKey: string implements HasLabel
             self::FamilyReminder => 'Recordatorio de la familia',
             self::Rescheduled => 'Cambio de horario',
             self::Cancelled => 'Cita cancelada por el consultorio',
+            self::DayClosed => 'Elegir otro horario: ese día no se atiende',
             self::RescheduleApproved => 'Solicitud de cambio aprobada',
             self::RescheduleRejected => 'Solicitud de cambio no aprobada',
             self::AccessLink => 'Enlace de acceso a Mi cuenta',
@@ -201,6 +215,7 @@ enum MessageTemplateKey: string implements HasLabel
                 'enlace' => 'su enlace personal para entrar a Mi cuenta, donde confirma cada cita',
                 'indicaciones' => 'lo que cada tratamiento tiene escrito en "Antes de venir", con el nombre de quien va. Si ninguno tiene, no pone nada',
             ],
+            self::DayClosed => ['enlace' => 'su enlace personal, que abre directo «Cambiar el horario» de esa cita'],
             self::TreatmentPlan, self::PlanFollowUp => ['enlace' => 'su enlace personal para ver el presupuesto en su celular, con sus opciones si tiene. Así sabes si lo abrió'],
             self::WaitlistOffer => [
                 'fecha' => 'el día del horario que se liberó',
@@ -233,6 +248,8 @@ enum MessageTemplateKey: string implements HasLabel
             self::FamilyReminder => "Hola, te recordamos las citas de {pacientes} {cuando} en {consultorio}:\n{citas}\n{donde}\n{indicaciones}\n\nConfirma cada cita aquí:\n{enlace}",
             self::Rescheduled => "Hola {nombre}, tu cita de {tratamiento} cambió al {fecha} a las {hora} con {doctor}.\n\nConfirma el nuevo horario aquí:\n{enlace}",
             self::Cancelled => 'Hola {nombre}, lamentamos avisarte que tu cita del {fecha} a las {hora} fue cancelada. Escríbenos y te ayudamos a elegir otro horario.',
+            // El consultorio cerró ese horario (bloqueo): el enlace abre directo "Cambiar el horario" (DayClosed).
+            self::DayClosed => "Hola {nombre}, te escribimos de {consultorio}. {motivo}\nPor eso tenemos que cambiar tu cita de {tratamiento} del {fecha} a las {hora}. Elige el horario que te quede mejor aquí, con un toque:\n{enlace}\n\nDisculpa las molestias.",
             self::RescheduleApproved => "Hola {nombre}, aprobamos tu cambio. Tu cita de {tratamiento} ahora es el {fecha} a las {hora} con {doctor}.\n\nDetalles aquí:\n{enlace}",
             self::RescheduleRejected => 'Hola {nombre}, no pudimos mover tu cita a los horarios que propusiste. Tu cita sigue el {fecha} a las {hora}. Escríbenos y buscamos otra opción.',
             self::AccessLink => "Hola, este es tu enlace para entrar a Mi cuenta en {consultorio}:\n{enlace}\n\nNo lo compartas con nadie.",

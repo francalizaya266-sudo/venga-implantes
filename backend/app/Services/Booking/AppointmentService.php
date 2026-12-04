@@ -1089,6 +1089,8 @@ class AppointmentService
                 $this->outbox->discardPending($appointment, MessageTemplateKey::Reminder);
             }
 
+            // Ya tiene otro horario: el aviso que le pedía elegir uno (ese día no se atendía) ya no sirve.
+            $this->outbox->discardPending($appointment, MessageTemplateKey::DayClosed);
             $this->outbox->rebuildPending($appointment);
 
             // El enlace sigue sirviendo para el nuevo horario.

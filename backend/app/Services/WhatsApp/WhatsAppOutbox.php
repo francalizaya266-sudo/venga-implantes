@@ -49,9 +49,10 @@ class WhatsAppOutbox
             return null; // paciente sin celular registrado
         }
 
-        // Un solo aviso pendiente por tipo y cita (si la mueven dos veces, vale el último). El de un cambio de horario
-        // reemplaza además a los que todavía decían el horario anterior: la confirmación, el recordatorio, otro cambio.
-        $this->discardPending($appointment, in_array($key, MessageTemplateKey::CHANGE_NOTICES, true) ? MessageTemplateKey::TELLS_THE_DATE : $key);
+        // Un solo aviso pendiente por tipo y cita (si la mueven dos veces, vale el último). El de un cambio de horario, o
+        // el que pide elegir otro porque ese día no se atiende, reemplaza además a los que todavía decían el horario
+        // anterior: la confirmación, el recordatorio, otro cambio.
+        $this->discardPending($appointment, in_array($key, MessageTemplateKey::REPLACE_THE_DATE, true) ? [...MessageTemplateKey::TELLS_THE_DATE, $key] : $key);
 
         // Los recordatorios de una familia con varias citas ese día salen juntos, en un solo mensaje (sentTogether()).
         $message->fill(['due_at' => $dueAt, 'family_key' => $key === MessageTemplateKey::Reminder ? $this->familyKey($appointment) : null])->save();
@@ -331,8 +332,9 @@ class WhatsAppOutbox
             return $this->links->issueForPlan($account, $plan, $by);
         }
 
+        // El que pide elegir otro horario abre directo "Cambiar el horario" de su cita.
         return $message->appointment && ! $key->opensMyAccount()
-            ? $this->links->issue($message->account, MagicLinkPurpose::Appointment, $message->appointment, $by)
+            ? $this->links->issue($message->account, MagicLinkPurpose::Appointment, $message->appointment, $by, toChangeTime: $key === MessageTemplateKey::DayClosed)
             : $this->links->issue($message->account, MagicLinkPurpose::Access, null, $by);
     }
 

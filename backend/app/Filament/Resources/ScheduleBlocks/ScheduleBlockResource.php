@@ -271,6 +271,7 @@ class ScheduleBlockResource extends Resource
                     ->visible(fn () => auth()->user()->managesAllAgendas()),
             ])
             ->recordActions([
+                ScheduleBlockActions::notifyPatients(),
                 EditAction::make()
                     ->mutateRecordDataUsing(fn (array $data, ScheduleBlock $record) => self::formState($record) + $data)
                     ->mutateDataUsing(fn (array $data) => ManageScheduleBlocks::forOwnAgenda(self::toAttributes($data)))

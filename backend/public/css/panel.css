@@ -910,6 +910,13 @@ button.agenda-slot:focus-visible { outline: 2px solid var(--primary-600); outlin
 .consult-charge-total > div:last-child { padding-right: .75rem; font-variant-numeric: tabular-nums; }
 /* Lo que hay que revisar antes de empezar (anticoagulantes, embarazo…): una idea por renglón. */
 .consult-risks { margin: .25rem 0 0; padding-left: 1.1rem; list-style: disc; display: grid; gap: .3rem; }
+/* «Avisar a los pacientes» de un bloqueo: una cita por renglón, y entre paréntesis si ya se le pidió o no tiene celular. */
+.block-notices { margin: 0; padding-left: 1.1rem; list-style: disc; display: grid; gap: .35rem; font-size: .875rem; color: var(--gray-700); }
+.block-notices small { font-size: .8125rem; color: var(--gray-500); }
+.block-notices small.is-warning { color: var(--warning-700); font-weight: 600; }
+.dark .block-notices { color: var(--gray-300); }
+.dark .block-notices small { color: var(--gray-400); }
+.dark .block-notices small.is-warning { color: var(--warning-400); }
 /*
  * La lista de la cirugía del implante: un renglón por punto, con su marca redonda a la izquierda. Verde lo listo; ámbar
  * lo que falta y no se marca aquí (firmar el consentimiento, anotar el implante); gris lo que se marca de un toque.

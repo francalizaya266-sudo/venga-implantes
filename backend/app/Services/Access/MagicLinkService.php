@@ -17,8 +17,11 @@ use Illuminate\Support\Str;
  */
 class MagicLinkService
 {
-    /** Devuelve la URL completa; el token en claro no se guarda en ningún lado. */
-    public function issue(Account $account, MagicLinkPurpose $purpose, ?Appointment $appointment = null, ?User $by = null): string
+    /**
+     * Devuelve la URL completa; el token en claro no se guarda en ningún lado. Con $toChangeTime, el enlace de la cita
+     * abre directo "Cambiar el horario" (cuando el consultorio le pide elegir otro).
+     */
+    public function issue(Account $account, MagicLinkPurpose $purpose, ?Appointment $appointment = null, ?User $by = null, bool $toChangeTime = false): string
     {
         $token = Str::random(32);
 
@@ -36,7 +39,7 @@ class MagicLinkService
             'created_by_user_id' => $by?->getKey(),
         ]);
 
-        return route('patient.link', ['token' => $token]);
+        return route($toChangeTime ? 'patient.link.change' : 'patient.link', ['token' => $token]);
     }
 
     /**

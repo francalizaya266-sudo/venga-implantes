@@ -58,13 +58,31 @@ class ScheduleBlockClashTest extends TestCase
 
         $notice = $this->shownNotifications()->firstWhere('title', 'Hay 2 citas en ese horario');
         $this->assertSame(
-            'Lucía Prueba (mar. 10, 10:00), Bruno Prueba (mar. 10, 16:00). El bloqueo no las mueve: cámbialas de horario para avisar a los pacientes.',
+            'Lucía Prueba (mar. 10, 10:00), Bruno Prueba (mar. 10, 16:00). El bloqueo no las mueve: avisa a los pacientes para que cada uno elija otro horario, o cámbialas tú.',
             $notice['body'],
         );
         $this->assertSame(
-            [['label' => 'Ver esas citas', 'url' => ManageScheduleBlocks::appointmentsInsideUrl()]],
+            [
+                ['label' => 'Avisar a los pacientes', 'url' => ManageScheduleBlocks::notifyPatientsUrl(ScheduleBlock::query()->sole())],
+                ['label' => 'Ver esas citas', 'url' => ManageScheduleBlocks::appointmentsInsideUrl()],
+            ],
             array_map(fn (array $action) => ['label' => $action['label'], 'url' => $action['url']], $notice['actions']),
         );
+    }
+
+    public function test_with_appointments_inside_several_blocks_the_warning_leads_to_the_list_of_blocks(): void
+    {
+        $this->visit('Lucía', '2026-11-05 16:00');
+        $this->visit('Bruno', '2026-11-12 16:00');
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ManageScheduleBlocks::class)
+            ->callAction('create', ['doctor_id' => $this->doctor->id, 'type' => 'course', 'all_day' => false, 'starts_at' => '2026-11-05 15:00', 'ends_at' => '2026-11-05 19:00', 'repeat_weeks' => 3])
+            ->assertHasNoFormErrors();
+
+        // Cada semana es un bloqueo: en la lista, cada uno con citas tiene su "Avisar a los pacientes".
+        $notice = $this->shownNotifications()->firstWhere('title', 'Hay 2 citas en ese horario');
+        $this->assertSame(['Avisar a los pacientes', ManageScheduleBlocks::getUrl()], [$notice['actions'][0]['label'], $notice['actions'][0]['url']]);
     }
 
     public function test_a_long_list_of_appointments_inside_is_cut_after_three_names(): void

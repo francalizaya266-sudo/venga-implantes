@@ -77,11 +77,13 @@ class AppointmentReminders
 
     /**
      * Deja en Avisos el recordatorio de las citas a las que ya les toca. Los de una familia con varias citas ese día
-     * salen juntos, en un solo mensaje que abre el de la primera cita. Devuelve cuántos preparó.
+     * salen juntos, en un solo mensaje que abre el de la primera cita. La que quedó dentro de un bloqueo no lleva
+     * recordatorio: se le pide elegir otro horario («Avisar a los pacientes» del bloqueo). Devuelve cuántos preparó.
      */
     public function prepareReminders(): int
     {
-        $appointments = $this->comingUp(Appointment::query()->upcoming())
+        // Ese día (o esa hora) no se atiende: no se le recuerda una cita a la que no tiene que venir.
+        $appointments = $this->comingUp(Appointment::query()->upcoming()->outsideBlocks())
             ->with(['patient.account', 'doctor', 'treatment'])
             // En orden: el recordatorio de la primera cita de la familia es el que se ve en Avisos (onePerMessage).
             ->orderBy('starts_at')
