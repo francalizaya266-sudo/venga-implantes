@@ -198,18 +198,38 @@ final class ConsultationGaps
      */
     private static function missing(VisitType $visit, TreatmentKind $kind, array $record): array
     {
-        $diagnosesHere = in_array($visit, [VisitType::Evaluation, VisitType::FirstVisit, VisitType::Urgent], true);
-        // En la sesión de un plan vale el diagnóstico de la atención donde se armó.
-        $needsDiagnosis = $diagnosesHere || $visit === VisitType::PlanSession;
-        $evolves = $visit !== VisitType::Evaluation && ($visit !== VisitType::Urgent || $record['done']);
-        $surgery = $record['done'] && self::isSurgery($kind, $record['details']);
+        $missing = array_filter([
+            ConsultationGap::Exam->value => self::diagnosesHere($visit) && blank(trim((string) $record['exam'])),
+            // En la sesión de un plan vale el diagnóstico de la atención donde se armó.
+            ConsultationGap::Diagnosis->value => (self::diagnosesHere($visit) || $visit === VisitType::PlanSession) && ! $record['diagnosis'],
+            ConsultationGap::Note->value => self::evolves($visit, $record['done']) && ! self::hasNote($record['note'], $record['details']),
+            ConsultationGap::Indications->value => self::lacksAftercare($kind, $record),
+        ]);
 
-        return array_values(array_filter([
-            $diagnosesHere && blank(trim((string) $record['exam'])) ? ConsultationGap::Exam : null,
-            $needsDiagnosis && ! $record['diagnosis'] ? ConsultationGap::Diagnosis : null,
-            $evolves && ! self::hasNote($record['note'], $record['details']) ? ConsultationGap::Note : null,
-            $surgery && blank(trim((string) $record['indications'])) && ! $record['medications'] ? ConsultationGap::Indications : null,
-        ]));
+        return array_map(fn (string $gap) => ConsultationGap::from($gap), array_keys($missing));
+    }
+
+    /** Donde se diagnostica: la evaluación, la primera vez por algo y la urgencia. */
+    private static function diagnosesHere(VisitType $visit): bool
+    {
+        return in_array($visit, [VisitType::Evaluation, VisitType::FirstVisit, VisitType::Urgent], true);
+    }
+
+    /** Lleva evolución toda visita que no sea una evaluación, salvo una urgencia en la que no se hizo nada. */
+    private static function evolves(VisitType $visit, bool $done): bool
+    {
+        return $visit !== VisitType::Evaluation && ($visit !== VisitType::Urgent || $done);
+    }
+
+    /**
+     * Una cirugía sin los cuidados para la casa: ni el texto ni la receta.
+     *
+     * @param  array{details: mixed, indications: mixed, medications: bool, done: bool}  $record
+     */
+    private static function lacksAftercare(TreatmentKind $kind, array $record): bool
+    {
+        return $record['done'] && self::isSurgery($kind, $record['details'])
+            && blank(trim((string) $record['indications'])) && ! $record['medications'];
     }
 
     /**
