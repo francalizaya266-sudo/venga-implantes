@@ -36,6 +36,7 @@ use App\Models\Supplier;
 use App\Models\Supply;
 use App\Models\SupplyBatch;
 use App\Models\Treatment;
+use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Clinical\ClinicalFileService;
@@ -429,10 +430,6 @@ class DemoSeeder extends Seeder
      */
     private function implantCase(Doctor $doctor, array $treatments, User $reception, ClinicalFileService $files, ConsentService $consents, CarbonImmutable $todayAt): void
     {
-        $today = CarbonImmutable::today();
-        $implant = $treatments['implante'];
-        $conditions = OdontogramCondition::all()->keyBy('code');
-
         $account = Account::factory()->verified()->create(['phone' => '+51951444777']);
         $patient = Patient::factory()->create([
             'account_id' => $account->id,
@@ -445,8 +442,37 @@ class DemoSeeder extends Seeder
         ]);
         $patient->medicalBackground()->create(['conditions' => [], 'medications' => 'Ninguno', 'updated_by_user_id' => $doctor->user_id]);
 
-        // La evaluación: le falta la 36 desde hace dos años y quiere un implante.
-        $first = $this->appointment($patient, $doctor, $treatments['evaluacion-o-primera-consulta'], $today->subDays(62)->setTime(10, 0), AppointmentStatus::Completed);
+        [$first, $fixture] = $this->implantEvaluation($patient, $doctor, $treatments);
+        $surgery = $this->implantSurgery($patient, $doctor, $treatments['implante'], $fixture, $files, $consents);
+        $patient->forceFill(['first_visit_at' => $first->starts_at, 'last_visit_at' => $surgery->starts_at])->save();
+
+        foreach ([[$first, $treatments['evaluacion-o-primera-consulta'], null, 'Evaluación', 50, PaymentMethod::Yape], [$surgery, $treatments['implante'], $fixture->id, 'Implante · sesión 1 de 3', 1200, PaymentMethod::Transfer]] as [$visit, $treatment, $itemId, $description, $amount, $method]) {
+            Charge::create([
+                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_plan_item_id' => $itemId, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $description, 'amount' => $amount, 'charged_at' => $visit->starts_at, 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => $amount, 'method' => $method, 'paid_at' => $visit->starts_at->addHours(2), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+
+        // Hoy le toca el pilar: la segunda de las tres sesiones.
+        if ($todayAt->isToday()) {
+            $this->appointment($patient, $doctor, $treatments['implante'], $todayAt, AppointmentStatus::Confirmed, BookingChannel::Reception)
+                ->update(['treatment_plan_item_id' => $fixture->id]);
+        }
+    }
+
+    /**
+     * La evaluación: le falta la 36 desde hace dos años y quiere un implante. Queda el plan aceptado.
+     *
+     * @param  array<string, Treatment>  $treatments
+     * @return array{0: Appointment, 1: TreatmentPlanItem}
+     */
+    private function implantEvaluation(Patient $patient, Doctor $doctor, array $treatments): array
+    {
+        $first = $this->appointment($patient, $doctor, $treatments['evaluacion-o-primera-consulta'], CarbonImmutable::today()->subDays(62)->setTime(10, 0), AppointmentStatus::Completed);
         $evaluation = Consultation::create([
             'patient_id' => $patient->id,
             'doctor_id' => $doctor->id,
@@ -464,16 +490,7 @@ class DemoSeeder extends Seeder
             $evaluation->diagnoses()->create(['icd10_code_id' => $missingTooth, 'tooth' => '36']);
         }
 
-        $patient->odontograms()->create([
-            'consultation_id' => $evaluation->id,
-            'doctor_id' => $doctor->id,
-            'type' => OdontogramType::Initial,
-            'dentition' => Dentition::Permanent,
-        ])->entries()->createMany([
-            ['tooth' => 36, 'odontogram_condition_id' => $conditions['ausente']->id, 'state' => ToothState::Good],
-            ['tooth' => 17, 'surface' => 'O', 'odontogram_condition_id' => $conditions['caries']->id, 'state' => ToothState::Bad, 'abbreviation' => 'CE'],
-            ['tooth' => 46, 'surface' => 'O', 'odontogram_condition_id' => $conditions['restauracion']->id, 'state' => ToothState::Good, 'abbreviation' => 'AM'],
-        ]);
+        $this->implantOdontogram($patient, $doctor, $evaluation, OdontogramType::Initial, 'ausente');
 
         $plan = $patient->treatmentPlans()->create([
             'doctor_id' => $doctor->id,
@@ -483,14 +500,19 @@ class DemoSeeder extends Seeder
             'accepted_at' => $first->starts_at->addHour(),
         ]);
         [$fixture] = $plan->items()->createMany([
-            ['treatment_id' => $implant->id, 'description' => 'Implante', 'tooth' => '36', 'unit_price' => 3600, 'sessions_planned' => 3, 'sessions_done' => 1, 'session_interval_days' => 60, 'status' => PlanItemStatus::InProgress, 'accepted_at' => $first->starts_at, 'sort_order' => 1],
+            ['treatment_id' => $treatments['implante']->id, 'description' => 'Implante', 'tooth' => '36', 'unit_price' => 3600, 'sessions_planned' => 3, 'sessions_done' => 1, 'session_interval_days' => 60, 'status' => PlanItemStatus::InProgress, 'accepted_at' => $first->starts_at, 'sort_order' => 1],
             ['treatment_id' => $treatments['curacion-con-resina']->id, 'description' => 'Curación con resina', 'tooth' => '17', 'surfaces' => 'O', 'unit_price' => 150, 'status' => PlanItemStatus::Pending, 'accepted_at' => $first->starts_at, 'sort_order' => 2],
         ]);
 
-        // La cirugía: implante de 4.1 × 10 mm en 36, con su serie del inventario.
-        $surgery = $this->appointment($patient, $doctor, $implant, $today->subDays(45)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
+        return [$first, $fixture];
+    }
+
+    /** La cirugía: implante de 4.1 × 10 mm en 36, con su serie del inventario, su receta, su radiografía y el consentimiento. */
+    private function implantSurgery(Patient $patient, Doctor $doctor, Treatment $implant, TreatmentPlanItem $fixture, ClinicalFileService $files, ConsentService $consents): Appointment
+    {
+        $surgery = $this->appointment($patient, $doctor, $implant, CarbonImmutable::today()->subDays(45)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
         $surgery->update(['treatment_plan_item_id' => $fixture->id]);
-        $surgeryVisit = Consultation::create([
+        $visit = Consultation::create([
             'patient_id' => $patient->id,
             'doctor_id' => $doctor->id,
             'appointment_id' => $surgery->id,
@@ -501,55 +523,46 @@ class DemoSeeder extends Seeder
             'next_steps' => 'Control a los 7 días para retirar puntos. Pilar en 6 semanas.',
             'closed_at' => $surgery->starts_at->addMinutes(80),
         ]);
-        $surgeryVisit->planItems()->attach($fixture->id);
-        $patient->odontograms()->create([
-            'consultation_id' => $surgeryVisit->id,
-            'doctor_id' => $doctor->id,
-            'type' => OdontogramType::Evolution,
-            'dentition' => Dentition::Permanent,
-        ])->entries()->createMany([
-            ['tooth' => 36, 'odontogram_condition_id' => $conditions['implante']->id, 'state' => ToothState::Good, 'abbreviation' => 'IMP'],
-            ['tooth' => 17, 'surface' => 'O', 'odontogram_condition_id' => $conditions['caries']->id, 'state' => ToothState::Bad, 'abbreviation' => 'CE'],
-            ['tooth' => 46, 'surface' => 'O', 'odontogram_condition_id' => $conditions['restauracion']->id, 'state' => ToothState::Good, 'abbreviation' => 'AM'],
-        ]);
+        $visit->planItems()->attach($fixture->id);
+        $this->implantOdontogram($patient, $doctor, $visit, OdontogramType::Evolution, 'implante');
 
         $serial = SupplyBatch::query()->where('serial', 'ST-48214')->first();
 
         if ($serial) {
-            app(InventoryService::class)->take($serial->supply, 1, StockMovementType::Use, $doctor->user, ['patient_id' => $patient->id, 'consultation_id' => $surgeryVisit->id, 'appointment_id' => $surgery->id], $serial);
-            StockMovement::query()->where('consultation_id', $surgeryVisit->id)->update(['created_at' => $surgery->ends_at, 'updated_at' => $surgery->ends_at]);
+            app(InventoryService::class)->take($serial->supply, 1, StockMovementType::Use, $doctor->user, ['patient_id' => $patient->id, 'consultation_id' => $visit->id, 'appointment_id' => $surgery->id], $serial);
+            StockMovement::query()->where('consultation_id', $visit->id)->update(['created_at' => $surgery->ends_at, 'updated_at' => $surgery->ends_at]);
         }
 
-        $prescription = $surgeryVisit->prescriptions()->create([
+        $visit->prescriptions()->create([
             'patient_id' => $patient->id,
             'doctor_id' => $doctor->id,
-            'issued_at' => $surgeryVisit->closed_at,
-            'indications' => $surgeryVisit->indications,
-        ]);
-        $prescription->items()->createMany([
+            'issued_at' => $visit->closed_at,
+            'indications' => $visit->indications,
+        ])->items()->createMany([
             ['medication' => 'Amoxicilina 500 mg', 'instructions' => '1 cápsula cada 8 horas por 7 días', 'sort_order' => 1],
             ['medication' => 'Ibuprofeno 400 mg', 'instructions' => '1 tableta cada 8 horas por 3 días, después de comer', 'sort_order' => 2],
         ]);
-        $files->store($patient, $this->demoImage('periapical-36.jpg'), ClinicalFileType::Xray, $doctor->user, $surgeryVisit, 'Control del implante en 36', $surgery->starts_at->addMinutes(70));
+        $files->store($patient, $this->demoImage('periapical-36.jpg'), ClinicalFileType::Xray, $doctor->user, $visit, 'Control del implante en 36', $surgery->starts_at->addMinutes(70));
         $consents->sign($patient, $consents->templateFor($implant), $implant, $consents->defaultSigner($patient), $this->demoSignature(), $doctor->user);
-        $patient->forceFill(['first_visit_at' => $first->starts_at, 'last_visit_at' => $surgery->starts_at])->save();
 
-        foreach ([[$first, $treatments['evaluacion-o-primera-consulta'], null, 'Evaluación', 50, PaymentMethod::Yape], [$surgery, $implant, $fixture->id, 'Implante · sesión 1 de 3', 1200, PaymentMethod::Transfer]] as [$visit, $treatment, $itemId, $description, $amount, $method]) {
-            Charge::create([
-                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_plan_item_id' => $itemId, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
-                'description' => $description, 'amount' => $amount, 'charged_at' => $visit->starts_at, 'created_by_user_id' => $reception->id,
-            ]);
-            Payment::create([
-                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
-                'amount' => $amount, 'method' => $method, 'paid_at' => $visit->starts_at->addHours(2), 'received_by_user_id' => $reception->id,
-            ]);
-        }
+        return $surgery;
+    }
 
-        // Hoy le toca el pilar: la segunda de las tres sesiones.
-        if ($todayAt->isToday()) {
-            $this->appointment($patient, $doctor, $implant, $todayAt, AppointmentStatus::Confirmed, BookingChannel::Reception)
-                ->update(['treatment_plan_item_id' => $fixture->id]);
-        }
+    /** El odontograma del paciente de implante: en la 36, la pieza ausente (evaluación) o ya el implante (cirugía). */
+    private function implantOdontogram(Patient $patient, Doctor $doctor, Consultation $consultation, OdontogramType $type, string $tooth36): void
+    {
+        $conditions = OdontogramCondition::all()->keyBy('code');
+
+        $patient->odontograms()->create([
+            'consultation_id' => $consultation->id,
+            'doctor_id' => $doctor->id,
+            'type' => $type,
+            'dentition' => Dentition::Permanent,
+        ])->entries()->createMany([
+            ['tooth' => 36, 'odontogram_condition_id' => $conditions[$tooth36]->id, 'state' => ToothState::Good, 'abbreviation' => $tooth36 === 'implante' ? 'IMP' : null],
+            ['tooth' => 17, 'surface' => 'O', 'odontogram_condition_id' => $conditions['caries']->id, 'state' => ToothState::Bad, 'abbreviation' => 'CE'],
+            ['tooth' => 46, 'surface' => 'O', 'odontogram_condition_id' => $conditions['restauracion']->id, 'state' => ToothState::Good, 'abbreviation' => 'AM'],
+        ]);
     }
 
     /**
