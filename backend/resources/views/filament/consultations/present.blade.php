@@ -127,6 +127,27 @@
         .done { margin-right: 8px; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 700; color: #166534; background: #dcfce7; }
         .total { display: flex; justify-content: space-between; margin: 14px 0 0; font-family: var(--display); font-size: 1.4rem; font-weight: 700; }
         .note { margin: 8px 0 0; color: var(--muted); font-size: .95rem; }
+
+        /* Las opciones de un presupuesto (implante, puente o prótesis), lado a lado para compararlas. */
+        .options-intro { margin: -6px 0 16px; color: var(--muted); }
+        .options { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: 14px; }
+        .option { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px 18px 14px; border-radius: 16px; background: var(--porcelain); box-shadow: inset 0 0 0 1px var(--line); }
+        .option-number { margin: 0; font-size: .85rem; font-weight: 700; color: var(--brand); }
+        .option h3 { margin: -8px 0 0; font-size: 1.25rem; line-height: 1.25; }
+        .option .scene { display: block; width: 100%; height: 120px; border-radius: 12px; background: linear-gradient(180deg, #eef4fb, #fff 70%); }
+        .option-price { margin: 0; font-family: var(--display); font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .option-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+        .option-facts div { padding: 8px 10px; border-radius: 10px; background: #fff; }
+        .option-facts dt { font-size: .8rem; color: var(--muted); }
+        .option-facts dd { margin: 0; font-weight: 600; line-height: 1.35; }
+        .option-lines { margin: 0; padding: 0; list-style: none; }
+        .option-lines li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: .95rem; }
+        .option-lines small { display: block; color: var(--muted); font-size: .85rem; }
+        .option-lines .price { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .option .note { margin: 0; }
+        @media (max-width: 900px) {
+            .options { grid-template-columns: minmax(0, 1fr); }
+        }
         .empty { text-align: center; color: var(--muted); }
 
         dialog { max-width: min(96vw, 1400px); max-height: 96vh; padding: 0; border: 0; border-radius: 14px; background: var(--navy-deep); color: #fff; }
@@ -304,7 +325,53 @@
         </section>
     @endif
 
-    @if ($plan && $lines->isNotEmpty())
+    @if ($options->isNotEmpty())
+        <section class="card" aria-labelledby="options">
+            <h2 id="options">Sus opciones</h2>
+            <p class="options-intro">Son {{ $options->count() === 2 ? 'dos' : 'tres' }} formas de tratar lo mismo. Compárelas con calma: usted elige una y esa es la que firma.</p>
+            <div class="options" style="--count: {{ $options->count() }}">
+                @foreach ($options as $option)
+                    <article class="option" aria-labelledby="option-{{ $option['number'] }}">
+                        <p class="option-number">Opción {{ $option['number'] }}</p>
+                        <h3 id="option-{{ $option['number'] }}">{{ $option['title'] }}</h3>
+                        @if ($option['scene'])
+                            {{ $option['scene'] }}
+                        @endif
+                        <p class="option-price">{{ Money::format($option['total']) }}</p>
+                        <dl class="option-facts">
+                            <div>
+                                <dt>Tiempo aproximado</dt>
+                                <dd>{{ $option['duration'] ?: 'Se lo decimos en la consulta' }}</dd>
+                            </div>
+                            <div>
+                                <dt>Sesiones</dt>
+                                <dd>{{ $option['sessions'] }}</dd>
+                            </div>
+                        </dl>
+                        <ul class="option-lines">
+                            @foreach ($option['lines'] as $line)
+                                <li>
+                                    <span>
+                                        {{ $line['label'] }}
+                                        @if ($line['contents'] !== [])
+                                            <small>{{ implode(' · ', $line['contents']) }}</small>
+                                        @endif
+                                    </span>
+                                    <span class="price">{{ Money::format($line['price']) }}</span>
+                                </li>
+                            @endforeach
+                        </ul>
+                        @foreach ($option['payment'] as $text)
+                            <p class="note">{{ $text }}</p>
+                        @endforeach
+                    </article>
+                @endforeach
+            </div>
+            @if ($until = $plan->validUntil())
+                <p class="note">Precios válidos hasta el {{ $until->format('d/m/Y') }}.</p>
+            @endif
+        </section>
+    @elseif ($plan && $lines->isNotEmpty())
         <section class="card" aria-labelledby="plan">
             <h2 id="plan">Su plan de tratamiento</h2>
             <ol class="plan">

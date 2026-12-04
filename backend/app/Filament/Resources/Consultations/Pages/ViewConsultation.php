@@ -14,16 +14,20 @@ use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Support\VisitCloseOut;
 use App\Models\Appointment;
 use App\Models\Consultation;
+use App\Models\TreatmentPlan;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\ImplantCard;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
+use App\Support\Money;
 use Carbon\CarbonInterface;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Collection;
 
 class ViewConsultation extends ViewRecord
 {
@@ -133,13 +137,49 @@ class ViewConsultation extends ViewRecord
             });
     }
 
-    /** El paciente acepta y firma el presupuesto (o lo agregado a su plan) ahí mismo, desde la tarjeta de cierre. */
+    /**
+     * El paciente acepta y firma el presupuesto (o lo agregado a su plan) ahí mismo, desde la tarjeta de cierre.
+     * Si tenía opciones, firma la que eligió («Elige y firma»).
+     */
     public function acceptPlanAction(): Action
     {
         return SignPlanAction::make()
             ->name('acceptPlan')
-            ->record(fn () => VisitCloseOut::planToAccept($this->getConsultation()))
+            ->record(fn (array $arguments) => $this->chosenOption($arguments['plan'] ?? null) ?? VisitCloseOut::planToAccept($this->getConsultation()))
             ->hidden(fn () => VisitCloseOut::planToAccept($this->getConsultation()) === null);
+    }
+
+    /** Entre las opciones del presupuesto, primero cuál eligió el paciente; después se firma esa. */
+    public function chooseOptionAction(): Action
+    {
+        return Action::make('chooseOption')
+            ->modalHeading('¿Qué opción eligió el paciente?')
+            ->modalDescription('Luego revisas con el paciente lo que incluye y cómo lo pagará, y la firma. Las otras opciones quedan guardadas.')
+            ->modalSubmitActionLabel('Seguir a la firma')
+            ->hidden(fn () => $this->pendingOptions()->isEmpty())
+            ->schema(fn () => [
+                Radio::make('plan')
+                    ->label('Opción')
+                    ->hiddenLabel()
+                    ->options($this->pendingOptions()->mapWithKeys(fn (TreatmentPlan $option) => [
+                        $option->getKey() => $option->optionName().' · '.Money::format($option->total()).($option->duration ? ' · '.$option->duration : ''),
+                    ])->all())
+                    ->required()
+                    ->validationMessages(['required' => 'Elige la opción que el paciente va a firmar.']),
+            ])
+            ->action(fn (array $data) => $this->replaceMountedAction('acceptPlan', ['plan' => (int) $data['plan']]));
+    }
+
+    /** @return Collection<int, TreatmentPlan> Las opciones del presupuesto por aceptar, si el paciente tiene que elegir una. */
+    private function pendingOptions(): Collection
+    {
+        return VisitCloseOut::planToAccept($this->getConsultation())?->optionsToChooseFrom() ?? collect();
+    }
+
+    /** La opción que eligió, si es una de las que tiene por elegir. */
+    private function chosenOption(mixed $planId): ?TreatmentPlan
+    {
+        return filled($planId) ? $this->pendingOptions()->first(fn (TreatmentPlan $option) => $option->getKey() === (int) $planId) : null;
     }
 
     /** Se lleva el presupuesto por WhatsApp: con eso queda como presentado. */

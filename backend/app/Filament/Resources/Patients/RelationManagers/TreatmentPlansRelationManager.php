@@ -81,7 +81,7 @@ class TreatmentPlansRelationManager extends RelationManager
 
         return $table
             ->stackedOnMobile()
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['doctor', 'items.package', 'patient.account', 'installments', 'includedIn.patient', 'companionPlans.patient']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['doctor', 'items.package', 'patient.account', 'installments', 'includedIn.patient', 'companionPlans.patient', 'options']))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('created_at')
@@ -93,8 +93,10 @@ class TreatmentPlansRelationManager extends RelationManager
                     ->label('Plan')
                     ->placeholder('Plan de tratamiento')
                     ->weight('bold')
-                    ->description(fn (TreatmentPlan $record) => TreatmentPlan::lines($record->items->reject(fn (TreatmentPlanItem $item) => $item->status === PlanItemStatus::Cancelled))
-                        ->pluck('label')
+                    // "Opción 2 de 3" primero: así se ve que son alternativas y no tres planes que suman.
+                    ->description(fn (TreatmentPlan $record) => collect([$record->optionLabel()])
+                        ->merge(TreatmentPlan::lines($record->items->reject(fn (TreatmentPlanItem $item) => $item->status === PlanItemStatus::Cancelled))->pluck('label'))
+                        ->filter()
                         ->implode(' · '))
                     ->wrap(),
                 TextColumn::make('progress')
@@ -115,17 +117,32 @@ class TreatmentPlansRelationManager extends RelationManager
             ])
             ->recordAction(fn (TreatmentPlan $record) => auth()->user()->can('update', $record) ? 'edit' : 'view')
             ->headerActions([
+                // También arma otra opción de un presupuesto («Agregar otra opción»): llega con lo mismo de esa.
                 CreateAction::make()
                     ->label('Nuevo presupuesto')
                     ->icon(Heroicon::OutlinedPlus)
-                    ->modalHeading('Nuevo presupuesto')
-                    ->modalDescription('Ya vienen los hallazgos en rojo del último odontograma con el precio del catálogo. Ajusta lo que haga falta y guarda.')
+                    ->modalHeading(fn (array $arguments) => $this->optionSource($arguments) ? 'Otra opción para el paciente' : 'Nuevo presupuesto')
+                    ->modalDescription(fn (array $arguments) => ($source = $this->optionSource($arguments))
+                        ? 'Viene con lo mismo de «'.$source->optionTitle().'»: cambia lo que es distinto y ponle un nombre que el paciente entienda. Las opciones se imprimen juntas en una hoja y el paciente firma la que elija.'
+                        : 'Ya vienen los hallazgos en rojo del último odontograma con el precio del catálogo. Ajusta lo que haga falta y guarda.')
                     ->modalWidth(Width::FiveExtraLarge)
-                    ->modalSubmitActionLabel('Guardar plan')
+                    ->modalSubmitActionLabel(fn (array $arguments) => $this->optionSource($arguments) ? 'Guardar opción' : 'Guardar plan')
                     ->createAnother(false)
                     ->visible(fn () => auth()->user()->can('updateClinical', $patient))
-                    ->mutateDataUsing(fn (array $data) => [...$data, 'doctor_id' => auth()->user()->doctorId(), 'status' => TreatmentPlanStatus::Draft])
-                    ->successNotificationTitle('Plan guardado. Imprímelo o envíalo por WhatsApp al paciente.')
+                    ->mountUsing(fn (Schema $schema, array $arguments) => ($source = $this->optionSource($arguments)) ? $schema->fill(self::optionData($source)) : $schema->fill())
+                    ->mutateDataUsing(fn (array $data, array $arguments) => [
+                        ...$data,
+                        'doctor_id' => auth()->user()->doctorId(),
+                        'status' => TreatmentPlanStatus::Draft,
+                        ...(($source = $this->optionSource($arguments)) ? [
+                            'option_group' => app(TreatmentPlanService::class)->optionGroup($source),
+                            // Los diagnósticos que justifican cada procedimiento son los mismos.
+                            'consultation_id' => $source->consultation_id,
+                        ] : []),
+                    ])
+                    ->successNotificationTitle(fn (array $arguments) => $this->optionSource($arguments)
+                        ? 'Opción guardada. Al imprimir o enviar el presupuesto salen todas juntas.'
+                        : 'Plan guardado. Imprímelo o envíalo por WhatsApp al paciente.')
                     ->after(fn (TreatmentPlan $record, CreateAction $action) => self::afterSaving($record, $action->getRawData()['companion_patient_id'] ?? null)),
             ])
             ->recordActions([
@@ -143,13 +160,15 @@ class TreatmentPlansRelationManager extends RelationManager
                     $this->bookAction(),
                     $this->scheduleAction(),
                     IncludeInPackageAction::make(),
+                    $this->addOptionAction(),
+                    // Con opciones por elegir, la hoja y el mensaje llevan todas, lado a lado.
                     Action::make('print')
-                        ->label('Imprimir presupuesto')
+                        ->label(fn (TreatmentPlan $record) => $record->pendingOptions()->isNotEmpty() ? 'Imprimir las opciones' : 'Imprimir presupuesto')
                         ->icon(Heroicon::OutlinedPrinter)
                         ->url(fn (TreatmentPlan $record) => self::printUrl($record))
                         ->openUrlInNewTab(),
                     SendWhatsAppAction::compose('sendWhatsApp', fn (TreatmentPlan $record) => app(TreatmentPlanService::class)->whatsappDraft($record))
-                        ->label('Enviar presupuesto por WhatsApp')
+                        ->label(fn (TreatmentPlan $record) => $record->pendingOptions()->isNotEmpty() ? 'Enviar las opciones por WhatsApp' : 'Enviar presupuesto por WhatsApp')
                         ->visible(fn (TreatmentPlan $record) => $record->patient->account !== null)
                         ->after(function (TreatmentPlan $record) {
                             if (auth()->user()->can('update', $record)) {
@@ -249,6 +268,64 @@ class TreatmentPlansRelationManager extends RelationManager
                 $toSign,
             ])->filter()->implode(' · ') ?: null,
             'color' => $states->contains('state', 'late') ? 'danger' : ($owed > 0 ? 'warning' : 'success'),
+        ];
+    }
+
+    /**
+     * Otra opción para el mismo problema (implante, puente o prótesis): se abre «Nuevo presupuesto» con lo mismo de
+     * este, para cambiar solo lo que es distinto. El paciente firma una y las demás quedan guardadas.
+     */
+    private function addOptionAction(): Action
+    {
+        /** @var Patient $patient */
+        $patient = $this->getOwnerRecord();
+
+        return Action::make('addOption')
+            ->label('Agregar otra opción')
+            ->icon(Heroicon::OutlinedSquare2Stack)
+            ->visible(fn (TreatmentPlan $record) => $record->takesAnotherOption()
+                && auth()->user()->can('updateClinical', $patient)
+                && auth()->user()->can('create', TreatmentPlan::class))
+            ->action(fn (TreatmentPlan $record) => $this->replaceMountedAction('create', ['optionOf' => $record->getKey()], ['table' => true]));
+    }
+
+    /**
+     * El presupuesto al que se le suma otra opción, si «Nuevo presupuesto» se abrió con «Agregar otra opción».
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private function optionSource(array $arguments): ?TreatmentPlan
+    {
+        if (blank($arguments['optionOf'] ?? null)) {
+            return null;
+        }
+
+        /** @var Patient $patient */
+        $patient = $this->getOwnerRecord();
+        $plan = TreatmentPlan::query()->whereBelongsTo($patient)->with(['items', 'options'])->find($arguments['optionOf']);
+
+        return $plan?->takesAnotherOption() ? $plan : null;
+    }
+
+    /**
+     * La opción nueva llega con lo mismo de la otra, para cambiar solo lo que es distinto, y sin su nombre.
+     *
+     * @return array<string, mixed>
+     */
+    private static function optionData(TreatmentPlan $source): array
+    {
+        return [
+            'title' => null,
+            'duration' => null,
+            'notes' => $source->notes,
+            'items' => $source->activeItems()
+                ->map(fn (TreatmentPlanItem $item) => [
+                    ...$item->only(['treatment_id', 'treatment_package_id', 'description', 'tooth', 'surfaces', 'quantity', 'unit_price', 'discount', 'sessions_planned', 'session_interval_days']),
+                    'status' => PlanItemStatus::Pending->value,
+                    'accepted_at' => null,
+                ])
+                ->values()
+                ->all(),
         ];
     }
 

@@ -2,7 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Treatment;
+use App\Models\TreatmentPlanItem;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 /**
  * Los dibujos del paso a paso que se le muestra al paciente: una muela de abajo (la 36) con sus vecinas, hecha con
@@ -21,9 +24,50 @@ final class TreatmentScenes
     /** Los tratamientos que tienen dibujo por paso (los demás se explican solo con texto). */
     public const KINDS = ['implant', 'root_canal', 'extraction', 'filling', 'crown', 'cleaning'];
 
+    /**
+     * El paso que muestra cómo queda el tratamiento terminado, para comparar opciones: el implante con su corona,
+     * la corona cementada, el diente sellado y reconstruido.
+     */
+    private const FINISHED = ['implant' => 6, 'root_canal' => 4, 'extraction' => 3, 'filling' => 3, 'crown' => 4, 'cleaning' => 3];
+
     public static function has(string $kind): bool
     {
         return in_array($kind, self::KINDS, true);
+    }
+
+    /** El paso (desde 1) con el tratamiento ya terminado. */
+    public static function finishedStep(string $kind): int
+    {
+        return self::FINISHED[$kind] ?? 1;
+    }
+
+    /**
+     * Cómo queda un procedimiento terminado, para comparar las opciones de un presupuesto lado a lado. El puente
+     * y la prótesis no tienen paso a paso, pero sí su dibujo: sin él, el puente saldría como una corona suelta.
+     * Null si no tiene dibujo.
+     */
+    public static function finished(TreatmentPlanItem $item): ?HtmlString
+    {
+        /** @var Treatment|null $treatment */
+        $treatment = $item->treatment;
+        $name = Str::lower(Str::ascii($item->description.' '.$treatment?->name));
+
+        $content = match (true) {
+            // Lo que va sobre implantes se ve como el implante.
+            Str::contains($name, 'implant') => null,
+            Str::contains($name, ['puente', 'protesis fija']) => self::bridge(),
+            Str::contains($name, ['protesis total', 'dentadura completa']) => self::denture(total: true),
+            Str::contains($name, ['protesis', 'dentadura']) => self::denture(total: false),
+            default => null,
+        };
+
+        if ($content !== null) {
+            return self::wrap($content, wide: true);
+        }
+
+        $kind = TreatmentSteps::kindOf($item);
+
+        return $kind !== null && self::has($kind) ? self::svg($kind, self::finishedStep($kind)) : null;
     }
 
     /** El dibujo del paso (desde 1) de un tratamiento, o null si ese tratamiento no tiene dibujos. */
@@ -43,7 +87,13 @@ final class TreatmentScenes
             return null;
         }
 
-        $box = in_array($kind, ['root_canal', 'filling', 'crown'], true) ? '-30 -12 60 84' : '-64 -14 128 92';
+        return self::wrap($content, wide: ! in_array($kind, ['root_canal', 'filling', 'crown'], true));
+    }
+
+    /** El dibujo de una sola pieza (endodoncia, curación, corona) o de la pieza con sus vecinas. */
+    private static function wrap(string $content, bool $wide): HtmlString
+    {
+        $box = $wide ? '-64 -14 128 92' : '-30 -12 60 84';
 
         return new HtmlString('<svg viewBox="'.$box.'" role="img" aria-hidden="true" class="scene">'.$content.'</svg>');
     }
@@ -175,6 +225,45 @@ final class TreatmentScenes
         }
 
         return implode('', $parts);
+    }
+
+    /** Puente fijo: la pieza que falta, apoyada en la encía, unida a las coronas de sus vecinas. */
+    private static function bridge(): string
+    {
+        $connectors = '<rect x="-29" y="8" width="14" height="9" rx="2" fill="#dbe6f5" stroke="'.self::BLUE.'" stroke-width="1.2"/>'
+            .'<rect x="14" y="8" width="13" height="9" rx="2" fill="#dbe6f5" stroke="'.self::BLUE.'" stroke-width="1.2"/>';
+
+        return self::bone().self::roots(35, -38).self::roots(37, 40).self::gum().$connectors
+            .self::newCrown(35, -38).self::newCrown(36, 0).self::newCrown(37, 40)
+            .self::check(52, -6);
+    }
+
+    /**
+     * Prótesis removible: la pieza que falta, sobre su base rosada, con los ganchos que la sujetan a las vecinas.
+     * La total lleva todas las piezas sobre la base.
+     */
+    private static function denture(bool $total): string
+    {
+        $base = '#ef9ba6';
+
+        if ($total) {
+            return self::bone().self::gum()
+                .self::newCrown(35, -38).self::newCrown(36, 0).self::newCrown(37, 40)
+                .'<path d="M -60,30 V 21 Q -49,16 -38,20 Q -19,15 0,19 Q 20,15 40,20 Q 51,16 60,21 V 30 Q 0,34 -60,30 Z" fill="'.$base.'" stroke="'.self::BLUE.'" stroke-width="1.1"/>'
+                .self::check(52, -6);
+        }
+
+        return self::bone().self::roots(35, -38).self::roots(37, 40).self::gum()
+            .self::crownOf(35, -38).self::crownOf(37, 40).self::newCrown(36, 0)
+            .'<path d="M -21,30 V 22 Q -21,18 -15,19 Q 0,16 15,19 Q 21,18 21,22 V 30 Q 0,33 -21,30 Z" fill="'.$base.'" stroke="'.self::BLUE.'" stroke-width="1.1"/>'
+            .'<path d="M -20,21 C -26,14 -42,13 -51,18 M 20,21 C 27,14 46,13 57,18" fill="none" stroke="'.self::BLUE.'" stroke-width="1.4" stroke-linecap="round"/>'
+            .self::check(52, -6);
+    }
+
+    /** Una corona nueva (de puente o de prótesis): en el azul de la clínica. */
+    private static function newCrown(int $tooth, float $x): string
+    {
+        return self::flip($x, '<path d="'.ToothDrawing::shape($tooth)['crown'].'" fill="#fff" stroke="'.self::BLUE.'" stroke-width="1.6"/>');
     }
 
     /** El implante con sus roscas; en la colocación, con la tapa de cicatrización. */

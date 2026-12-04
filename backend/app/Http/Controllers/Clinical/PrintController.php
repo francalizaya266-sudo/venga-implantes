@@ -30,10 +30,12 @@ use App\Support\PatientWords;
 use App\Support\Phone;
 use App\Support\Signatures;
 use App\Support\Teeth;
+use App\Support\TreatmentScenes;
 use App\Support\TreatmentSteps;
 use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\View;
 
 /**
@@ -138,7 +140,7 @@ class PrintController extends Controller
         $clinical = $user->can('viewClinical', $plan->patient);
         abort_unless($clinical || $user->managesAllAgendas(), 403);
 
-        $plan->load('patient', 'doctor', 'items.package', 'installments', 'signatures', 'includedIn.patient', 'companionPlans.patient');
+        $plan->load('patient', 'doctor', 'items.package', 'installments', 'signatures', 'includedIn.patient', 'companionPlans.patient', 'options');
         // El odontograma de la atención donde se armó el plan o, si no hay, el último: lo rojo es lo que se va a tratar.
         $odontogram = $clinical
             ? Odontogram::query()
@@ -148,6 +150,11 @@ class PrintController extends Controller
                 ->with('entries.condition')
                 ->first()
             : null;
+
+        // Mientras el paciente elige entre opciones (implante, puente o prótesis), la hoja las trae todas.
+        if (($options = $plan->optionsToChooseFrom())->isNotEmpty()) {
+            return $this->planOptions($plan, $options, $odontogram, $clinical, $plans);
+        }
 
         return view('print.plan', [
             ...self::drawing($odontogram),
@@ -199,10 +206,13 @@ class PrintController extends Controller
             ->with('items')
             ->latest('id')
             ->first();
+        // Si todavía elige entre opciones, se le muestran todas, cada una con su paso a paso.
+        $options = $plan?->optionsToChooseFrom() ?? collect();
         $items = $plan ? TreatmentPlanItem::query()
-            ->where('treatment_plan_id', $plan->getKey())
+            ->whereIn('treatment_plan_id', $options->isNotEmpty() ? $options->map(fn (TreatmentPlan $option) => $option->getKey())->all() : [$plan->getKey()])
             ->whereNot('status', PlanItemStatus::Cancelled)
             ->with('treatment')
+            ->orderBy('treatment_plan_id')
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get() : collect();
@@ -222,6 +232,7 @@ class PrintController extends Controller
                 ->limit(self::PHOTOS)
                 ->get(),
             'plan' => $plan,
+            'options' => self::optionCards($options, true, $plans),
             'journeys' => TreatmentSteps::journeys($items, $consultation),
             'lines' => TreatmentPlan::lines($items),
             'paymentOptions' => $plan && $plan->accepted_at === null ? $plans->paymentOptions($plan) : [],
@@ -261,6 +272,73 @@ class PrintController extends Controller
             'teeth' => OdontogramChart::teethData($entries),
             'spans' => $entries->filter(fn (OdontogramEntry $entry) => $entry->to_tooth !== null)->values(),
         ];
+    }
+
+    /**
+     * Las opciones del presupuesto en una sola hoja, lado a lado: cada una con su dibujo, su precio, sus sesiones,
+     * cuánto dura y lo que incluye. El paciente elige una; esa se firma y las demás quedan guardadas.
+     *
+     * @param  Collection<int, TreatmentPlan>  $options
+     */
+    private function planOptions(TreatmentPlan $plan, Collection $options, ?Odontogram $odontogram, bool $clinical, TreatmentPlanService $plans): View
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        return view('print.plan-options', [
+            ...self::drawing($odontogram),
+            'clinical' => $clinical,
+            'plan' => $plan,
+            'patient' => $plan->patient,
+            'doctor' => $plan->doctor,
+            'diagnoses' => $clinical ? $plan->diagnosesByTooth() : [],
+            'options' => self::optionCards($options, $clinical, $plans),
+            'validUntil' => $options->map(fn (TreatmentPlan $option) => $option->validUntil())->filter()->sort()->first(),
+            // Como la hoja de un solo presupuesto: abrirla no es entregarla.
+            'deliverUrl' => $options->contains(fn (TreatmentPlan $option) => $option->hasStatus(TreatmentPlanStatus::Draft)) && $user->can('update', $plan)
+                ? Filament::getPanel('admin')->route('print.plan.delivered', ['plan' => $plan])
+                : null,
+            'delivered' => (bool) session('planDelivered'),
+        ]);
+    }
+
+    /**
+     * Cada opción como se le muestra al paciente para compararlas: su número y su nombre, el dibujo de cómo
+     * queda, su precio, cuánto dura, sus sesiones, lo que incluye y cómo se puede pagar.
+     *
+     * @param  Collection<int, TreatmentPlan>  $options
+     * @return Collection<int, array{number: int, title: string, lines: Collection<int, array{label: string, price: float, package: bool, contents: list<string>, items: Collection<int, TreatmentPlanItem>}>, total: float, sessions: int, duration: string|null, payment: list<string>, scene: HtmlString|null, notes: string|null}>
+     */
+    private static function optionCards(Collection $options, bool $clinical, TreatmentPlanService $plans): Collection
+    {
+        return $options->map(function (TreatmentPlan $option) use ($clinical, $plans): array {
+            $items = $option->activeItems();
+
+            return [
+                'number' => (int) $option->optionNumber(),
+                'title' => $option->optionTitle(),
+                'lines' => TreatmentPlan::lines($items, withTooth: $clinical),
+                'total' => $option->total(),
+                'sessions' => $option->sessionsCount(),
+                'duration' => $option->duration,
+                'payment' => $plans->paymentOptions($option),
+                'scene' => self::finishedScene($items),
+                'notes' => $clinical && filled($option->notes) ? $option->notes : null,
+            ];
+        })->values();
+    }
+
+    /**
+     * Cómo queda lo principal de una opción (lo de más precio): el implante con su corona, el puente, la prótesis.
+     * Null si lo principal no tiene dibujo: el de algo menor que incluya (la limpieza) confundiría al paciente.
+     *
+     * @param  Collection<int, TreatmentPlanItem>  $items
+     */
+    private static function finishedScene(Collection $items): ?HtmlString
+    {
+        $main = $items->sortByDesc(fn (TreatmentPlanItem $item) => $item->subtotal())->first();
+
+        return $main === null ? null : TreatmentScenes::finished($main);
     }
 
     /** Se le entregó el presupuesto al paciente: el borrador pasa a "presentado al paciente". */

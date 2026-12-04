@@ -64,6 +64,7 @@ class TreatmentPlansTable
                     ->state(fn (TreatmentPlan $record) => self::summary($record, withTooth: $clinical))
                     ->description(fn (TreatmentPlan $record) => collect([
                         $record->included_in_plan_id !== null ? 'En el 2x1 de '.$record->includedIn?->patient?->full_name : null,
+                        $record->optionLabel(),
                         $clinical ? $record->title : null,
                         // El doctor ya sabe que son suyos; con un solo doctor, no hace falta decirlo.
                         $user->managesAllAgendas() && Doctor::severalActive() ? $record->doctor?->name : null,
@@ -154,7 +155,8 @@ class TreatmentPlansTable
             ->authorize('decline')
             ->visible(fn (TreatmentPlan $record) => $record->status === TreatmentPlanStatus::Proposed)
             ->modalHeading('El paciente no aceptó el presupuesto')
-            ->modalDescription('Queda como cancelado en su historia, con el motivo, y sale de la lista de seguimiento.')
+            ->modalDescription(fn (TreatmentPlan $record) => ($record->pendingOptions()->isNotEmpty() ? 'Se cierran sus '.$record->pendingOptions()->count().' opciones. ' : '')
+                .'Queda como cancelado en su historia, con el motivo, y sale de la lista de seguimiento.')
             ->modalSubmitActionLabel('Cerrar presupuesto')
             ->schema([
                 Textarea::make('reason')
@@ -164,7 +166,7 @@ class TreatmentPlansTable
                     ->maxLength(200),
             ])
             ->action(function (array $data, TreatmentPlan $record) {
-                app(TreatmentPlanService::class)->cancel($record, 'el paciente no lo aceptó'.(filled($data['reason'] ?? null) ? ' ('.$data['reason'].')' : ''));
+                app(TreatmentPlanService::class)->decline($record, 'el paciente no lo aceptó'.(filled($data['reason'] ?? null) ? ' ('.$data['reason'].')' : ''));
 
                 Notification::make()->success()->title('Presupuesto cerrado')->send();
             });

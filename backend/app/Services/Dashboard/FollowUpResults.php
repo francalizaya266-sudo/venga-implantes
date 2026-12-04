@@ -60,7 +60,8 @@ final class FollowUpResults
 
             if ($closesBudgets) {
                 $why = 'el paciente no lo aceptó ('.mb_strtolower(($reason ?? FollowUpReason::Other)->getLabel()).($note ? ': '.$note : '').')';
-                $awaiting->each(fn (TreatmentPlan $budget) => $this->plans->cancel($budget, $why));
+                // Con opciones (implante o puente), se cierran todas: no eligió ninguna.
+                $awaiting->each(fn (TreatmentPlan $budget) => $this->plans->decline($budget, $why));
             }
 
             return $contact;

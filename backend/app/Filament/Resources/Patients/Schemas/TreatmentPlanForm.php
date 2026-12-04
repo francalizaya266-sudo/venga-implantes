@@ -19,6 +19,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -42,10 +43,20 @@ class TreatmentPlanForm
         return $schema
             ->columns(1)
             ->components([
-                TextInput::make('title')
-                    ->label('Nombre del plan')
-                    ->default('Plan de tratamiento')
-                    ->maxLength(255),
+                Grid::make(['default' => 1, 'md' => 3])
+                    ->schema([
+                        TextInput::make('title')
+                            ->label('Nombre del plan')
+                            ->default(TreatmentPlan::DEFAULT_TITLE)
+                            ->placeholder('Ej.: Implante, Puente fijo o Prótesis removible')
+                            ->maxLength(255)
+                            ->columnSpan(['md' => 2]),
+                        // Lo primero que pregunta el paciente al comparar opciones, junto con el precio.
+                        TextInput::make('duration')
+                            ->label('Tiempo aproximado')
+                            ->placeholder('Ej.: 4 a 6 meses')
+                            ->maxLength(60),
+                    ]),
 
                 Text::make(fn (?TreatmentPlan $record) => 'Va incluido en el 2x1 de '.$record?->includedIn?->patient?->full_name.': lo que viene del paquete no tiene costo.')
                     ->color('success')

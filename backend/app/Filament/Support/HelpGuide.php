@@ -125,6 +125,10 @@ final class HelpGuide
                     'at' => 391,
                 ],
                 [
+                    'question' => '¿Cómo le doy a elegir entre implante, puente o prótesis?',
+                    'answer' => 'En su historia, en Presupuestos y planes, abre el menú del presupuesto y toca «Agregar otra opción»: viene con lo mismo, cambias lo que es distinto. Al imprimirlo o enviarlo salen todas juntas, lado a lado. El paciente firma la que elige y las demás quedan guardadas.',
+                ],
+                [
                     'question' => '¿Cómo le explico su tratamiento?',
                     'answer' => 'En la atención, toca «Mostrar» arriba y gira la pantalla hacia el paciente: ve lo que encontraste en palabras simples y su tratamiento, paso a paso.',
                 ],

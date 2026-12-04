@@ -29,6 +29,7 @@ use App\Support\Signatures;
 use App\Support\Teeth;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -469,7 +470,10 @@ final class TreatmentPlanService
             ->where('doctor_id', $consultation->doctor_id)
             ->whereIn('status', $statuses)
             ->whereNull('included_in_plan_id')
+            ->with('options')
             ->get()
+            // Mientras elige entre opciones (implante o puente), lo nuevo no va en una sola de ellas: va aparte.
+            ->filter(fn (TreatmentPlan $plan) => $plan->pendingOptions()->isEmpty())
             ->sortByDesc(fn (TreatmentPlan $plan) => [$plan->status === TreatmentPlanStatus::Draft, $plan->getKey()])
             ->first();
     }
@@ -511,12 +515,59 @@ final class TreatmentPlanService
         });
     }
 
-    /** Se entregó al paciente (impreso o por WhatsApp): el borrador pasa a "presentado". */
+    /**
+     * Se entregó al paciente (impreso o por WhatsApp): el borrador pasa a "presentado". Las opciones de un
+     * presupuesto se entregan juntas, en una hoja o en un mensaje: pasan todas.
+     */
     public function markProposed(TreatmentPlan $plan): void
     {
-        if ($plan->status === TreatmentPlanStatus::Draft) {
-            $plan->update(['status' => TreatmentPlanStatus::Proposed]);
+        $others = $plan->freshOptions()->pendingOptions()->reject(fn (TreatmentPlan $option) => $option->is($plan));
+
+        foreach ([$plan, ...$others] as $option) {
+            if ($option->hasStatus(TreatmentPlanStatus::Draft)) {
+                $option->update(['status' => TreatmentPlanStatus::Proposed]);
+            }
         }
+    }
+
+    /** El grupo de opciones del presupuesto, para sumarle otra: si todavía no tiene, se le crea. */
+    public function optionGroup(TreatmentPlan $plan): string
+    {
+        if ($plan->option_group === null) {
+            $plan->update(['option_group' => (string) Str::uuid()]);
+        }
+
+        return (string) $plan->option_group;
+    }
+
+    /**
+     * El paciente eligió esta opción (la firmó, la aceptó o se empezó a trabajar): las otras del presupuesto no se
+     * borran, quedan canceladas con la que eligió.
+     */
+    public function closeOtherOptions(TreatmentPlan $chosen): void
+    {
+        if ($chosen->option_group === null || $chosen->hasStatus(TreatmentPlanStatus::Cancelled)) {
+            return;
+        }
+
+        $number = $chosen->freshOptions()->optionNumber();
+        $why = 'el paciente eligió '.($number ? 'la opción '.$number.($chosen->title ? ' ('.$chosen->title.')' : '') : 'otra opción');
+
+        $chosen->options
+            ->reject(fn (TreatmentPlan $other) => $other->is($chosen))
+            ->filter(fn (TreatmentPlan $other) => $other->hasStatus(...TreatmentPlan::CHOOSABLE_STATUSES))
+            ->each(fn (TreatmentPlan $other) => $this->cancel($other, $why));
+    }
+
+    /** El paciente dijo que no al presupuesto: se cierra y, si tenía opciones para elegir, se cierran todas. */
+    public function decline(TreatmentPlan $plan, string $why): void
+    {
+        $others = $plan->freshOptions()->pendingOptions()->reject(fn (TreatmentPlan $option) => $option->is($plan));
+
+        DB::transaction(function () use ($plan, $others, $why) {
+            $this->cancel($plan, $why);
+            $others->each(fn (TreatmentPlan $option) => $this->cancel($option, $why));
+        });
     }
 
     /**
@@ -665,6 +716,7 @@ final class TreatmentPlanService
         DB::transaction(function () use ($plan) {
             $plan->update(['status' => TreatmentPlanStatus::Accepted, 'accepted_at' => now(), 'payment_mode' => $plan->payment_mode ?? PlanPaymentMode::PerSession]);
             $this->lockItems($plan, $plan->items()->whereNull('accepted_at')->whereNot('status', PlanItemStatus::Cancelled)->get(), false);
+            $this->closeOtherOptions($plan);
         });
     }
 
@@ -719,6 +771,9 @@ final class TreatmentPlanService
 
                 // En un 2x1, la otra persona queda aceptada con la firma de quien paga.
                 $plan->companionPlans()->get()->each(fn (TreatmentPlan $companionPlan) => $this->accept($companionPlan));
+
+                // Firmó una de las opciones del presupuesto: las otras quedan guardadas, como no elegidas.
+                $this->closeOtherOptions($plan);
             }
 
             $this->lockItems($plan, $scheduled, true);
@@ -955,7 +1010,10 @@ final class TreatmentPlanService
             ->implode("\n");
     }
 
-    /** Presupuesto para el celular del paciente (o del titular). Null si no tiene celular. */
+    /**
+     * Presupuesto para el celular del paciente (o del titular). Null si no tiene celular. Si tiene opciones para
+     * elegir (implante, puente o prótesis), van todas en el mismo mensaje.
+     */
     public function whatsappDraft(TreatmentPlan $plan): ?WhatsappMessage
     {
         $plan->loadMissing('patient.account', 'doctor', 'items');
@@ -965,14 +1023,43 @@ final class TreatmentPlanService
             return null;
         }
 
+        $options = $plan->optionsToChooseFrom();
+
         return $this->outbox->draftForAccount($account, MessageTemplateKey::TreatmentPlan, [
             'nombre' => $plan->patient->first_name,
             'paciente' => $plan->patient->full_name,
             'doctor' => $plan->doctor->name,
-            'plan' => $this->text($plan).(($options = $this->paymentOptions($plan)) !== [] ? "\n\nFormas de pago:\n".collect($options)->map(fn (string $option) => '• '.$option)->implode("\n") : ''),
-            'total' => Money::format($plan->total()),
+            'plan' => $options->isNotEmpty()
+                ? $this->optionsText($options)
+                : $this->text($plan).(($payment = $this->paymentOptions($plan)) !== [] ? "\n\nFormas de pago:\n".collect($payment)->map(fn (string $option) => '• '.$option)->implode("\n") : ''),
+            // "S/ 4,700.00 con la opción 1 o S/ 2,400.00 con la opción 2".
+            'total' => $options->isNotEmpty()
+                ? Arr::join($options->map(fn (TreatmentPlan $option) => Money::format($option->total()).' con la opción '.$option->optionNumber())->all(), ', ', ' o ')
+                : Money::format($plan->total()),
             'vigencia' => ($until = $plan->validUntil()) ? ' (vale hasta el '.$until->translatedFormat('j \d\e F').')' : '',
         ], $plan->patient_id);
+    }
+
+    /**
+     * Las opciones del presupuesto para WhatsApp, una debajo de otra: su nombre y su precio, cuánto dura y sus
+     * sesiones, lo que incluye y cómo se puede pagar.
+     *
+     * @param  Collection<int, TreatmentPlan>  $options
+     */
+    public function optionsText(Collection $options): string
+    {
+        EloquentCollection::make($options->all())->loadMissing(['options', 'items.package']);
+
+        return $options
+            ->map(function (TreatmentPlan $option): string {
+                $sessions = $option->sessionsCount();
+                $facts = collect([$option->duration, $sessions === 1 ? '1 sesión' : $sessions.' sesiones'])->filter()->implode(', ');
+                $payment = $this->paymentOptions($option);
+
+                return $option->optionName().': '.Money::format($option->total())." ({$facts})\n".$this->text($option)
+                    .($payment !== [] ? "\nFormas de pago: ".implode(' ', $payment) : '');
+            })
+            ->implode("\n\n");
     }
 
     /**
@@ -1121,6 +1208,16 @@ final class TreatmentPlanService
     }
 
     private function syncPlan(TreatmentPlan $plan): void
+    {
+        $this->syncPlanStatus($plan);
+
+        // Si se empezó una de las opciones del presupuesto, el paciente eligió esa: las otras se cierran.
+        if ($plan->isChosen()) {
+            $this->closeOtherOptions($plan);
+        }
+    }
+
+    private function syncPlanStatus(TreatmentPlan $plan): void
     {
         if ($plan->status === TreatmentPlanStatus::Cancelled) {
             return;

@@ -71,4 +71,20 @@ class TreatmentStepsTest extends TestCase
 
         $this->assertNull(TreatmentScenes::svg('whitening', 1));
     }
+
+    public function test_to_compare_options_each_one_shows_how_its_procedure_ends_up(): void
+    {
+        $finished = fn (string $description) => TreatmentScenes::finished(new TreatmentPlanItem(['description' => $description]))?->toHtml();
+
+        $this->assertSame(TreatmentScenes::svg('implant', 6)?->toHtml(), $finished('Implante dental'));
+        $this->assertSame(TreatmentScenes::svg('crown', 4)?->toHtml(), $finished('Corona dental'));
+
+        // El puente y la prótesis no tienen paso a paso, pero sí su dibujo: el puente no sale como una corona suelta.
+        $drawings = array_map($finished, ['Puente fijo de 3 piezas', 'Prótesis removible', 'Prótesis total']);
+        $this->assertNotContains(null, $drawings);
+        $this->assertNotContains($finished('Corona dental'), $drawings);
+        $this->assertCount(3, array_unique($drawings));
+
+        $this->assertNull($finished('Evaluación'));
+    }
 }

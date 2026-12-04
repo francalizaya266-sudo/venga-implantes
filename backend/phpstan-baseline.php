@@ -3146,11 +3146,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Support/SlotPicker.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$accepted_at.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/VisitCloseOut.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$account.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Support/VisitCloseOut.php',
@@ -3173,21 +3168,6 @@ $ignoreErrors[] = [
 $ignoreErrors[] = [
     'rawMessage' => 'Cannot call method isToday() on string.',
     'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/VisitCloseOut.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Parameter #1 $patient of method App\\Services\\Patients\\PatientInsights::suggestedNextVisit() expects App\\Models\\Patient, Illuminate\\Database\\Eloquent\\Model|null given.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/VisitCloseOut.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Parameter #1 $patient of method App\\Services\\Patients\\PatientInsights::upcomingVisit() expects App\\Models\\Patient, Illuminate\\Database\\Eloquent\\Model|null given.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/VisitCloseOut.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Parameter #1 $patient of static method App\\Filament\\Resources\\Appointments\\AppointmentResource::nextVisitUrl() expects App\\Models\\Patient, Illuminate\\Database\\Eloquent\\Model|null given.',
-    'count' => 2,
     'path' => __DIR__.'/app/Filament/Support/VisitCloseOut.php',
 ];
 $ignoreErrors[] = [
@@ -6097,7 +6077,7 @@ $ignoreErrors[] = [
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Strict comparison using === between string and App\\Enums\\TreatmentPlanStatus::Draft will always evaluate to false.',
-    'count' => 4,
+    'count' => 3,
     'path' => __DIR__.'/app/Services/Clinical/TreatmentPlanService.php',
 ];
 $ignoreErrors[] = [

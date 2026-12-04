@@ -129,7 +129,7 @@ class TreatmentPlanResource extends Resource
     private static function withFollowUp(Builder $query): Builder
     {
         return $query
-            ->with(['patient.account', 'doctor', 'items.package', 'includedIn.patient'])
+            ->with(['patient.account', 'doctor', 'items.package', 'includedIn.patient', 'options'])
             ->whereHas('patient')
             ->addSelect([
                 'total_amount' => TreatmentPlanItem::query()
