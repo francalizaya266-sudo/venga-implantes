@@ -15,11 +15,17 @@ use Illuminate\Support\Collection;
 
 /**
  * Lo que falta configurar para que la web y los avisos den confianza: la foto de cada doctor, la del consultorio,
- * quién atiende lo que se reserva, el enlace a las opiniones de Google, la ubicación y un caso de antes y después.
- * Cada cosa con su enlace.
+ * quién atiende lo que se reserva, el enlace a las opiniones de Google, el botón para reservar desde Google, la
+ * ubicación y un caso de antes y después. Cada cosa con su enlace.
  */
 final class SetupChecklist
 {
+    /**
+     * El botón de reservar se pone en Google, no aquí: el sistema no puede ver si ya está. Lo marca quien lo puso, en
+     * la puesta a punto de la web.
+     */
+    public const GOOGLE_BOOKING = 'web.google_booking';
+
     /**
      * @return list<array{key: string, title: string, why: string, done: bool, url: string, link: string}>
      */
@@ -67,6 +73,14 @@ final class SetupChecklist
                 'done' => filled(Setting::get('clinic.reviews_url')),
                 'url' => WebSetup::getUrl().'#opiniones',
                 'link' => 'Pegar el enlace',
+            ],
+            [
+                'key' => 'google_booking',
+                'title' => 'El botón para reservar desde Google',
+                'why' => 'Quien busca el consultorio en Google o en Maps reserva su cita desde ahí, sin llamar.',
+                'done' => Setting::get(self::GOOGLE_BOOKING) === true,
+                'url' => WebSetup::getUrl().'#reservar-desde-google',
+                'link' => 'Ver cómo',
             ],
             [
                 'key' => 'maps',

@@ -45,6 +45,9 @@ return [
             'about' => null,
             // Foto real del consultorio o del equipo, arriba del inicio.
             'hero_image' => null,
+            // Ya pusieron el enlace de la reserva en el botón «Reserva» de su perfil de Google (Página web › Puesta a
+            // punto): lo marcan a mano, porque el sistema no ve el perfil de Google.
+            'google_booking' => false,
             // El encabezado y la franja de cierre de cada página (Página web › Textos de las páginas). En el título,
             // la última palabra sale en azul; para elegir otra parte se encierra entre asteriscos. La frase corta sobre
             // el título (kicker) viene vacía: el título ya dice qué hay y un lema encima solo suma ruido.

@@ -24,6 +24,7 @@ use App\Services\Backup\ExtraCopy;
 use App\Services\Backup\OffsiteCopies;
 use App\Services\ClinicSetupChecklist;
 use App\Services\Web\PageTexts;
+use App\Services\Web\SetupChecklist;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,6 +117,7 @@ final class ChangeHistory
         'web.logo' => 'Logo',
         'clinic.maps_url' => 'Enlace de Google Maps',
         'clinic.reviews_url' => 'Enlace a sus opiniones en Google',
+        SetupChecklist::GOOGLE_BOOKING => 'Botón para reservar desde Google, ya puesto',
         'clinic.google_rating' => 'Puntaje en Google',
         'clinic.google_reviews_count' => 'Cantidad de opiniones en Google',
         'clinic.instagram' => 'Instagram',

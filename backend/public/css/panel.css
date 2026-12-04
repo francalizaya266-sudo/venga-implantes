@@ -115,6 +115,13 @@
 .fi-main-sidebar { padding-inline-start: env(safe-area-inset-left); }
 @media print { .mobile-bar { display: none !important; } }
 
+/* Las listas con viñetas de una ficha (los pasos para agregar un enlace, por ejemplo): en el celular, la segunda línea
+   de un punto largo queda alineada con su texto y no debajo de la viñeta. Los pasos que se hacen en orden van
+   numerados (extraAttributes con la clase is-steps). */
+ul.fi-in-text.fi-bulleted, .fi-in-text.fi-bulleted ul { list-style-position: outside; padding-inline-start: 1.25rem; }
+ul.fi-in-text.fi-bulleted li + li, .fi-in-text.fi-bulleted ul li + li { margin-top: .25rem; }
+ul.fi-in-text.is-steps, .fi-in-text.is-steps ul { list-style-type: decimal; }
+
 /* ---------- Agenda en calendario ---------- */
 
 /*

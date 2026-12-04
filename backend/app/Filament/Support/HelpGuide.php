@@ -170,6 +170,10 @@ final class HelpGuide
                     'at' => 275,
                 ],
                 [
+                    'question' => '¿Cómo pongo el botón para reservar desde Google?',
+                    'answer' => 'En Página web › Puesta a punto, en «Reservar desde Google», están tu enlace para copiar y los pasos. Se hace una sola vez, en el perfil del consultorio en Google.',
+                ],
+                [
                     'question' => '¿Dónde pongo los videos de esta ayuda?',
                     'answer' => 'En Configuración › Ajustes, pestaña Ayuda: pega el enlace de cada video (YouTube o Google Drive).',
                 ],

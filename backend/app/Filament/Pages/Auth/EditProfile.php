@@ -24,7 +24,6 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use SensitiveParameter;
 
 /**
@@ -108,7 +107,7 @@ class EditProfile extends BaseEditProfile
                     ->hiddenLabel()
                     ->state('Este enlace solo funciona en esta computadora. Para el celular, abre el panel con su dirección de internet y copia el enlace de ahí.')
                     ->color('warning')
-                    ->visible(fn () => $this->calendarUrl() !== null && self::isOnlyOnThisComputer($this->calendarUrl())),
+                    ->visible(fn () => $this->calendarUrl() !== null && CopyLink::isOnlyOnThisComputer($this->calendarUrl())),
                 TextEntry::make('calendar_steps')
                     ->label('Cómo agregarlo a tu celular')
                     ->hiddenLabel()
@@ -216,14 +215,6 @@ class EditProfile extends BaseEditProfile
         $doctor = $this->doctor();
 
         return $doctor ? app(DoctorCalendarFeed::class)->url($doctor) : null;
-    }
-
-    /** Con el panel abierto en la misma computadora (localhost), el enlace apunta a ella: el celular no llega ahí. */
-    private static function isOnlyOnThisComputer(string $url): bool
-    {
-        $host = Str::lower((string) parse_url($url, PHP_URL_HOST));
-
-        return in_array($host, ['localhost', '127.0.0.1', '[::1]', '::1'], true) || Str::endsWith($host, ['.localhost', '.test']);
     }
 
     /** @return list<string> "Lunes: 09:00–13:00 y 15:00–19:00", un renglón por día. */

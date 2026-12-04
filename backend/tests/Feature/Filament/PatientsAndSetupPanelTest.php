@@ -44,6 +44,7 @@ use App\Models\Treatment;
 use App\Models\User;
 use App\Models\WhatsappMessage;
 use App\Services\Web\PublicImages;
+use App\Services\Web\SetupChecklist;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Radio;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -515,15 +516,16 @@ class PatientsAndSetupPanelTest extends TestCase
         $whitening = Treatment::factory()->create(['name' => 'Blanqueamiento', 'online_bookable' => true]);
         $whitening->doctors()->attach(Doctor::factory()->create(['accepts_online_booking' => false, 'is_public' => false]));
 
-        $this->assertSame('5', WebSetup::getNavigationBadge());
+        $this->assertSame('6', WebSetup::getNavigationBadge());
 
         Livewire::test(WebSetup::class)
             ->assertSeeInOrder([
-                'Lo que falta para que la web dé confianza', '1 de 6 listos',
+                'Lo que falta para que la web dé confianza', '1 de 7 listos',
                 'La foto de cada doctor', 'Falta la de Dra. Ana Torres.', 'Subir su foto',
                 'Una foto del consultorio en el inicio', 'Subir la foto',
                 'Quién atiende cada tratamiento de la reserva', 'Blanqueamiento no aparece en la reserva', 'Ver tratamientos',
                 'El enlace a sus opiniones en Google', 'Pegar el enlace',
+                'El botón para reservar desde Google', 'Ver cómo',
                 'Un caso de antes y después', 'Agregar un caso',
                 // Lo listo va al final, sin enlace.
                 'La ubicación en Google Maps',
@@ -536,10 +538,47 @@ class PatientsAndSetupPanelTest extends TestCase
         $whitening->doctors()->attach($ana);
         Setting::set('web.hero_image', 'inicio/consultorio.jpg');
         Setting::set('clinic.reviews_url', 'https://g.page/r/consultorio/review');
+        Setting::set(SetupChecklist::GOOGLE_BOOKING, true);
         SmileCase::factory()->create();
 
         $this->assertNull(WebSetup::getNavigationBadge());
         Livewire::test(WebSetup::class)->assertDontSee('Lo que falta para que la web dé confianza');
+    }
+
+    public function test_the_web_setup_gives_the_link_and_the_steps_to_book_from_google_and_the_admin_marks_it_once_done(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->app['url']->forceRootUrl('https://vengaimplantes.pe');
+        $this->app['url']->forceScheme('https');
+
+        Livewire::test(WebSetup::class)
+            ->assertSeeInOrder([
+                'El botón para reservar desde Google', WebSetup::getUrl().'#reservar-desde-google',
+                'Reservar desde Google', 'El enlace para el botón', 'https://vengaimplantes.pe/reservar?origen=google',
+                'Origen de las citas',
+                'Cómo ponerlo', 'business.google.com', '«Reserva»', '«Agregar vínculo»', '«Establecer vínculo preferido»',
+                'Copiar el enlace', 'Abrir mi perfil de Google', 'Ya lo puse en Google',
+            ], false)
+            ->assertDontSee('Este enlace es de esta computadora')
+            ->fillForm(['web' => ['google_booking' => true]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue(Setting::get(SetupChecklist::GOOGLE_BOOKING));
+        $this->assertTrue(collect(app(SetupChecklist::class)->items())->firstWhere('key', 'google_booking')['done']);
+
+        // Quien reserva por ese botón queda como llegado por Google, sin que se le pregunte cómo nos encontró.
+        parse_str((string) parse_url(WebSetup::googleBookingLink(), PHP_URL_QUERY), $query);
+        $this->getJson(route('api.v1.booking.options', $query))->assertJsonPath('data.origin', AppointmentOrigin::Google->value);
+    }
+
+    public function test_the_link_to_book_from_google_warns_when_the_panel_is_open_on_this_computer_only(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->app['url']->forceRootUrl('http://localhost:8000');
+
+        Livewire::test(WebSetup::class)
+            ->assertSee('Este enlace es de esta computadora y Google no puede abrirlo.');
     }
 
     public function test_the_doctor_schedule_is_edited_on_the_doctor_page(): void
