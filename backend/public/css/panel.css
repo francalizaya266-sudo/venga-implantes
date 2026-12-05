@@ -2855,6 +2855,25 @@ a.ap-visit:hover { background: var(--gray-50); }
 .dark .pay-total-value { color: #fff; }
 .dark .pay-total-note { color: var(--gray-400); }
 
+/* Vista previa de un aviso: su texto como llega al celular del paciente, en un globo como el de WhatsApp. */
+.message-preview { display: grid; gap: .5rem; align-content: start; }
+.message-preview-title { font-size: .875rem; line-height: 1.5rem; font-weight: 500; color: var(--gray-950); }
+.message-preview-chat { padding: 1rem .875rem; border-radius: .85rem; background: #efeae2; box-shadow: inset 0 0 0 1px rgb(17 27 33 / .06); }
+.message-preview-bubble { position: relative; width: fit-content; max-width: min(100%, 26rem); padding: .5rem .625rem .375rem; border-radius: 0 .6rem .6rem .6rem; background: #fff; box-shadow: 0 1px .5px rgb(11 20 26 / .13); }
+.message-preview-bubble::before { content: ""; position: absolute; top: 0; left: -.5rem; border-style: solid; border-width: 0 .5rem .625rem 0; border-color: transparent #fff transparent transparent; }
+.message-preview-text { font-size: .875rem; line-height: 1.4; color: #111b21; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message-preview-time { display: block; margin-top: .125rem; font-size: .75rem; line-height: 1; text-align: right; color: #667781; }
+.message-preview-note { font-size: .8125rem; line-height: 1.35; color: var(--gray-600); }
+.message-preview-warning { font-size: .8125rem; line-height: 1.35; font-weight: 500; color: var(--warning-700); }
+.dark .message-preview-title { color: #fff; }
+.dark .message-preview-chat { background: #0b141a; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .message-preview-bubble { background: #202c33; box-shadow: none; }
+.dark .message-preview-bubble::before { border-right-color: #202c33; }
+.dark .message-preview-text { color: #e9edef; }
+.dark .message-preview-time { color: #8696a0; }
+.dark .message-preview-note { color: var(--gray-400); }
+.dark .message-preview-warning { color: var(--warning-400); }
+
 /* El QR de Yape o Plin: grande y sobre blanco (también en modo oscuro), para que el celular del paciente lo lea. */
 .pay-qr { display: flex; align-items: center; gap: 1rem; margin: 0; padding: .75rem; border-radius: .85rem; background: var(--gray-50); box-shadow: inset 0 0 0 1px var(--gray-200); }
 .pay-qr-image { flex: none; width: 11rem; height: 11rem; object-fit: contain; padding: .35rem; border-radius: .6rem; background: #fff; }

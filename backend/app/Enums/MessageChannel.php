@@ -4,7 +4,7 @@ namespace App\Enums;
 
 use Filament\Support\Contracts\HasLabel;
 
-/** Por dónde sale un aviso: el WhatsApp del consultorio, la API oficial de WhatsApp o la pantalla del celular. */
+/** Por dónde sale un aviso: el WhatsApp del consultorio, la conexión oficial de WhatsApp (su API) o la pantalla del celular. */
 enum MessageChannel: string implements HasLabel
 {
     case ClickToChat = 'click_to_chat';
@@ -15,7 +15,7 @@ enum MessageChannel: string implements HasLabel
     {
         return match ($this) {
             self::ClickToChat => 'WhatsApp del consultorio',
-            self::CloudApi => 'API oficial de WhatsApp',
+            self::CloudApi => 'Conexión oficial de WhatsApp',
             self::WebPush => 'Aviso en el celular',
         };
     }

@@ -203,7 +203,8 @@ class AgendaToolsTest extends TestCase
 
         Livewire::test(ManageScheduleBlocks::class)
             ->mountAction('loadHolidays')
-            ->assertMountedActionModalSee('Nager.Date no respondió: es la lista de feriados que trae el sistema.')
+            ->assertMountedActionModalSee('No se pudo consultar la lista por internet: estos son los feriados que el sistema ya conoce.')
+            ->assertMountedActionModalDontSee('Nager')
             // Los que quedan del año ya vienen marcados.
             ->assertActionDataSet(['year' => 2026, 'days' => ['2026-12-08', '2026-12-09', '2026-12-25']])
             ->assertMountedActionModalSee(['Martes 8 de diciembre · Inmaculada Concepción', 'Viernes 25 de diciembre · Navidad'])
@@ -234,7 +235,7 @@ class AgendaToolsTest extends TestCase
 
         Livewire::test(ManageScheduleBlocks::class)
             ->mountAction('loadHolidays')
-            ->assertMountedActionModalSee(['Jueves 31 de diciembre · Fin de Año', 'Lista de feriados nacionales al día, consultada en Nager.Date (date.nager.at).'])
+            ->assertMountedActionModalSee(['Jueves 31 de diciembre · Fin de Año', 'Lista de feriados nacionales al día: se acaba de consultar por internet.'])
             ->assertActionDataSet(['days' => ['2026-12-08', '2026-12-09', '2026-12-25', '2026-12-31']])
             ->setActionData(['days' => ['2026-12-31']])
             ->callMountedAction()

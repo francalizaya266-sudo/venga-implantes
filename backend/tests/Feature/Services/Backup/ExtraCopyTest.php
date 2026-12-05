@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Backup\ExtraCopy;
 use App\Services\Backup\OffsiteCopies;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -129,6 +130,70 @@ class ExtraCopyTest extends TestCase
         $this->assertNull($extra->problemWith($this->folder.'/'));
         // La prueba de escritura no deja nada.
         $this->assertSame([], $this->copiesInTheFolder());
+    }
+
+    public function test_the_folder_of_onedrive_on_this_computer_is_chosen_with_one_tap_and_created_on_saving(): void
+    {
+        // La carpeta personal de quien usa la computadora, con su OneDrive: lo que el sistema encuentra en Windows.
+        $home = $this->folder.DIRECTORY_SEPARATOR.'casa';
+        File::ensureDirectoryExists($home.DIRECTORY_SEPARATOR.'OneDrive');
+        $before = ['USERPROFILE' => getenv('USERPROFILE'), 'OneDrive' => getenv('OneDrive'), 'OneDriveConsumer' => getenv('OneDriveConsumer'), 'OneDriveCommercial' => getenv('OneDriveCommercial')];
+        putenv('USERPROFILE='.$home);
+        putenv('OneDrive');
+        putenv('OneDriveConsumer');
+        putenv('OneDriveCommercial');
+
+        try {
+            $suggested = $home.DIRECTORY_SEPARATOR.'OneDrive'.DIRECTORY_SEPARATOR.ExtraCopy::SUGGESTED_NAME;
+            $this->assertSame([$suggested => 'OneDrive de esta computadora'], app(ExtraCopy::class)->suggestedFolders());
+
+            $this->actingAs(User::factory()->admin(isDentist: true)->create());
+            $this->artisan('respaldo:crear')->assertSuccessful();
+
+            Livewire::test(Backups::class)
+                ->mountAction('extraFolder')
+                ->assertMountedActionModalSee(['Usar la de:', 'OneDrive de esta computadora', 'Toca una de las de arriba y se llena sola.'])
+                ->assertMountedActionModalDontSee('Google Drive de esta computadora')
+                ->callAction(TestAction::make('use_'.md5($suggested))->schemaComponent('folder'))
+                ->assertSchemaStateSet(['folder' => $suggested])
+                ->callMountedAction()
+                ->assertHasNoActionErrors()
+                ->assertNotified('La copia más reciente ya está también en esa carpeta');
+
+            // La carpeta para las copias se creó sola dentro de OneDrive, y ya tiene la de hoy.
+            $this->assertSame(['respaldo_2026-10-23_030000.sql.gz'], array_map(basename(...), File::glob($suggested.'/*.sql.gz')));
+            // Una ruta escrita a mano que no existe no se crea: se avisa.
+            $this->assertStringStartsWith('No se encontró la carpeta.', (string) app(ExtraCopy::class)->problemWith($home.DIRECTORY_SEPARATOR.'Otra'));
+            $this->assertDirectoryDoesNotExist($home.DIRECTORY_SEPARATOR.'Otra');
+        } finally {
+            foreach ($before as $name => $value) {
+                putenv($value === false ? $name : $name.'='.$value);
+            }
+        }
+    }
+
+    public function test_without_a_cloud_folder_on_this_computer_the_path_is_pasted_with_the_steps_to_find_it(): void
+    {
+        $before = ['USERPROFILE' => getenv('USERPROFILE'), 'HOME' => getenv('HOME'), 'OneDrive' => getenv('OneDrive'), 'OneDriveConsumer' => getenv('OneDriveConsumer'), 'OneDriveCommercial' => getenv('OneDriveCommercial')];
+        putenv('USERPROFILE='.$this->folder);
+        putenv('OneDrive');
+        putenv('OneDriveConsumer');
+        putenv('OneDriveCommercial');
+
+        try {
+            $this->assertSame([], app(ExtraCopy::class)->suggestedFolders());
+
+            $this->actingAs(User::factory()->admin(isDentist: true)->create());
+
+            Livewire::test(Backups::class)
+                ->mountAction('extraFolder')
+                ->assertMountedActionModalSee('Abre la carpeta en el Explorador de archivos, haz clic en la barra de arriba, copia lo que sale y pégalo aquí.')
+                ->assertMountedActionModalDontSee(['Usar la de:', 'de esta computadora']);
+        } finally {
+            foreach ($before as $name => $value) {
+                putenv($value === false ? $name : $name.'='.$value);
+            }
+        }
     }
 
     public function test_the_dentist_admin_chooses_the_folder_and_the_page_says_where_todays_copy_is(): void

@@ -19,6 +19,9 @@ use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Arr;
@@ -181,17 +184,23 @@ class Backups extends Page
             ->schema([
                 TextInput::make('folder')
                     ->label('Carpeta')
-                    ->placeholder('C:\Users\consultorio\OneDrive\Copias del consultorio')
+                    ->placeholder('C:\\Users\\consultorio\\OneDrive\\Copias del consultorio')
                     ->required()
                     ->maxLength(255)
+                    // Las que el sistema encuentra en esta computadora se eligen con un toque: no hay que escribir su ruta.
+                    ->aboveContent(fn (ExtraCopy $extra) => self::folderShortcuts($extra))
                     ->rule(fn () => function (string $attribute, $value, $fail) {
-                        $problem = app(ExtraCopy::class)->problemWith((string) $value);
+                        $extra = app(ExtraCopy::class);
+                        $extra->createIfSuggested((string) $value);
+                        $problem = $extra->problemWith((string) $value);
 
                         if ($problem !== null) {
                             $fail($problem);
                         }
                     })
-                    ->helperText('Copia la ruta desde la barra de arriba del Explorador de archivos. Con Google Drive, usa la carpeta «Mi unidad» en modo «Reflejar archivos».'),
+                    ->helperText(fn (ExtraCopy $extra) => $extra->suggestedFolders() === []
+                        ? 'Abre la carpeta en el Explorador de archivos, haz clic en la barra de arriba, copia lo que sale y pégalo aquí. Con Google Drive, usa la carpeta «Mi unidad» en modo «Reflejar archivos».'
+                        : 'Toca una de las de arriba y se llena sola. Para otra (un USB, por ejemplo), ábrela en el Explorador de archivos, haz clic en la barra de arriba, copia lo que sale y pégalo aquí.'),
                 TextInput::make('keep')
                     ->label('Guardar ahí las últimas')
                     ->suffix('copias')
@@ -218,6 +227,35 @@ class Backups extends Page
                     ->status($saved === false ? 'warning' : 'success')
                     ->send();
             });
+    }
+
+    /**
+     * Un botón por cada carpeta que el sistema encuentra en esta computadora (la de OneDrive, la de Google Drive): al
+     * tocarlo, pone su ruta en el campo.
+     *
+     * @return list<Component|Action>
+     */
+    private static function folderShortcuts(ExtraCopy $extra): array
+    {
+        $suggested = $extra->suggestedFolders();
+
+        if ($suggested === []) {
+            return [];
+        }
+
+        return [
+            Text::make('Usar la de:'),
+            ...collect($suggested)
+                ->map(fn (string $label, string $folder): Action => Action::make('use_'.md5($folder))
+                    ->label($label)
+                    ->button()
+                    ->outlined()
+                    ->color('gray')
+                    ->size(Size::ExtraSmall)
+                    ->action(fn (Set $set) => $set('folder', $folder)))
+                ->values()
+                ->all(),
+        ];
     }
 
     public function stopExtraCopyAction(): Action

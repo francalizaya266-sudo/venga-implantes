@@ -21,6 +21,9 @@ final class ExtraCopy
     /** Cuántas copias se guardan en esa carpeta. */
     public const KEEP_SETTING = 'backups.extra_keep';
 
+    /** Cómo se llama la carpeta que se propone crear dentro de OneDrive o de Google Drive. */
+    public const SUGGESTED_NAME = 'Copias del consultorio';
+
     /** Una semana de copias: entran de sobra en un USB o en el espacio gratis de Drive y OneDrive. */
     public const KEEP_BY_DEFAULT = 7;
 
@@ -42,6 +45,45 @@ final class ExtraCopy
     public function keep(): int
     {
         return max(1, (int) Setting::get(self::KEEP_SETTING, self::KEEP_BY_DEFAULT));
+    }
+
+    /**
+     * Las carpetas que se eligen con un toque, sin escribir su ruta: la de OneDrive y la de Google Drive de esta
+     * computadora, si están. Dentro de cada una se propone una carpeta solo para las copias, que se crea al elegirla
+     * (createIfSuggested()). En un servidor sin esas carpetas no propone nada y la ruta se escribe a mano.
+     *
+     * @return array<string, string> La ruta completa => cómo se le dice ("OneDrive de esta computadora").
+     */
+    public function suggestedFolders(): array
+    {
+        $home = rtrim((string) (getenv('USERPROFILE') ?: getenv('HOME')), '\\/');
+        $inHome = fn (string ...$names): array => $home === '' ? [] : array_map(fn (string $name): string => $home.DIRECTORY_SEPARATOR.$name, $names);
+        $clouds = [
+            'OneDrive de esta computadora' => [getenv('OneDriveCommercial'), getenv('OneDriveConsumer'), getenv('OneDrive'), ...$inHome('OneDrive')],
+            // "Mi unidad" es como queda Google Drive en modo «Reflejar archivos», el único que las tareas automáticas ven.
+            'Google Drive de esta computadora' => $inHome('Mi unidad', 'My Drive'),
+        ];
+        $suggested = [];
+
+        foreach ($clouds as $label => $candidates) {
+            $root = collect($candidates)->first(fn (mixed $candidate): bool => is_string($candidate) && $candidate !== '' && is_dir($candidate));
+
+            if ($root !== null) {
+                $suggested[rtrim($root, '\\/').DIRECTORY_SEPARATOR.self::SUGGESTED_NAME] = $label;
+            }
+        }
+
+        return $suggested;
+    }
+
+    /** Crea la carpeta si es una de las que propone el sistema y todavía no existe. Otra ruta no se crea: se avisa que no está. */
+    public function createIfSuggested(string $folder): void
+    {
+        $folder = trim($folder);
+
+        if (! is_dir($folder) && array_key_exists($folder, $this->suggestedFolders())) {
+            @mkdir($folder);
+        }
     }
 
     /**
