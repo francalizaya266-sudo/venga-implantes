@@ -44,7 +44,7 @@
             <dt>Alergias</dt><dd>{{ $background->allergies ?: '—' }}</dd>
             <dt>Medicamentos</dt><dd>{{ $background->medications ?: '—' }}</dd>
             <dt>Operaciones</dt><dd>{{ $background->surgeries ?: '—' }}</dd>
-            <dt>Fuma</dt><dd>{{ $background->smoker === null ? '—' : ($background->smoker ? 'Sí' : 'No') }}</dd>
+            <dt>Fuma</dt><dd>{{ $background->smoker === null ? 'No se preguntó' : ($background->smoker ? 'Sí' : 'No') }}</dd>
             @if ($patient->sex !== Sex::Male)
                 <dt>Embarazo / lactancia</dt><dd>{{ collect([$background->is_pregnant ? 'Embarazada'.($background->pregnancy_weeks ? " ({$background->pregnancy_weeks} sem.)" : '') : null, $background->is_breastfeeding ? 'Dando de lactar' : null])->filter()->implode(' · ') ?: 'No' }}</dd>
             @endif

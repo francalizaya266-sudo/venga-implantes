@@ -907,6 +907,43 @@ button.cb-flag:focus-visible { outline: 2px solid var(--primary-600); outline-of
     .cb-short { display: inline; }
     .cb-unsaved { max-width: 9rem; }
 }
+/* Al bajar por la página la barra se encoge: sin la edad y el tratamiento, sin las etiquetas en verde, sin la hora ni
+   "Se guarda solo", y lo que falta (antecedentes, consentimiento) queda dicho sin sus botones, que siguen arriba y en
+   el menú de tres puntos. Quedan el nombre, las alertas, los pasos y Terminar. Con la barra de arriba sumaban 166 px
+   fijos, el 18 % de una pantalla de 900; así suman entre 120 y 130. El alto que suelta queda como margen (lo pone la
+   barra), y por ese hueco se puede tocar lo que pasa por debajo. */
+.consultation-bar { pointer-events: auto; }
+.fi-grid-col:has(> .fi-sc-component > .consultation-bar.is-compact) { pointer-events: none; }
+.consultation-bar.is-compact :is(.cb-meta, .cb-flag.is-ok, .cb-clock, .cb-tool-label, .cb-flag-ask > *, .cb-saved:not(:has(.cb-unsaved)), .cb-status:not(:has(.cb-unsaved)), .cb-flags:not(:has(.cb-flag:not(.is-ok)))) { display: none; }
+.consultation-bar.is-compact .cb-flag-ask { padding-block: .12rem; }
+.consultation-bar.is-compact .cb-unsaved { max-width: 11rem; }
+@media (min-width: 48rem) {
+    /* Una fila: nombre, pasos y botones; las alertas, si hay, en otra debajo. De los pasos, solo el actual lleva su
+       nombre: los otros quedan en su número. */
+    .consultation-bar.is-compact { grid-template-columns: minmax(0, 1fr) auto auto auto; grid-template-areas: "name steps status actions"; align-items: center; gap: .4rem 1rem; padding-block: .5rem; }
+    .consultation-bar.is-compact:has(.cb-flag:not(.is-ok)) { grid-template-areas: "name steps status actions" "flags flags flags flags"; }
+    .consultation-bar.is-compact :is(.cb-top, .cb-who, .cb-bottom) { display: contents; }
+    .consultation-bar.is-compact .cb-name { grid-area: name; }
+    .consultation-bar.is-compact .cb-flags { grid-area: flags; }
+    .consultation-bar.is-compact .cb-sections { grid-area: steps; }
+    .consultation-bar.is-compact .cb-status { grid-area: status; }
+    .consultation-bar.is-compact .cb-actions { grid-area: actions; }
+    .consultation-bar.is-compact .cb-sections a:not(.is-current) .cb-step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Sin ancho para todo, las herramientas esperan en el menú de tres puntos, donde también están. */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+    .consultation-bar.is-compact .cb-tools { display: none; }
+}
+/* Con ancho de sobra, las alertas entran en la misma fila, entre el nombre y los pasos. */
+@media (min-width: 80rem) {
+    .consultation-bar.is-compact, .consultation-bar.is-compact:has(.cb-flag:not(.is-ok)) { grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "name flags steps status actions"; }
+    .consultation-bar.is-compact .cb-name { max-width: 16rem; }
+}
+@media (max-width: 47.99rem) {
+    /* Celular: las alertas en una línea que se desliza, en vez de dos o tres filas. */
+    .consultation-bar.is-compact .cb-flags { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: .15rem; }
+    .consultation-bar.is-compact .cb-flags > * { flex: none; }
+}
 /* Mientras se atiende, la barra de accesos de abajo no hace falta y tapa lo que se escribe. */
 @media (max-width: 63.99rem) {
     body:has(.consultation-bar) .mobile-bar { display: none; }
@@ -1298,14 +1335,16 @@ button.sc-main:focus-visible, .sc-choice:focus-visible, .sc-link:focus-visible {
     .odv-card-brush .odv-siglas { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
 }
 
-/* Pantalla completa: solo el odontograma, lo más grande que entre; en pantallas anchas, la ficha al costado. */
+/* Pantalla completa: solo el odontograma, lo más grande que entre; en pantallas anchas, la ficha al costado. En una
+   tablet echada la ficha va debajo: al costado le quitaba un tercio del ancho y cada pieza quedaba en 43 px, más chica
+   que sin ampliar; así mide unos 66. */
 html.odv-locked { overflow: hidden; }
 /* Lo que contiene el odontograma (la columna fija, la sección…) sube por encima de la barra y el menú. */
 html.odv-locked :has(.odv.is-expanded) { z-index: 45 !important; }
 .odv.is-expanded .odv-frame { position: fixed; inset: 0; z-index: 45; overflow-y: auto; overscroll-behavior: contain; padding: 1rem clamp(1rem, 3vw, 2rem) calc(1rem + env(safe-area-inset-bottom)); background: var(--gray-50); }
 .dark .odv.is-expanded .odv-frame { background: var(--gray-950); }
 .odv.is-expanded .odv-scroll .odv-svg { max-width: max(38rem, calc((100dvh - 15rem) * var(--odv-ratio, 2.3))); }
-@media (min-width: 64rem) {
+@media (min-width: 64rem) and (pointer: fine), (min-width: 90rem) {
     .odv.is-expanded .odv-stage.has-card { display: grid; grid-template-columns: minmax(0, 1fr) 23rem; align-items: start; }
     .odv.is-expanded .odv-card { position: sticky; top: 0; }
     .odv.is-expanded .odv-card-body { grid-template-columns: minmax(0, 1fr); grid-template-areas: "faces" "hint" "list" "quick"; }

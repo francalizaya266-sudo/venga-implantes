@@ -1,7 +1,8 @@
 {{--
     Barra fija de la atención, que hace de encabezado, en dos filas. Arriba: quién es, qué se le hace hoy, sus alertas
     y el consentimiento; a la derecha, las herramientas y Terminar. Abajo: los tres pasos (marca dónde estás y cuáles
-    ya tienen algo escrito), cuánto va de la atención y si se guardó.
+    ya tienen algo escrito), cuánto va de la atención y si se guardó. Al bajar por la página se encoge: quedan el
+    nombre, las alertas y lo que falta, los pasos y Terminar.
 --}}
 <div
     class="consultation-bar"
@@ -10,6 +11,9 @@
         current: null,
         timer: null,
         ticking: false,
+        compact: false,
+        full: 0,
+        slack: 0,
         init() {
             // Guardado automático: cada 15 s, si algo cambió (lo decide el servidor).
             this.timer = setInterval(() => {
@@ -19,7 +23,7 @@
             this.onScroll = () => {
                 if (this.ticking) return;
                 this.ticking = true;
-                requestAnimationFrame(() => { this.ticking = false; this.measure(); this.spy(); });
+                requestAnimationFrame(() => { this.ticking = false; this.shrink(); this.keepHeight(); this.measure(); this.spy(); });
             };
             window.addEventListener('scroll', this.onScroll, { passive: true });
             window.addEventListener('resize', this.onScroll);
@@ -37,6 +41,19 @@
         },
         leftColumn() {
             return document.querySelector('.consultation-split > .fi-grid > .fi-grid-col');
+        },
+        // Al bajar, la barra se encoge; al volver arriba, recupera su tamaño. El alto que suelta queda como margen
+        // debajo de ella: así lo que sigue no salta cuando cambia.
+        shrink() {
+            const down = window.scrollY > (this.compact ? 40 : 120);
+            if (down === this.compact) return;
+            this.full = down ? this.$el.offsetHeight : 0;
+            this.compact = down;
+            this.slack = 0;
+            if (down) this.$nextTick(() => this.keepHeight());
+        },
+        keepHeight() {
+            if (this.compact) this.slack = Math.max(0, this.full - this.$el.offsetHeight);
         },
         // Hasta dónde tapa la barra: para saltar a una sección y para fijar el odontograma justo debajo.
         // Si el odontograma es más alto que la pantalla, se fija por abajo para que se pueda ver entero.
@@ -72,6 +89,8 @@
             document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         },
     }"
+    x-bind:class="{ 'is-compact': compact }"
+    x-bind:style="{ marginBottom: compact && slack ? slack + 'px' : null }"
 >
     <div class="cb-top">
         <div class="cb-who">
@@ -171,7 +190,9 @@
                     :class="{ 'is-current': current === @js($id) }"
                     :aria-current="current === @js($id) ? 'location' : null"
                     x-on:click.prevent="go(@js($id))"
-                ><span class="cb-step-num" aria-hidden="true">{{ $loop->iteration }}</span>{{ $label }}@if (in_array($id, $filled, true))<span class="cb-sr"> (tiene datos)</span>@endif</a>
+                    {{-- Encogida, solo el paso actual lleva su nombre a la vista: el de los otros sale al pasar el mouse. --}}
+                    :title="compact && current !== @js($id) ? @js($label) : null"
+                ><span class="cb-step-num" aria-hidden="true">{{ $loop->iteration }}</span><span class="cb-step-label">{{ $label }}</span>@if (in_array($id, $filled, true))<span class="cb-sr"> (tiene datos)</span>@endif</a>
             @endforeach
         </nav>
 

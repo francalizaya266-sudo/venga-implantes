@@ -11,6 +11,7 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
@@ -23,6 +24,13 @@ use Filament\Support\Icons\Heroicon;
  */
 final class EditMedicalBackgroundAction
 {
+    /** Las tres respuestas de "¿Fuma?" en la ventana. Se guardan como sí, no o vacío (no se preguntó). */
+    private const SMOKES = 'yes';
+
+    private const DOES_NOT_SMOKE = 'no';
+
+    private const NOT_ASKED = 'unknown';
+
     /** @param  Closure  $patient  Devuelve el paciente (recibe el registro de la pantalla como $record). */
     public static function make(Closure $patient, string $name = 'editBackground'): Action
     {
@@ -35,9 +43,13 @@ final class EditMedicalBackgroundAction
             ->modalHeading('Antecedentes médicos')
             ->modalDescription('Pregunta por alergias, enfermedades y medicamentos. Si no tiene, toca "No tiene" para dejarlo registrado.')
             ->modalSubmitActionLabel('Guardar')
-            ->fillForm(fn (Action $action) => $resolve($action)->medicalBackground?->only([
-                'conditions', 'allergies', 'medications', 'surgeries', 'is_pregnant', 'pregnancy_weeks', 'is_breastfeeding', 'smoker', 'notes',
-            ]) ?? [])
+            ->fillForm(function (Action $action) use ($resolve): array {
+                $saved = $resolve($action)->medicalBackground?->only([
+                    'conditions', 'allergies', 'medications', 'surgeries', 'is_pregnant', 'pregnancy_weeks', 'is_breastfeeding', 'smoker', 'notes',
+                ]) ?? [];
+
+                return [...$saved, 'smoker' => self::smokingAnswer($saved['smoker'] ?? null)];
+            })
             ->schema(fn (Action $action) => [
                 Textarea::make('allergies')
                     ->label('Alergias')
@@ -56,9 +68,19 @@ final class EditMedicalBackgroundAction
                 Textarea::make('surgeries')
                     ->label('Operaciones o internamientos')
                     ->rows(2),
+                // Tres respuestas y no un interruptor: apagado quedaba guardado "No" aunque nadie lo hubiera preguntado, y
+                // de ese dato sale el aviso de riesgo antes de una cirugía o un implante.
+                ToggleButtons::make('smoker')
+                    ->label('¿Fuma?')
+                    ->options([self::SMOKES => 'Sí', self::DOES_NOT_SMOKE => 'No', self::NOT_ASKED => 'No se preguntó'])
+                    ->inline()
+                    ->dehydrateStateUsing(fn (?string $state): ?bool => match ($state) {
+                        self::SMOKES => true,
+                        self::DOES_NOT_SMOKE => false,
+                        default => null,
+                    }),
                 Grid::make(3)
                     ->schema([
-                        Toggle::make('smoker')->label('Fuma'),
                         Toggle::make('is_pregnant')
                             ->label('Embarazada')
                             ->live()
@@ -125,6 +147,16 @@ final class EditMedicalBackgroundAction
 
                 Notification::make()->success()->title('Antecedentes guardados: sin nada relevante')->send();
             });
+    }
+
+    /** Lo guardado en "Fuma" (sí, no o vacío), como el botón que le toca en la ventana. */
+    private static function smokingAnswer(?bool $smoker): string
+    {
+        return match ($smoker) {
+            true => self::SMOKES,
+            false => self::DOES_NOT_SMOKE,
+            null => self::NOT_ASKED,
+        };
     }
 
     /** "No tiene", de un toque: deja escrito "Ninguna" para que se sepa que se preguntó. */

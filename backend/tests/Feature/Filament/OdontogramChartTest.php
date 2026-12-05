@@ -242,6 +242,25 @@ class OdontogramChartTest extends TestCase
             ->assertSeeHtml('--odv-teeth: 10"');
     }
 
+    public function test_on_a_tablet_the_drawing_enlarges_itself_the_first_time_it_is_used(): void
+    {
+        $script = (string) file_get_contents(public_path('js/odontogram.js'));
+
+        // Tablet: se toca con el dedo y hay sitio a lo ancho y a lo alto (un celular echado no cuenta).
+        $this->assertStringContainsString("coarse() && window.matchMedia('(min-width: 40rem) and (min-height: 40rem)').matches", $script);
+
+        // Se amplía solo una vez, al tocar una pieza o al elegir un hallazgo; quien vuelve al tamaño normal, se queda ahí.
+        $this->assertMatchesRegularExpression('#enlargeOnTablet\(\) \{\s*if \(! onTablet\(\) \|\| this\.expanded \|\| this\.enlargedItself\) \{\s*return false;#', $script);
+        $this->assertSame(2, substr_count($script, 'this.enlargeOnTablet()'));
+
+        // Ampliado en una tablet, la ficha de la pieza va debajo del dibujo y no al costado, donde le quitaba un tercio
+        // del ancho: al costado solo con mouse o en pantallas de 1440 px o más.
+        $this->assertMatchesRegularExpression(
+            '#@media \(min-width: 64rem\) and \(pointer: fine\), \(min-width: 90rem\) \{\s*\.odv\.is-expanded \.odv-stage\.has-card \{ display: grid;#',
+            (string) file_get_contents(public_path('css/panel.css')),
+        );
+    }
+
     public function test_the_abbreviation_box_is_seen_only_on_the_teeth_that_have_one(): void
     {
         [$doctor, $consultation] = $this->consultation();

@@ -7,6 +7,7 @@ use App\Enums\DiagnosisType;
 use App\Enums\Sex;
 use App\Enums\SnippetField;
 use App\Enums\ToothState;
+use App\Enums\TreatmentPlanStatus;
 use App\Enums\UserRole;
 use App\Exceptions\ClinicalException;
 use App\Filament\Resources\Consultations\ConsultationResource;
@@ -26,6 +27,7 @@ use App\Models\Icd10Code;
 use App\Models\Patient;
 use App\Models\TextSnippet;
 use App\Models\Treatment;
+use App\Models\TreatmentPlan;
 use App\Models\User;
 use App\Services\Clinical\ConsultationService;
 use Database\Seeders\CatalogSeeder;
@@ -247,6 +249,40 @@ class ClinicalPanelTest extends TestCase
         $this->assertSame($doctor->user->id, $patient->medicalBackground()->sole()->updated_by_user_id);
     }
 
+    public function test_smoking_is_saved_as_yes_no_or_not_asked(): void
+    {
+        [$doctor, $appointment] = $this->appointmentToday();
+        $patient = $appointment->patient;
+        $this->actingAs($doctor->user);
+        $window = fn () => TestAction::make('editBackground')->schemaComponent('background', schema: 'infolist');
+
+        // Sin tocar la pregunta queda sin respuesta: antes se guardaba "No" aunque nadie lo hubiera preguntado.
+        $patient->medicalBackground()->create(['allergies' => 'Ninguna', 'medications' => 'Ninguna', 'conditions' => []]);
+        Livewire::test(ViewClinicalRecord::class, ['record' => $patient->getRouteKey()])
+            ->mountAction($window())
+            ->assertMountedActionModalSee(['¿Fuma?', 'No se preguntó'])
+            ->assertSchemaStateSet(['smoker' => 'unknown'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+        $this->assertNull($patient->medicalBackground()->sole()->smoker);
+        // Y la historia lo dice así, no como un "No".
+        Livewire::test(ViewClinicalRecord::class, ['record' => $patient->getRouteKey()])->assertSeeInOrder(['Fuma', 'No se preguntó']);
+
+        Livewire::test(ViewClinicalRecord::class, ['record' => $patient->getRouteKey()])
+            ->callAction($window(), data: ['smoker' => 'no'])
+            ->assertHasNoActionErrors();
+        $this->assertFalse($patient->medicalBackground()->sole()->smoker);
+
+        // Lo guardado vuelve a su botón, y se puede cambiar a que sí fuma.
+        Livewire::test(ViewClinicalRecord::class, ['record' => $patient->getRouteKey()])
+            ->mountAction($window())
+            ->assertSchemaStateSet(['smoker' => 'no'])
+            ->fillForm(['smoker' => 'yes'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors();
+        $this->assertTrue($patient->medicalBackground()->sole()->smoker);
+    }
+
     public function test_doctors_register_medical_background_and_alerts_show_up(): void
     {
         [$doctor, $appointment] = $this->appointmentToday();
@@ -304,11 +340,25 @@ class ClinicalPanelTest extends TestCase
         $patient->update(['sex' => Sex::Female]);
         $this->actingAs($doctor->user);
 
-        // Nunca se preguntó: un solo aviso, el de su recuadro, y ninguna respuesta que nadie dio ("No", "Ninguna").
+        // Nunca se preguntó: se dice arriba, con su botón, porque su recuadro va debajo del odontograma (que ahora ocupa
+        // todo el ancho). Ninguna respuesta que nadie dio ("No", "Ninguna").
         $this->get(PatientResource::getUrl('clinical', ['record' => $patient]))
             ->assertOk()
-            ->assertSeeInOrder([$patient->full_name, 'Historia clínica · 35 años', 'Nueva atención', 'Antecedentes médicos', 'Sin registrar', 'Registrar antecedentes', 'Sin antecedentes relevantes', 'Odontograma'])
-            ->assertDontSee(['Faltan los antecedentes médicos', 'Ninguna registrada', 'Embarazo / lactancia']);
+            ->assertSeeInOrder([
+                $patient->full_name, 'Historia clínica · 35 años', 'Nueva atención',
+                'Faltan los antecedentes médicos', 'Completar antecedentes',
+                'Odontograma',
+                'Antecedentes médicos', 'Sin registrar', 'Registrar antecedentes', 'Sin antecedentes relevantes',
+            ])
+            ->assertDontSee(['Ninguna registrada', 'Embarazo / lactancia']);
+
+        // El botón de arriba abre ahí mismo la ventana de antecedentes.
+        $asked = Patient::factory()->create();
+        Appointment::factory()->for($doctor)->for($appointment->treatment)->for($asked)->at('2026-11-03 11:00')->confirmed()->create();
+        Livewire::test(ViewClinicalRecord::class, ['record' => $asked->getRouteKey()])
+            ->callAction(TestAction::make('completeBackground')->schemaComponent('clinicalAlert.alert', schema: 'infolist'), data: ['allergies' => 'Penicilina'])
+            ->assertNotified('Antecedentes guardados');
+        $this->assertSame('Penicilina', $asked->medicalBackground()->sole()->allergies);
 
         // Con un toque queda dicho que no tiene nada relevante, con quién y cuándo.
         Livewire::test(ViewClinicalRecord::class, ['record' => $patient->getRouteKey()])
@@ -335,6 +385,23 @@ class ClinicalPanelTest extends TestCase
             ->callAction(TestAction::make('completeBackground')->schemaComponent('clinicalAlert.alert', schema: 'infolist'), data: ['allergies' => 'Látex'])
             ->assertNotified('Antecedentes guardados');
         $this->assertSame('Látex', $other->medicalBackground()->sole()->allergies);
+    }
+
+    public function test_the_odontogram_takes_the_whole_width_and_the_background_and_the_plan_go_below(): void
+    {
+        [$doctor, $appointment] = $this->appointmentToday();
+        $patient = $appointment->patient;
+        $patient->medicalBackground()->create(['allergies' => 'Ninguna', 'medications' => 'Ninguna', 'conditions' => []]);
+        $plan = TreatmentPlan::create(['patient_id' => $patient->id, 'doctor_id' => $doctor->id, 'title' => 'Plan de tratamiento', 'status' => TreatmentPlanStatus::InProgress, 'accepted_at' => now()->subWeek()]);
+        $plan->items()->create(['treatment_id' => $appointment->treatment_id, 'description' => 'Curación con resina', 'tooth' => '36', 'unit_price' => 150, 'accepted_at' => now()->subWeek()]);
+        $this->actingAs($doctor->user);
+
+        // Con los antecedentes ya preguntados y sin nada que cuidar, lo primero es el odontograma; sus dos recuadros
+        // van debajo, lado a lado.
+        $this->get(PatientResource::getUrl('clinical', ['record' => $patient]))
+            ->assertOk()
+            ->assertSeeInOrder(['Nueva atención', 'Odontograma', 'Antecedentes médicos', 'Plan de tratamiento', 'Curación con resina'])
+            ->assertDontSee('Faltan los antecedentes médicos');
     }
 
     public function test_the_odontogram_list_counts_teeth_like_its_filters_with_the_absent_apart(): void
