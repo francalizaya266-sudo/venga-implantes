@@ -6,6 +6,7 @@ use App\Enums\ExpenseCategory;
 use App\Enums\PaymentMethod;
 use App\Filament\Actions\RegisterPaymentAction;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Expenses\Pages\ManageExpenses;
 use App\Models\Expense;
 use BackedEnum;
@@ -70,10 +71,8 @@ class ExpenseResource extends Resource
                 ->native(false)
                 ->helperText('Los materiales no se anotan aquí: el inventario ya cuenta lo que se usa en cada atención.')
                 ->columnSpanFull(),
-            TextInput::make('amount')
+            MoneyInput::make('amount')
                 ->label('Monto')
-                ->prefix('S/')
-                ->numeric()
                 ->minValue(0.1)
                 ->maxValue(999999)
                 ->required(),

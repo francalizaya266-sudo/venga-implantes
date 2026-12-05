@@ -26,7 +26,11 @@
 <script src="{{ asset('js/odontogram.js') }}?v={{ @filemtime(public_path('js/odontogram.js')) }}"></script>
 {{-- La ayuda del «?» de arriba: qué video se ve y desde qué parte. También registra su componente antes que Alpine. --}}
 <script src="{{ asset('js/help.js') }}?v={{ @filemtime(public_path('js/help.js')) }}"></script>
-{{-- Los avisos de campo vacío o mal escrito, en español y no en el idioma del navegador. --}}
+{{-- Los montos con separador de miles y sin que la rueda del mouse cambie una cifra. Antes que Alpine: los montos lo llaman. --}}
+<script src="{{ asset('js/number-fields.js') }}?v={{ @filemtime(public_path('js/number-fields.js')) }}"></script>
+{{-- Los errores de un formulario, junto a cada campo y no en el globo del navegador; el cursor va al primero. --}}
+<script src="{{ asset('js/form-errors.js') }}?v={{ @filemtime(public_path('js/form-errors.js')) }}" defer></script>
+{{-- Donde el globo del navegador todavía sale (la hora del selector de fechas), en español y no en su idioma. --}}
 <script src="{{ asset('js/validation-messages.js') }}?v={{ @filemtime(public_path('js/validation-messages.js')) }}" defer></script>
 {{-- Safari del iPhone solo muestra el estado "tocado" (:active) si la página escucha los toques. --}}
 <script>document.addEventListener('touchstart', function () {}, { passive: true });</script>

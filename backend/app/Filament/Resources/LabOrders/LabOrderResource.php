@@ -7,6 +7,7 @@ use App\Enums\LabOrderStatus;
 use App\Enums\PaymentMethod;
 use App\Filament\Actions\RegisterPaymentAction;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Appointments\Schemas\AppointmentForm;
 use App\Filament\Resources\LabOrders\Pages\ManageLabOrders;
@@ -127,10 +128,8 @@ class LabOrderResource extends Resource
                 ->required()
                 ->live()
                 ->helperText(fn (Get $get) => self::visitBeforeDelivery($patientId ?? $get('patient_id'), $get('due_on'))),
-            TextInput::make('cost')
+            MoneyInput::make('cost')
                 ->label('Costo')
-                ->prefix('S/')
-                ->numeric()
                 ->minValue(0)
                 ->maxValue(999999)
                 // Lo pagado ya está en Gastos con ese monto: para cambiarlo se anula el gasto en Caja.
@@ -347,10 +346,8 @@ class LabOrderResource extends Resource
             ->modalWidth(Width::Large)
             ->modalSubmitActionLabel('Anotar pago')
             ->schema([
-                TextInput::make('amount')
+                MoneyInput::make('amount')
                     ->label('Monto')
-                    ->prefix('S/')
-                    ->numeric()
                     ->minValue(0.1)
                     ->maxValue(999999)
                     ->default(fn (LabOrder $record) => (float) $record->cost > 0 ? (float) $record->cost : null)

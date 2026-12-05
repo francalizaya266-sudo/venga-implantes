@@ -4,6 +4,7 @@ namespace App\Filament\Resources\TreatmentPackages;
 
 use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\PaymentTermsFields;
 use App\Filament\Resources\TreatmentPackages\Pages\ManageTreatmentPackages;
 use App\Models\Treatment;
@@ -12,6 +13,7 @@ use App\Models\TreatmentPackageItem;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Support\Money;
 use BackedEnum;
+use Closure;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -133,10 +135,8 @@ class TreatmentPackageResource extends Resource
                 Grid::make(['default' => 1, 'md' => 3])->schema([
                     Text::make(fn (Get $get) => 'Precio normal: '.Money::format(self::normalPrice($get('items') ?? [])))
                         ->weight(FontWeight::Medium),
-                    TextInput::make('price')
+                    MoneyInput::make('price')
                         ->label('Precio del paquete')
-                        ->prefix('S/')
-                        ->numeric()
                         ->minValue(0)
                         ->required()
                         ->live(onBlur: true)
@@ -173,13 +173,16 @@ class TreatmentPackageResource extends Resource
                                 ->default(true)
                                 ->live()
                                 ->afterStateUpdated(fn (Get $get, Set $set) => self::syncPerSession($get, $set)),
-                            TextInput::make('upfront_discount')
+                            MoneyInput::make('upfront_discount')
                                 ->label('Descuento si paga todo junto')
-                                ->prefix('S/')
-                                ->numeric()
                                 ->minValue(0)
                                 ->default(0)
-                                ->lte('price')
+                                // Sin precio todavía no hay con qué comparar: el aviso que toca es el del precio.
+                                ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                    if (filled($get('price')) && (float) $value > (float) $get('price')) {
+                                        $fail('El descuento no puede ser mayor que el precio del paquete.');
+                                    }
+                                })
                                 ->visible(fn (Get $get) => (bool) $get('allows_upfront'))
                                 ->live(onBlur: true),
                         ]),

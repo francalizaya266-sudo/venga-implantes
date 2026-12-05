@@ -6,6 +6,7 @@ use App\Enums\TreatmentKind;
 use App\Enums\WebPresence;
 use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\WebPhotoUpload;
 use App\Filament\Resources\Treatments\Pages\ManageTreatments;
 use App\Models\Doctor;
@@ -103,6 +104,7 @@ class TreatmentResource extends Resource
                             ->minValue(5)
                             ->maxValue(480)
                             ->step(5)
+                            ->multipleOf(5)
                             ->default(30)
                             ->required()
                             ->helperText(fn (?Treatment $record) => self::durationHelp($record)),
@@ -138,10 +140,8 @@ class TreatmentResource extends Resource
                     ->columns(2)
                     ->schema([
                         // El mismo nombre que en Paquetes: "Precio normal" es lo que suman sus tratamientos.
-                        TextInput::make('price_from')
+                        MoneyInput::make('price_from')
                             ->label('Precio normal')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->disabled(fn () => ! self::decidesTheOffer())
                             ->helperText('El que proponen los presupuestos y suman los paquetes. En la web sale como "desde S/ …".'),

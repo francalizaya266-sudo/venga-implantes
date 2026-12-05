@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Patients\RelationManagers;
 
+use App\Filament\Forms\MoneyInput;
 use App\Models\Charge;
 use App\Models\Doctor;
 use App\Models\User;
@@ -86,16 +87,12 @@ class ChargesRelationManager extends RelationManager
                             ->label('Concepto')
                             ->required()
                             ->maxLength(255),
-                        TextInput::make('amount')
+                        MoneyInput::make('amount')
                             ->label('Precio')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0.01)
                             ->required(),
-                        TextInput::make('discount')
+                        MoneyInput::make('discount')
                             ->label('Descuento')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->lte('amount')
                             ->live(onBlur: true),

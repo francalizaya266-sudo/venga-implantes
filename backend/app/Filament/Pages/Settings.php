@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\MessageChannel;
 use App\Filament\Concerns\HasSettingsMenuGroup;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Pages\Concerns\EditsSettings;
 use App\Filament\Resources\MessageTemplates\MessageTemplateResource;
 use App\Filament\Resources\Supplies\SupplyResource;
@@ -350,10 +351,8 @@ class Settings extends Page
                                 Section::make('Meta y reportes')
                                     ->columns(2)
                                     ->schema([
-                                        TextInput::make('reports.monthly_goal')
+                                        MoneyInput::make('reports.monthly_goal')
                                             ->label('Meta de cobro del mes')
-                                            ->prefix('S/')
-                                            ->numeric()
                                             ->integer()
                                             ->minValue(1)
                                             ->maxValue(10_000_000)

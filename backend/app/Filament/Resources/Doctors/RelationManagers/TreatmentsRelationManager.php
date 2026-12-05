@@ -104,6 +104,7 @@ class TreatmentsRelationManager extends RelationManager
             ->minValue(5)
             ->maxValue(480)
             ->step(5)
+            ->multipleOf(5)
             ->helperText('Vacío = lo que suele tardar en la práctica (si ya hay atenciones medidas) o la duración general.');
     }
 }

@@ -140,6 +140,41 @@ class TreatmentPackagePanelTest extends TestCase
             ->assertMountedActionModalDontSee(['Cuesta', 'Ahorra']);
     }
 
+    public function test_a_package_without_a_price_asks_for_the_price_and_does_not_complain_about_its_discount(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Repeater::fake();
+
+        Livewire::test(ManageTreatmentPackages::class)
+            ->mountAction('create')
+            ->fillForm(['name' => 'Ortodoncia completa', 'items' => [['treatment_id' => $this->brackets->id, 'quantity' => 1, 'sessions_planned' => 1]]])
+            ->callMountedAction()
+            ->assertHasActionErrors(['price' => 'Completa el campo "Precio del paquete".'])
+            ->assertHasNoActionErrors(['upfront_discount']);
+
+        $this->assertSame(0, TreatmentPackage::count());
+    }
+
+    public function test_a_discount_for_paying_at_once_that_is_higher_than_the_package_price_is_rejected(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        Repeater::fake();
+
+        Livewire::test(ManageTreatmentPackages::class)
+            ->mountAction('create')
+            ->fillForm([
+                'name' => 'Ortodoncia completa',
+                'items' => [['treatment_id' => $this->brackets->id, 'quantity' => 1, 'sessions_planned' => 1]],
+                'price' => 2000,
+                'allows_upfront' => true,
+                'upfront_discount' => 2500,
+            ])
+            ->callMountedAction()
+            ->assertHasActionErrors(['upfront_discount' => 'El descuento no puede ser mayor que el precio del paquete.']);
+
+        $this->assertSame(0, TreatmentPackage::count());
+    }
+
     public function test_switching_a_package_off_says_the_plans_that_use_it_stay(): void
     {
         $package = TreatmentPackage::factory()->create(['name' => 'Ortodoncia completa']);

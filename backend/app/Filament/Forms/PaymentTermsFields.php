@@ -31,10 +31,8 @@ final class PaymentTermsFields
         };
 
         return array_values(array_filter([
-            TextInput::make('down_payment')
+            MoneyInput::make('down_payment')
                 ->label('Inicial')
-                ->prefix('S/')
-                ->numeric()
                 ->minValue(0)
                 ->live(onBlur: true)
                 ->afterStateUpdated($countFromMonthly),
@@ -59,10 +57,8 @@ final class PaymentTermsFields
                 ->live(onBlur: true)
                 // Al elegir cuántas cuotas, el resto se reparte en partes iguales.
                 ->afterStateUpdated(fn (Set $set) => $set('monthly_amount', null)),
-            TextInput::make('monthly_amount')
+            MoneyInput::make('monthly_amount')
                 ->label('Cuota mensual')
-                ->prefix('S/')
-                ->numeric()
                 ->minValue(1)
                 ->placeholder(function (Get $get) use ($rest): ?string {
                     $count = (int) $get('installments');

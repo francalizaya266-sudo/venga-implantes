@@ -5,6 +5,7 @@ namespace App\Filament\Resources\PurchaseOrders;
 use App\Enums\PurchaseOrderStatus;
 use App\Exceptions\InventoryException;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\PurchaseOrders\Pages\ManagePurchaseOrders;
 use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Models\PurchaseOrder;
@@ -140,10 +141,8 @@ class PurchaseOrderResource extends Resource
                             ->native(false)
                             ->displayFormat('d/m/Y')
                             ->closeOnDateSelection(),
-                        TextInput::make('unit_cost')
+                        MoneyInput::make('unit_cost')
                             ->label('Costo por unidad')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->visible(fn () => auth()->user()->can('viewCosts', Supply::class)),
                     ]))

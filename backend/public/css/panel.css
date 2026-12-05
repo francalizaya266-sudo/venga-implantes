@@ -30,6 +30,13 @@
 /* La caja de acciones de arriba de una lista, vacía hasta que se marcan filas, no deja un hueco. */
 .fi-ta-header-toolbar > .fi-ta-actions:not(:has(*)) { display: none; }
 
+/*
+ * Un campo que recibe el cursor, o el primero con error al guardar, no queda debajo de la barra de arriba ni de la
+ * barra fija de "Guardar" (o la de abajo, en el celular): el navegador deja ese aire al traerlo a la vista. Es el
+ * criterio 2.4.11 de WCAG 2.2, "el foco no queda tapado".
+ */
+[data-field-wrapper], .fi-fo-field :is(input, select, textarea, button, [tabindex]) { scroll-margin-block: calc(var(--topbar-height, 4rem) + 1rem) 6.5rem; }
+
 /* El rojo de "No asistió" y de los demás botones y enlaces en rojo, un tono más oscuro en modo claro: el de fábrica
    (600) no llegaba a 4.5:1 sobre la pastilla gris de las filas ni sobre el fondo de la página. */
 .fi-btn.fi-outlined.fi-color-danger, .fi-link.fi-color-danger { --text: var(--danger-700); }
@@ -115,6 +122,12 @@
     .dark .mobile-bar-item.is-primary { color: var(--gray-200); }
     /* Que lo último de la página no quede tapado por la barra. */
     body:has(.mobile-bar) .fi-main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    /*
+     * Donde "Guardar" va fijo abajo (el formulario del doctor), la barra de accesos se esconde, como al contar el
+     * inventario: las dos iban en el mismo lugar y la de accesos tapaba "Guardar". Para ir a otra pantalla está el menú.
+     */
+    body:has(.fi-sc-actions.fi-sticky) .mobile-bar { display: none; }
+    .fi-sc-actions.fi-sticky .fi-ac { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
     /* Con el celular de costado, los botones de las puntas no quedan bajo la muesca. */
     .mobile-bar { padding-inline: max(.4rem, env(safe-area-inset-left)) max(.4rem, env(safe-area-inset-right)); }
 }

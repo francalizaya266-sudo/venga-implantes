@@ -421,7 +421,7 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Concerns/HasPatientSummaryActions.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Parameter #1 $array (array{0: Filament\\Forms\\Components\\TextInput, 1: Filament\\Forms\\Components\\TextInput, 2: Filament\\Forms\\Components\\TextInput, 3?: Filament\\Forms\\Components\\DatePicker}) of array_values is already a list, call has no effect.',
+    'rawMessage' => 'Parameter #1 $array (array{0: App\\Filament\\Forms\\MoneyInput, 1: Filament\\Forms\\Components\\TextInput, 2: App\\Filament\\Forms\\MoneyInput, 3?: Filament\\Forms\\Components\\DatePicker}) of array_values is already a list, call has no effect.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Forms/PaymentTermsFields.php',
 ];

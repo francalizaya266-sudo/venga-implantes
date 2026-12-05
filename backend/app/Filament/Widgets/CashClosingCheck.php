@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Enums\AppointmentStatus;
 use App\Filament\Actions\AppointmentActions;
 use App\Filament\Actions\RegisterPaymentAction;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Models\Appointment;
 use App\Models\Doctor;
@@ -121,19 +122,15 @@ class CashClosingCheck extends Widget implements HasActions, HasSchemas
             ->modalWidth('lg')
             ->fillForm(fn () => ['opening_cash' => $this->closing()->suggestedOpeningCash()])
             ->schema([
-                TextInput::make('opening_cash')
+                MoneyInput::make('opening_cash')
                     ->label('Fondo con que se abrió la caja')
-                    ->prefix('S/')
-                    ->numeric()
                     ->minValue(0)
                     ->required()
                     ->live(onBlur: true),
                 Text::make(fn (Get $get) => 'Debe haber '.Money::format((float) $get('opening_cash') + $this->closing()->cashInDrawer()).': el fondo más '.Money::format($this->closing()->cash()).' cobrados en efectivo'
                     .($this->closing()->cashExpenses() > 0 ? ', menos '.Money::format($this->closing()->cashExpenses()).' de gastos pagados en efectivo.' : '.')),
-                TextInput::make('counted_cash')
+                MoneyInput::make('counted_cash')
                     ->label('Efectivo contado')
-                    ->prefix('S/')
-                    ->numeric()
                     ->minValue(0)
                     ->required()
                     ->live(onBlur: true),

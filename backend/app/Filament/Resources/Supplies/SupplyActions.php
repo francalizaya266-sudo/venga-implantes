@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Supplies;
 
 use App\Exceptions\InventoryException;
+use App\Filament\Forms\MoneyInput;
 use App\Models\PurchaseOrderItem;
 use App\Models\Supply;
 use App\Models\SupplyBatch;
@@ -62,10 +63,8 @@ final class SupplyActions
                         ->native(false)
                         ->displayFormat('d/m/Y')
                         ->closeOnDateSelection(),
-                    TextInput::make('unit_cost')
+                    MoneyInput::make('unit_cost')
                         ->label('Costo por unidad')
-                        ->prefix('S/')
-                        ->numeric()
                         ->minValue(0)
                         ->visible(fn () => auth()->user()->can('viewCosts', Supply::class)),
                 ]),

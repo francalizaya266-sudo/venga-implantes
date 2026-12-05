@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Supplies;
 
 use App\Enums\SupplyCategory;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Pages\StockCount;
 use App\Filament\Pages\TomorrowTray;
 use App\Filament\Resources\StockMovements\StockMovementResource;
@@ -98,10 +99,8 @@ class SupplyResource extends Resource
                     ->preload()
                     ->createOptionForm(SupplierResource::formComponents())
                     ->createOptionModalHeading('Nuevo proveedor'),
-                TextInput::make('unit_cost')
+                MoneyInput::make('unit_cost')
                     ->label('Costo por unidad')
-                    ->prefix('S/')
-                    ->numeric()
                     ->minValue(0)
                     ->helperText('Se actualiza solo con el costo de cada compra.')
                     ->visible(fn () => auth()->user()->can('viewCosts', Supply::class)),
