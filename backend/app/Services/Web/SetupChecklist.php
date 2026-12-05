@@ -4,6 +4,7 @@ namespace App\Services\Web;
 
 use App\Filament\Pages\WebSetup;
 use App\Filament\Resources\Doctors\DoctorResource;
+use App\Filament\Resources\Doctors\Schemas\DoctorForm;
 use App\Filament\Resources\SmileCases\SmileCaseResource;
 use App\Filament\Resources\Treatments\TreatmentResource;
 use App\Models\Doctor;
@@ -45,7 +46,7 @@ final class SetupChecklist
                     ? 'Todos tienen su foto en la web.'
                     : 'Falta la de '.self::joinNames($withoutPhoto->pluck('name')).'. Quien reserva elige con quién atenderse viéndole la cara.',
                 'done' => $withoutPhoto->isEmpty(),
-                'url' => $withoutPhoto->count() === 1 ? DoctorResource::getUrl('edit', ['record' => $withoutPhoto->first()]) : DoctorResource::getUrl('index'),
+                'url' => $withoutPhoto->count() === 1 ? DoctorResource::getUrl('edit', ['record' => $withoutPhoto->first(), 'tab' => DoctorForm::WEB_TAB]) : DoctorResource::getUrl('index'),
                 'link' => $withoutPhoto->count() === 1 ? 'Subir su foto' : 'Ver doctores',
             ],
             [
@@ -53,7 +54,7 @@ final class SetupChecklist
                 'title' => 'Una foto del consultorio en el inicio',
                 'why' => 'Una foto real del consultorio o del equipo da confianza antes de reservar.',
                 'done' => filled(Setting::get('web.hero_image')),
-                'url' => WebSetup::getUrl().'#inicio',
+                'url' => WebSetup::getUrl(['tab' => WebSetup::HOME_TAB]).'#inicio',
                 'link' => 'Subir la foto',
             ],
             [
@@ -71,7 +72,7 @@ final class SetupChecklist
                 'title' => 'El enlace a sus opiniones en Google',
                 'why' => 'Sin él no salen las estrellas en la web ni se le pide su opinión a quien sale contento.',
                 'done' => filled(Setting::get('clinic.reviews_url')),
-                'url' => WebSetup::getUrl().'#opiniones',
+                'url' => WebSetup::getUrl(['tab' => WebSetup::GOOGLE_TAB]).'#opiniones',
                 'link' => 'Pegar el enlace',
             ],
             [
@@ -79,7 +80,7 @@ final class SetupChecklist
                 'title' => 'El botón para reservar desde Google',
                 'why' => 'Quien busca el consultorio en Google o en Maps reserva su cita desde ahí, sin llamar.',
                 'done' => Setting::get(self::GOOGLE_BOOKING) === true,
-                'url' => WebSetup::getUrl().'#reservar-desde-google',
+                'url' => WebSetup::getUrl(['tab' => WebSetup::GOOGLE_TAB]).'#reservar-desde-google',
                 'link' => 'Ver cómo',
             ],
             [
@@ -87,7 +88,7 @@ final class SetupChecklist
                 'title' => 'La ubicación en Google Maps',
                 'why' => 'Para el botón «Cómo llegar» de la web.',
                 'done' => filled(Setting::get('clinic.maps_url')),
-                'url' => WebSetup::getUrl().'#como-llegar',
+                'url' => WebSetup::getUrl(['tab' => WebSetup::DIRECTIONS_TAB]).'#como-llegar',
                 'link' => 'Pegar el enlace',
             ],
             [

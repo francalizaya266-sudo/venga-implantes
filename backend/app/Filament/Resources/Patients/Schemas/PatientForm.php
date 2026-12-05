@@ -40,7 +40,8 @@ use Illuminate\Validation\Rules\Unique;
  * La ficha del paciente para registrarlo o corregirlo. Al registrar, el documento va primero (con un DNI, RENIEC trae
  * los nombres); a la derecha se ve al instante si ya está registrado, a qué familia va y si necesita apoderado; lo
  * que casi nunca se llena (correo, dirección, emergencia) queda plegado abajo. Al corregir, esos datos van a la
- * derecha, abiertos.
+ * derecha, también plegados: la ficha abría con 15 campos a la vista para cambiar casi siempre uno de los de la
+ * izquierda. Quien los abre los encuentra abiertos la próxima vez, en esa computadora.
  */
 class PatientForm
 {
@@ -51,7 +52,11 @@ class PatientForm
                 ->columns(PageLayout::COLUMNS)
                 ->components([
                     Group::make([self::mainSection(), self::guardianSection()])->columnSpan(PageLayout::MAIN),
-                    self::extraSection(['default' => 1, '@6xl' => 2])->columnSpan(PageLayout::SIDE),
+                    self::extraSection(['default' => 1, '@6xl' => 2])
+                        ->id('datos-adicionales')
+                        ->collapsed()
+                        ->persistCollapsed()
+                        ->columnSpan(PageLayout::SIDE),
                 ]);
         }
 

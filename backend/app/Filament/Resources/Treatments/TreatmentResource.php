@@ -33,6 +33,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -89,182 +91,200 @@ class TreatmentResource extends Resource
                     ->live()
                     ->disabled(fn () => ! self::decidesTheOffer())
                     ->helperText('Apagado, ya no sale al agendar ni en la web. Las citas ya dadas siguen igual.'),
-                // Cuatro bloques, cada uno con un tema: antes los datos de la agenda, del precio y de la web iban mezclados.
-                Section::make('Agenda')
-                    ->description('Cuánto se reserva y con quién se puede agendar.')
+                // Tres pestañas en vez de una ventana de 2,388 píxeles de alto con 17 campos: lo que se toca siempre
+                // (agenda y precio) va primero. Dentro, cada bloque con su tema.
+                Tabs::make('Tratamiento')
+                    ->contained(false)
                     ->columnSpanFull()
-                    ->columns(2)
-                    ->schema([
-                        TextInput::make('duration_minutes')
-                            ->label('Duración de la cita')
-                            ->suffix('min')
-                            ->numeric()
-                            ->minValue(5)
-                            ->maxValue(480)
-                            ->step(5)
-                            ->multipleOf(5)
-                            ->default(30)
-                            ->required()
-                            ->helperText(fn (?Treatment $record) => self::durationHelp($record)),
-                        TextInput::make('buffer_minutes')
-                            ->label('Tiempo para preparar el sillón')
-                            ->suffix('min')
-                            ->numeric()
-                            ->minValue(0)
-                            ->maxValue(60)
-                            ->placeholder(fn () => (string) Setting::get('agenda.buffer_minutes', 10))
-                            ->helperText(fn () => 'Vacío = el tiempo general del consultorio ('.Setting::get('agenda.buffer_minutes', 10).' min), que se cambia en Ajustes.'),
-                        // Sin un doctor que lo atienda, el tratamiento no se puede agendar: se pregunta siempre, y
-                        // uno nuevo viene con todos los doctores activos marcados.
-                        CheckboxList::make('doctors')
-                            ->label('¿Quién lo atiende?')
-                            ->relationship('doctors', 'name', modifyQueryUsing: fn (Builder $query) => $query->active()->orderBy('sort_order'))
-                            ->getOptionLabelFromRecordUsing(fn (Doctor $doctor) => $doctor->name.($doctor->accepts_online_booking ? '' : ' (no recibe reservas en línea)'))
-                            ->default(fn () => Doctor::query()->active()->pluck('id')->all())
-                            ->helperText(fn (Get $get) => self::whoAttendsHelp($get('doctors') ?? [], self::presenceOf($get)->isBookable()))
-                            ->live()
-                            ->disabled(fn () => ! self::decidesTheOffer())
-                            ->columnSpanFull(),
-                        // No tenía ninguna ayuda y cambia cómo se comporta la primera cita.
-                        Toggle::make('is_evaluation')
-                            ->label('Es una evaluación')
-                            ->live()
-                            ->disabled(fn () => ! self::decidesTheOffer())
-                            ->helperText('Márcalo solo en la cita de revisión y diagnóstico. En la web va primero y es lo que se ofrece reservar cuando un tratamiento no se reserva en línea. En la historia, esa atención se abre como evaluación: motivo, examen y plan.')
-                            ->columnSpanFull(),
-                    ]),
-                Section::make('Precio')
-                    ->columnSpanFull()
-                    ->columns(2)
-                    ->schema([
-                        // El mismo nombre que en Paquetes: "Precio normal" es lo que suman sus tratamientos.
-                        MoneyInput::make('price_from')
-                            ->label('Precio normal')
-                            ->minValue(0)
-                            ->disabled(fn () => ! self::decidesTheOffer())
-                            ->helperText('El que proponen los presupuestos y suman los paquetes. En la web sale como "desde S/ …".'),
-                        TextInput::make('sessions_label')
-                            ->label('Sesiones que suele llevar')
-                            ->placeholder('Por ejemplo: 2 a 3 sesiones')
-                            ->maxLength(50)
-                            ->helperText('En palabras: sale en la web y en esta lista.'),
-                    ]),
-                Section::make('Seguimiento y avisos')
-                    ->description('Lo que el sistema hace solo con este tratamiento: cuándo llama a control, cuándo propone la sesión siguiente y qué le dice al paciente.')
-                    ->columnSpanFull()
-                    ->columns(2)
-                    ->schema([
-                        // Era una regla escondida: el tipo salía del nombre y, si el nombre no llevaba una de las
-                        // palabras esperadas, no se aplicaba nada y nadie se enteraba.
-                        Select::make('kind')
-                            ->label('Tipo de tratamiento')
-                            ->options(self::kinds())
-                            ->placeholder(fn (Get $get) => 'Según el nombre: '.TreatmentKind::fromName($get('name'))->getLabel())
-                            ->live()
-                            ->visible(fn (Get $get) => ! $get('is_evaluation'))
-                            ->helperText('De esto depende cada cuánto toca control, qué riesgos se revisan en el consentimiento, qué se anota en la atención y los textos que se sugieren aquí abajo. Sin elegir, el sistema lo deduce del nombre.')
-                            ->columnSpanFull(),
-                        TextInput::make('checkup_months')
-                            ->label('Vuelve a control cada')
-                            ->suffix('meses')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(1)
-                            ->maxValue(36)
-                            ->placeholder(fn (Get $get) => (string) self::kindOf($get)->checkupMonths())
-                            ->helperText('Pasado ese tiempo sin cita, el paciente sale en "Les toca control". Vacío = lo usual para su tipo.'),
-                        TextInput::make('next_session_days')
-                            ->label('Sesión siguiente a los')
-                            ->suffix('días')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(1)
-                            ->maxValue(365)
-                            ->placeholder(fn (Get $get) => (string) self::kindOf($get)->nextSessionDays())
-                            ->helperText('La fecha que se propone al programar la sesión que sigue. Vacío = lo usual para su tipo.'),
-                        Textarea::make('before_instructions')
-                            ->label('Antes de venir')
-                            ->rows(2)
-                            ->maxLength(300)
-                            ->placeholder('Por ejemplo: ven habiendo comido y trae tus radiografías.')
-                            ->helperText('Sale solo en el recordatorio del día anterior. Vacío = el recordatorio va sin indicaciones.')
-                            ->hintAction(self::suggestAction('before_instructions', 'before', fn (TreatmentKind $kind) => $kind->suggestedBeforeInstructions()))
-                            ->columnSpanFull(),
-                        Textarea::make('aftercare')
-                            ->label('Cuidados después de la atención')
-                            ->rows(5)
-                            ->maxLength(1500)
-                            ->placeholder("Por ejemplo:\n- Hoy no escupas ni te enjuagues.\n- Come blando y frío.")
-                            ->helperText('Al terminar la cita, queda listo en Avisos para enviarlo por WhatsApp. Vacío = no se prepara ningún aviso.')
-                            ->hintAction(self::suggestAction('aftercare', 'aftercare', fn (TreatmentKind $kind) => $kind->suggestedAftercare()))
-                            ->columnSpanFull(),
-                    ]),
-                // Todo lo de la web en un solo bloque: antes la dirección y el resumen iban arriba, la página plegada
-                // al medio y los interruptores abajo. Lo que solo sirve a la página se pide si va a aparecer en ella.
-                Section::make('Página web')
-                    ->columnSpanFull()
-                    ->columns(2)
-                    ->disabled(fn () => ! self::decidesTheOffer())
-                    ->schema([
-                        Radio::make('presence')
-                            ->label('Dónde aparece')
-                            ->options(fn (?Treatment $record) => collect(WebPresence::choices($record?->webPresence()))
-                                ->mapWithKeys(fn (WebPresence $presence) => [$presence->value => $presence->getLabel()])
-                                ->all())
-                            ->descriptions([
-                                WebPresence::Clinic->value => 'Se agenda desde el panel. No sale en la página web.',
-                                WebPresence::Web->value => 'Tiene su página en la web. La cita se pide por WhatsApp o en el consultorio.',
-                                WebPresence::Booking->value => 'Además, el paciente lo puede reservar como primera cita. Solo evaluaciones o tratamientos simples.',
-                                WebPresence::BookingOnly->value => 'Como estaba: se reserva en la web, pero no tiene página propia.',
-                            ])
-                            ->default(WebPresence::Web->value)
-                            ->afterStateHydrated(fn (Radio $component, ?Treatment $record) => $record ? $component->state($record->webPresence()->value) : null)
-                            ->required()
-                            ->live()
-                            ->helperText(fn (Get $get) => $get('is_active') ? null : new HtmlString('<span class="help-warning">Está inactivo: no aparece en ningún lado. Al activarlo, vuelve a aparecer así.</span>'))
-                            ->columnSpanFull(),
-                        TextInput::make('slug')
-                            ->label('Dirección en la web')
-                            ->prefix('/tratamientos/')
-                            ->required()
-                            ->unique(ignoreRecord: true)
-                            ->alphaDash()
-                            ->helperText('Sale sola del nombre. Cámbiala solo si quieres otra.')
-                            ->visible(fn (Get $get) => self::presenceOf($get) !== WebPresence::Clinic),
-                        Toggle::make('show_price')
-                            ->label('Mostrar el precio en la web')
-                            ->default(true)
-                            ->inline(false)
-                            ->visible(fn (Get $get) => self::presenceOf($get) !== WebPresence::Clinic),
-                        Textarea::make('summary')
-                            ->label('Resumen')
-                            ->rows(2)
-                            ->maxLength(500)
-                            ->helperText('Una o dos frases: sale en la lista de tratamientos de la web.')
-                            ->visible(fn (Get $get) => self::presenceOf($get)->isPublic())
-                            ->columnSpanFull(),
-                        Section::make('Su página: descripción, foto y cómo sale en Google')
-                            ->columnSpanFull()
-                            ->collapsed()
-                            ->compact()
-                            ->visible(fn (Get $get) => self::presenceOf($get)->isPublic())
+                    ->tabs([
+                        Tab::make('Agenda y precio')
+                            ->icon(Heroicon::OutlinedCalendarDays)
                             ->schema([
-                                MarkdownEditor::make('description')
-                                    ->label('Descripción')
-                                    ->toolbarButtons([['bold', 'italic', 'link'], ['heading', 'bulletList', 'orderedList'], ['undo', 'redo']])
-                                    ->helperText('En qué consiste, para quién es y cómo es cada sesión.'),
-                                WebPhotoUpload::make('image_path', 'tratamientos')
-                                    ->label('Foto'),
-                                TextInput::make('seo_title')
-                                    ->label('Título en Google')
-                                    ->maxLength(70)
-                                    ->placeholder(fn (Get $get) => $get('name').' en '.(Setting::get('clinic.district') ?: 'Lima'))
-                                    ->helperText('Vacío = se arma solo con el nombre y el distrito.'),
-                                Textarea::make('seo_description')
-                                    ->label('Descripción en Google')
-                                    ->rows(2)
-                                    ->maxLength(160)
-                                    ->helperText('Vacío = se usa el resumen.'),
+                                Section::make('Agenda')
+                                    ->description('Cuánto se reserva y con quién se puede agendar.')
+                                    ->columnSpanFull()
+                                    ->columns(2)
+                                    ->schema([
+                                        TextInput::make('duration_minutes')
+                                            ->label('Duración de la cita')
+                                            ->suffix('min')
+                                            ->numeric()
+                                            ->minValue(5)
+                                            ->maxValue(480)
+                                            ->step(5)
+                                            ->multipleOf(5)
+                                            ->default(30)
+                                            ->required()
+                                            ->helperText(fn (?Treatment $record) => self::durationHelp($record)),
+                                        TextInput::make('buffer_minutes')
+                                            ->label('Tiempo para preparar el sillón')
+                                            ->suffix('min')
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->maxValue(60)
+                                            ->placeholder(fn () => (string) Setting::get('agenda.buffer_minutes', 10))
+                                            ->helperText(fn () => 'Vacío = el tiempo general del consultorio ('.Setting::get('agenda.buffer_minutes', 10).' min), que se cambia en Ajustes.'),
+                                        // Sin un doctor que lo atienda, el tratamiento no se puede agendar: se pregunta siempre, y
+                                        // uno nuevo viene con todos los doctores activos marcados.
+                                        CheckboxList::make('doctors')
+                                            ->label('¿Quién lo atiende?')
+                                            ->relationship('doctors', 'name', modifyQueryUsing: fn (Builder $query) => $query->active()->orderBy('sort_order'))
+                                            ->getOptionLabelFromRecordUsing(fn (Doctor $doctor) => $doctor->name.($doctor->accepts_online_booking ? '' : ' (no recibe reservas en línea)'))
+                                            ->default(fn () => Doctor::query()->active()->pluck('id')->all())
+                                            ->helperText(fn (Get $get) => self::whoAttendsHelp($get('doctors') ?? [], self::presenceOf($get)->isBookable()))
+                                            ->live()
+                                            ->disabled(fn () => ! self::decidesTheOffer())
+                                            ->columnSpanFull(),
+                                        // No tenía ninguna ayuda y cambia cómo se comporta la primera cita.
+                                        Toggle::make('is_evaluation')
+                                            ->label('Es una evaluación')
+                                            ->live()
+                                            ->disabled(fn () => ! self::decidesTheOffer())
+                                            ->helperText('Márcalo solo en la cita de revisión y diagnóstico. En la web va primero y es lo que se ofrece reservar cuando un tratamiento no se reserva en línea. En la historia, esa atención se abre como evaluación: motivo, examen y plan.')
+                                            ->columnSpanFull(),
+                                    ]),
+                                Section::make('Precio')
+                                    ->columnSpanFull()
+                                    ->columns(2)
+                                    ->schema([
+                                        // El mismo nombre que en Paquetes: "Precio normal" es lo que suman sus tratamientos.
+                                        MoneyInput::make('price_from')
+                                            ->label('Precio normal')
+                                            ->minValue(0)
+                                            ->disabled(fn () => ! self::decidesTheOffer())
+                                            ->helperText('El que proponen los presupuestos y suman los paquetes. En la web sale como "desde S/ …".'),
+                                        TextInput::make('sessions_label')
+                                            ->label('Sesiones que suele llevar')
+                                            ->placeholder('Por ejemplo: 2 a 3 sesiones')
+                                            ->maxLength(50)
+                                            ->helperText('En palabras: sale en la web y en esta lista.'),
+                                    ]),
+                            ]),
+                        Tab::make('Seguimiento y avisos')
+                            ->icon(Heroicon::OutlinedBellAlert)
+                            ->schema([
+                                Section::make('Seguimiento y avisos')
+                                    ->description('Lo que el sistema hace solo con este tratamiento: cuándo llama a control, cuándo propone la sesión siguiente y qué le dice al paciente.')
+                                    ->columnSpanFull()
+                                    ->columns(2)
+                                    ->schema([
+                                        // Era una regla escondida: el tipo salía del nombre y, si el nombre no llevaba una de las
+                                        // palabras esperadas, no se aplicaba nada y nadie se enteraba.
+                                        Select::make('kind')
+                                            ->label('Tipo de tratamiento')
+                                            ->options(self::kinds())
+                                            ->placeholder(fn (Get $get) => 'Según el nombre: '.TreatmentKind::fromName($get('name'))->getLabel())
+                                            ->live()
+                                            ->visible(fn (Get $get) => ! $get('is_evaluation'))
+                                            ->helperText('De esto depende cada cuánto toca control, qué riesgos se revisan en el consentimiento, qué se anota en la atención y los textos que se sugieren aquí abajo. Sin elegir, el sistema lo deduce del nombre.')
+                                            ->columnSpanFull(),
+                                        TextInput::make('checkup_months')
+                                            ->label('Vuelve a control cada')
+                                            ->suffix('meses')
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(1)
+                                            ->maxValue(36)
+                                            ->placeholder(fn (Get $get) => (string) self::kindOf($get)->checkupMonths())
+                                            ->helperText('Pasado ese tiempo sin cita, el paciente sale en "Les toca control". Vacío = lo usual para su tipo.'),
+                                        TextInput::make('next_session_days')
+                                            ->label('Sesión siguiente a los')
+                                            ->suffix('días')
+                                            ->numeric()
+                                            ->integer()
+                                            ->minValue(1)
+                                            ->maxValue(365)
+                                            ->placeholder(fn (Get $get) => (string) self::kindOf($get)->nextSessionDays())
+                                            ->helperText('La fecha que se propone al programar la sesión que sigue. Vacío = lo usual para su tipo.'),
+                                        Textarea::make('before_instructions')
+                                            ->label('Antes de venir')
+                                            ->rows(2)
+                                            ->maxLength(300)
+                                            ->placeholder('Por ejemplo: ven habiendo comido y trae tus radiografías.')
+                                            ->helperText('Sale solo en el recordatorio del día anterior. Vacío = el recordatorio va sin indicaciones.')
+                                            ->hintAction(self::suggestAction('before_instructions', 'before', fn (TreatmentKind $kind) => $kind->suggestedBeforeInstructions()))
+                                            ->columnSpanFull(),
+                                        Textarea::make('aftercare')
+                                            ->label('Cuidados después de la atención')
+                                            ->rows(5)
+                                            ->maxLength(1500)
+                                            ->placeholder("Por ejemplo:\n- Hoy no escupas ni te enjuagues.\n- Come blando y frío.")
+                                            ->helperText('Al terminar la cita, queda listo en Avisos para enviarlo por WhatsApp. Vacío = no se prepara ningún aviso.')
+                                            ->hintAction(self::suggestAction('aftercare', 'aftercare', fn (TreatmentKind $kind) => $kind->suggestedAftercare()))
+                                            ->columnSpanFull(),
+                                    ]),
+                            ]),
+                        Tab::make('Página web')
+                            ->icon(Heroicon::OutlinedGlobeAlt)
+                            ->schema([
+                                // Todo lo de la web en un solo bloque: antes la dirección y el resumen iban arriba, la página plegada
+                                // al medio y los interruptores abajo. Lo que solo sirve a la página se pide si va a aparecer en ella.
+                                Section::make('Página web')
+                                    ->columnSpanFull()
+                                    ->columns(2)
+                                    ->disabled(fn () => ! self::decidesTheOffer())
+                                    ->schema([
+                                        Radio::make('presence')
+                                            ->label('Dónde aparece')
+                                            ->options(fn (?Treatment $record) => collect(WebPresence::choices($record?->webPresence()))
+                                                ->mapWithKeys(fn (WebPresence $presence) => [$presence->value => $presence->getLabel()])
+                                                ->all())
+                                            ->descriptions([
+                                                WebPresence::Clinic->value => 'Se agenda desde el panel. No sale en la página web.',
+                                                WebPresence::Web->value => 'Tiene su página en la web. La cita se pide por WhatsApp o en el consultorio.',
+                                                WebPresence::Booking->value => 'Además, el paciente lo puede reservar como primera cita. Solo evaluaciones o tratamientos simples.',
+                                                WebPresence::BookingOnly->value => 'Como estaba: se reserva en la web, pero no tiene página propia.',
+                                            ])
+                                            ->default(WebPresence::Web->value)
+                                            ->afterStateHydrated(fn (Radio $component, ?Treatment $record) => $record ? $component->state($record->webPresence()->value) : null)
+                                            ->required()
+                                            ->live()
+                                            ->helperText(fn (Get $get) => $get('is_active') ? null : new HtmlString('<span class="help-warning">Está inactivo: no aparece en ningún lado. Al activarlo, vuelve a aparecer así.</span>'))
+                                            ->columnSpanFull(),
+                                        TextInput::make('slug')
+                                            ->label('Dirección en la web')
+                                            ->prefix('/tratamientos/')
+                                            ->required()
+                                            ->unique(ignoreRecord: true)
+                                            ->alphaDash()
+                                            ->helperText('Sale sola del nombre. Cámbiala solo si quieres otra.')
+                                            ->visible(fn (Get $get) => self::presenceOf($get) !== WebPresence::Clinic),
+                                        Toggle::make('show_price')
+                                            ->label('Mostrar el precio en la web')
+                                            ->default(true)
+                                            ->inline(false)
+                                            ->visible(fn (Get $get) => self::presenceOf($get) !== WebPresence::Clinic),
+                                        Textarea::make('summary')
+                                            ->label('Resumen')
+                                            ->rows(2)
+                                            ->maxLength(500)
+                                            ->helperText('Una o dos frases: sale en la lista de tratamientos de la web.')
+                                            ->visible(fn (Get $get) => self::presenceOf($get)->isPublic())
+                                            ->columnSpanFull(),
+                                        Section::make('Su página: descripción, foto y cómo sale en Google')
+                                            ->columnSpanFull()
+                                            ->collapsed()
+                                            ->compact()
+                                            ->visible(fn (Get $get) => self::presenceOf($get)->isPublic())
+                                            ->schema([
+                                                MarkdownEditor::make('description')
+                                                    ->label('Descripción')
+                                                    ->toolbarButtons([['bold', 'italic', 'link'], ['heading', 'bulletList', 'orderedList'], ['undo', 'redo']])
+                                                    ->helperText('En qué consiste, para quién es y cómo es cada sesión.'),
+                                                WebPhotoUpload::make('image_path', 'tratamientos')
+                                                    ->label('Foto'),
+                                                TextInput::make('seo_title')
+                                                    ->label('Título en Google')
+                                                    ->maxLength(70)
+                                                    ->placeholder(fn (Get $get) => $get('name').' en '.(Setting::get('clinic.district') ?: 'Lima'))
+                                                    ->helperText('Vacío = se arma solo con el nombre y el distrito.'),
+                                                Textarea::make('seo_description')
+                                                    ->label('Descripción en Google')
+                                                    ->rows(2)
+                                                    ->maxLength(160)
+                                                    ->helperText('Vacío = se usa el resumen.'),
+                                            ]),
+                                    ]),
                             ]),
                     ]),
             ]);

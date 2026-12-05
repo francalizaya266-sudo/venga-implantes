@@ -24,6 +24,8 @@ use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -44,6 +46,11 @@ class DoctorForm
     private const ACCESS_EXISTING = 'existing';
 
     private const ACCESS_NONE = 'none';
+
+    /** Las pestañas de la ficha, como salen en la dirección ("…?tab=horario::data::tab"), para enlazar directo a una. */
+    public const SCHEDULE_TAB = 'horario::data::tab';
+
+    public const WEB_TAB = 'pagina-web::data::tab';
 
     /** Colores que se distinguen bien entre sí en la agenda, con el nombre con que se eligen. */
     private const AGENDA_COLORS = [
@@ -278,200 +285,219 @@ class DoctorForm
                     ->color('warning')
                     ->weight(FontWeight::Medium)
                     ->visible(fn (?Doctor $record) => $record !== null && self::notBookableYet($record) !== null),
-                Section::make('Perfil')
-                    ->columns(2)
-                    ->schema([
-                        TextInput::make('name')
-                            ->label('Nombre como lo verá el paciente')
-                            ->placeholder('Dra. Ana Torres')
-                            ->required()
-                            ->maxLength(100)
-                            ->live(onBlur: true)
-                            ->afterStateUpdated(fn (Set $set, ?string $state, string $operation) => $operation === 'create' ? $set('slug', Str::slug($state)) : null),
-                        TextInput::make('specialty')
-                            ->label('Especialidad')
-                            ->placeholder('Odontología general'),
-                        // Los dos son números de colegiatura: en el celular sale el teclado numérico.
-                        TextInput::make('cop_number')
-                            ->label('COP')
-                            ->inputMode('numeric'),
-                        TextInput::make('rne_number')
-                            ->label('RNE (especialista)')
-                            ->inputMode('numeric'),
-                        // Ocho botones con nombre en vez de un código como "#0ea5e9". Viene uno que todavía no usa otro doctor.
-                        ColorSwatches::make('agenda_color')
-                            ->label('Color en la agenda')
-                            ->swatches(self::AGENDA_COLORS)
-                            ->default(fn () => self::unusedColor())
-                            ->required()
-                            ->helperText('Con este color salen sus citas en la agenda.')
-                            ->columnSpanFull(),
-                        Toggle::make('is_active')
-                            ->label('Activo')
-                            ->default(true)
-                            ->live()
-                            ->helperText(fn (Get $get, ?Doctor $record) => $record && ! $get('is_active') ? self::deactivationWarning($record) : null)
-                            ->columnSpanFull(),
-                    ]),
-                // Todo lo de la web en un solo bloque, con una sola pregunta en vez de dos interruptores que se pisaban
-                // ("Aparece en la web" y "Recibe reservas desde la web").
-                Section::make('Página web')
-                    ->columns(2)
-                    ->schema([
-                        // Un doctor nuevo nace fuera de la web: recién guardado no tiene foto, horario ni tratamientos,
-                        // y así salía en la página del equipo. Se cambia cuando su ficha está completa.
-                        Radio::make('presence')
-                            ->label('Dónde aparece')
-                            ->options(fn (?Doctor $record) => collect(WebPresence::choices($record?->webPresence()))
-                                ->mapWithKeys(fn (WebPresence $presence) => [$presence->value => $presence->getLabel()])
-                                ->all())
-                            ->descriptions([
-                                WebPresence::Clinic->value => 'Atiende y se le agenda desde el panel. No sale en la página web.',
-                                WebPresence::Web->value => 'Sale en el equipo de la página web. Sus citas se dan desde el panel.',
-                                WebPresence::Booking->value => 'Además, los pacientes pueden reservar con él o ella desde la web.',
-                                WebPresence::BookingOnly->value => 'Como estaba: recibe reservas de la web, pero no sale en el equipo.',
-                            ])
-                            ->default(WebPresence::Clinic->value)
-                            ->afterStateHydrated(fn (Radio $component, ?Doctor $record) => $record ? $component->state($record->webPresence()->value) : null)
-                            ->required()
-                            ->live()
-                            ->helperText(fn (Get $get, string $operation) => match (true) {
-                                ! $get('is_active') => new HtmlString('<span class="help-warning">Está inactivo: no aparece en ningún lado. Al activarlo, vuelve a aparecer así.</span>'),
-                                $operation === 'create' => 'Pásalo a la página web cuando su ficha esté completa: foto, horario y tratamientos.',
-                                default => null,
-                            })
-                            ->columnSpanFull(),
-                        // La dirección sale sola del nombre: solo se muestra a quien aparece en la web.
-                        TextInput::make('slug')
-                            ->label('Dirección en la web')
-                            ->prefix('/equipo#')
-                            ->required()
-                            ->alphaDash()
-                            ->unique(ignoreRecord: true)
-                            ->helperText('Sale sola del nombre. Cámbiala solo si quieres otra.')
-                            ->visible(fn (Get $get) => self::presenceOf($get) !== WebPresence::Clinic)
-                            ->columnSpanFull(),
-                        WebPhotoUpload::make('photo_path', 'equipo')
-                            ->label('Foto para la web')
-                            ->avatar()
-                            ->imageEditor()
-                            ->circleCropper()
-                            ->helperText('De frente, con buena luz. Si no hay foto, la web muestra sus iniciales.'),
-                        Textarea::make('bio')
-                            ->label('Presentación para la web')
-                            ->rows(4)
-                            ->helperText('En primera persona y cercana: a quién atiende y cómo trabaja.'),
-                        Textarea::make('education')
-                            ->label('Formación')
-                            ->rows(3)
-                            ->placeholder("Cirujano dentista, Universidad …\nEspecialidad en …")
-                            ->helperText('Una línea por estudio.')
-                            ->columnSpanFull(),
-                    ]),
-                // Un solo alta: el doctor y su usuario para entrar al panel, sin ir antes a Usuarios.
-                Section::make('Acceso al panel')
-                    ->description('Con su acceso, el doctor entra a ver su agenda, sus pacientes y la historia clínica.')
-                    ->columns(2)
-                    ->schema([
-                        ToggleButtons::make('access')
-                            ->label('Acceso al panel')
-                            ->hiddenLabel()
-                            ->options(fn (?Doctor $record) => $record?->user_id
-                                ? [self::ACCESS_EXISTING => 'Entra con su usuario']
-                                : [self::ACCESS_NEW => 'Crear su acceso', self::ACCESS_EXISTING => 'Ya tiene usuario', self::ACCESS_NONE => 'Sin acceso por ahora'])
-                            ->default(fn () => request()->integer('user') ? self::ACCESS_EXISTING : self::ACCESS_NEW)
-                            ->afterStateHydrated(fn (ToggleButtons $component, ?Doctor $record) => $record ? $component->state($record->user_id ? self::ACCESS_EXISTING : self::ACCESS_NONE) : null)
-                            ->inline()
-                            ->live()
-                            ->dehydrated(false)
-                            ->columnSpanFull(),
-                        // Quitarle el acceso sin ir a Usuarios: es el mismo interruptor que tiene su usuario.
-                        Toggle::make('can_enter')
-                            ->label('Puede entrar al panel')
-                            ->helperText(fn (?Doctor $record) => $record?->user_id === auth()->id()
-                                ? 'Es tu propio usuario: no puedes quitarte el acceso.'
-                                : 'Apagado, ya no entra con su correo y su contraseña. Sigue como doctor en la agenda: para que no se le den citas, apaga "Activo".')
-                            ->afterStateHydrated(fn (Toggle $component, ?Doctor $record) => $component->state((bool) $record?->user()->value('is_active')))
-                            ->disabled(fn (?Doctor $record) => $record?->user_id === auth()->id())
-                            ->visible(fn (?Doctor $record, Get $get) => $record?->user_id !== null && (int) $get('user_id') === $record->user_id)
-                            ->dehydrated(false)
-                            ->columnSpanFull(),
-                        TextInput::make('access_email')
-                            ->label('Correo para entrar')
-                            ->email()
-                            ->required()
-                            ->unique(User::class, 'email', ignoreRecord: false)
-                            ->visible(fn (Get $get) => $get('access') === self::ACCESS_NEW)
-                            ->dehydrated(false),
-                        TextInput::make('access_password')
-                            ->label('Contraseña')
-                            ->password()
-                            ->revealable()
-                            ->minLength(8)
-                            ->rule(Password::default())
-                            ->required()
-                            ->helperText('Mínimo 8 caracteres, con letras y números. Es solo para su primer ingreso: al entrar, el panel le pide elegir la suya.')
-                            ->visible(fn (Get $get) => $get('access') === self::ACCESS_NEW)
-                            ->dehydrated(false),
-                        Select::make('user_id')
-                            ->label('Usuario del panel')
-                            ->helperText('Por ejemplo, quien administra y también atiende.')
-                            ->options(fn (?Doctor $record) => User::query()
-                                ->where(fn (Builder $q) => $q->where('role', UserRole::Doctor)->orWhere(fn (Builder $a) => $a->where('role', UserRole::Admin)->where('is_dentist', true)))
-                                ->where(fn (Builder $q) => $q->whereDoesntHave('doctor')->when($record, fn (Builder $w) => $w->orWhere('id', $record->user_id)))
-                                ->orderBy('name')
-                                ->pluck('name', 'id'))
-                            ->default(fn () => request()->integer('user') ?: null)
-                            ->searchable()
-                            ->required(fn (Get $get) => $get('access') === self::ACCESS_EXISTING)
-                            ->visible(fn (Get $get) => $get('access') === self::ACCESS_EXISTING)
-                            ->dehydratedWhenHidden(),
-                    ]),
-                Section::make('Horario de atención')
-                    ->description('Una fila por día. Puedes poner varios tramos (por ejemplo, mañana y tarde): el almuerzo es el espacio entre uno y otro. Con el calendario de cada tramo se le pone una temporada, como el horario de verano. Se guarda con "Guardar cambios".')
-                    // Cursos, vacaciones y feriados no van aquí: se llega a los bloqueos de este doctor con un enlace.
-                    ->headerActions([
-                        Action::make('blocks')
-                            ->label('Vacaciones, permisos y feriados')
-                            ->link()
-                            ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
-                            ->url(fn (?Doctor $record) => $record ? ScheduleBlockResource::urlForDoctor($record) : ScheduleBlockResource::getUrl('index'))
-                            ->visible(fn () => ScheduleBlockResource::canAccess()),
-                    ])
-                    ->schema([
-                        WeeklySchedule::make('schedules')
-                            ->label('Horario de atención')
-                            ->hiddenLabel()
-                            ->relationship(modifyQueryUsing: fn (Builder $query) => $query->orderBy('weekday')->orderBy('starts_at'))
+                // Tres pestañas en vez de una ficha de 3,100 píxeles de alto: lo que se pide siempre (quién es y cómo entra)
+                // va primero; su horario y lo de la página web, cada uno en la suya.
+                Tabs::make('Doctor')
+                    ->contained(false)
+                    ->persistTabInQueryString()
+                    ->tabs([
+                        Tab::make('Perfil y acceso')
+                            ->icon(Heroicon::OutlinedUser)
                             ->schema([
-                                Hidden::make('weekday')
-                                    ->required(),
-                                // Solo por una temporada (horario de verano): se ponen con el botón del calendario de cada tramo.
-                                Hidden::make('valid_from')
-                                    ->afterStateHydrated(fn (Hidden $component, mixed $state) => $component->state(WeeklySchedule::dateOnly($state))),
-                                Hidden::make('valid_until')
-                                    ->afterStateHydrated(fn (Hidden $component, mixed $state) => $component->state(WeeklySchedule::dateOnly($state))),
-                                TimePicker::make('starts_at')
-                                    ->label('Desde')
-                                    ->hiddenLabel()
-                                    ->seconds(false)
-                                    ->required(),
-                                TimePicker::make('ends_at')
-                                    ->label('Hasta')
-                                    ->hiddenLabel()
-                                    ->seconds(false)
-                                    ->after('starts_at')
-                                    ->required(),
-                            ])
-                            // Dos tramos del mismo día no se pueden cruzar: la agenda ofrecía la misma hora dos veces.
-                            ->rule(fn () => function (string $attribute, mixed $value, Closure $fail): void {
-                                if (($overlap = self::overlappingRanges(is_array($value) ? $value : [])) !== null) {
-                                    $fail($overlap);
-                                }
-                            })
-                            ->defaultItems(0)
-                            ->reorderable(false)
-                            ->extraItemActions([self::copyDayAction()]),
+                                Section::make('Perfil')
+                                    ->columns(2)
+                                    ->schema([
+                                        TextInput::make('name')
+                                            ->label('Nombre como lo verá el paciente')
+                                            ->placeholder('Dra. Ana Torres')
+                                            ->required()
+                                            ->maxLength(100)
+                                            ->live(onBlur: true)
+                                            ->afterStateUpdated(fn (Set $set, ?string $state, string $operation) => $operation === 'create' ? $set('slug', Str::slug($state)) : null),
+                                        TextInput::make('specialty')
+                                            ->label('Especialidad')
+                                            ->placeholder('Odontología general'),
+                                        // Los dos son números de colegiatura: en el celular sale el teclado numérico.
+                                        TextInput::make('cop_number')
+                                            ->label('COP')
+                                            ->inputMode('numeric'),
+                                        TextInput::make('rne_number')
+                                            ->label('RNE (especialista)')
+                                            ->inputMode('numeric'),
+                                        // Ocho botones con nombre en vez de un código como "#0ea5e9". Viene uno que todavía no usa otro doctor.
+                                        ColorSwatches::make('agenda_color')
+                                            ->label('Color en la agenda')
+                                            ->swatches(self::AGENDA_COLORS)
+                                            ->default(fn () => self::unusedColor())
+                                            ->required()
+                                            ->helperText('Con este color salen sus citas en la agenda.')
+                                            ->columnSpanFull(),
+                                        Toggle::make('is_active')
+                                            ->label('Activo')
+                                            ->default(true)
+                                            ->live()
+                                            ->helperText(fn (Get $get, ?Doctor $record) => $record && ! $get('is_active') ? self::deactivationWarning($record) : null)
+                                            ->columnSpanFull(),
+                                    ]),
+                                // Un solo alta: el doctor y su usuario para entrar al panel, sin ir antes a Usuarios.
+                                Section::make('Acceso al panel')
+                                    ->description('Con su acceso, el doctor entra a ver su agenda, sus pacientes y la historia clínica.')
+                                    ->columns(2)
+                                    ->schema([
+                                        ToggleButtons::make('access')
+                                            ->label('Acceso al panel')
+                                            ->hiddenLabel()
+                                            ->options(fn (?Doctor $record) => $record?->user_id
+                                                ? [self::ACCESS_EXISTING => 'Entra con su usuario']
+                                                : [self::ACCESS_NEW => 'Crear su acceso', self::ACCESS_EXISTING => 'Ya tiene usuario', self::ACCESS_NONE => 'Sin acceso por ahora'])
+                                            ->default(fn () => request()->integer('user') ? self::ACCESS_EXISTING : self::ACCESS_NEW)
+                                            ->afterStateHydrated(fn (ToggleButtons $component, ?Doctor $record) => $record ? $component->state($record->user_id ? self::ACCESS_EXISTING : self::ACCESS_NONE) : null)
+                                            ->inline()
+                                            ->live()
+                                            ->dehydrated(false)
+                                            ->columnSpanFull(),
+                                        // Quitarle el acceso sin ir a Usuarios: es el mismo interruptor que tiene su usuario.
+                                        Toggle::make('can_enter')
+                                            ->label('Puede entrar al panel')
+                                            ->helperText(fn (?Doctor $record) => $record?->user_id === auth()->id()
+                                                ? 'Es tu propio usuario: no puedes quitarte el acceso.'
+                                                : 'Apagado, ya no entra con su correo y su contraseña. Sigue como doctor en la agenda: para que no se le den citas, apaga "Activo".')
+                                            ->afterStateHydrated(fn (Toggle $component, ?Doctor $record) => $component->state((bool) $record?->user()->value('is_active')))
+                                            ->disabled(fn (?Doctor $record) => $record?->user_id === auth()->id())
+                                            ->visible(fn (?Doctor $record, Get $get) => $record?->user_id !== null && (int) $get('user_id') === $record->user_id)
+                                            ->dehydrated(false)
+                                            ->columnSpanFull(),
+                                        TextInput::make('access_email')
+                                            ->label('Correo para entrar')
+                                            ->email()
+                                            ->required()
+                                            ->unique(User::class, 'email', ignoreRecord: false)
+                                            ->visible(fn (Get $get) => $get('access') === self::ACCESS_NEW)
+                                            ->dehydrated(false),
+                                        TextInput::make('access_password')
+                                            ->label('Contraseña')
+                                            ->password()
+                                            ->revealable()
+                                            ->minLength(8)
+                                            ->rule(Password::default())
+                                            ->required()
+                                            ->helperText('Mínimo 8 caracteres, con letras y números. Es solo para su primer ingreso: al entrar, el panel le pide elegir la suya.')
+                                            ->visible(fn (Get $get) => $get('access') === self::ACCESS_NEW)
+                                            ->dehydrated(false),
+                                        Select::make('user_id')
+                                            ->label('Usuario del panel')
+                                            ->helperText('Por ejemplo, quien administra y también atiende.')
+                                            ->options(fn (?Doctor $record) => User::query()
+                                                ->where(fn (Builder $q) => $q->where('role', UserRole::Doctor)->orWhere(fn (Builder $a) => $a->where('role', UserRole::Admin)->where('is_dentist', true)))
+                                                ->where(fn (Builder $q) => $q->whereDoesntHave('doctor')->when($record, fn (Builder $w) => $w->orWhere('id', $record->user_id)))
+                                                ->orderBy('name')
+                                                ->pluck('name', 'id'))
+                                            ->default(fn () => request()->integer('user') ?: null)
+                                            ->searchable()
+                                            ->required(fn (Get $get) => $get('access') === self::ACCESS_EXISTING)
+                                            ->visible(fn (Get $get) => $get('access') === self::ACCESS_EXISTING)
+                                            ->dehydratedWhenHidden(),
+                                    ]),
+                            ]),
+                        Tab::make('Horario')
+                            ->icon(Heroicon::OutlinedClock)
+                            ->schema([
+                                Section::make('Horario de atención')
+                                    ->description('Una fila por día. Puedes poner varios tramos (por ejemplo, mañana y tarde): el almuerzo es el espacio entre uno y otro. Con el calendario de cada tramo se le pone una temporada, como el horario de verano. Se guarda con "Guardar cambios".')
+                                    // Cursos, vacaciones y feriados no van aquí: se llega a los bloqueos de este doctor con un enlace.
+                                    ->headerActions([
+                                        Action::make('blocks')
+                                            ->label('Vacaciones, permisos y feriados')
+                                            ->link()
+                                            ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                                            ->url(fn (?Doctor $record) => $record ? ScheduleBlockResource::urlForDoctor($record) : ScheduleBlockResource::getUrl('index'))
+                                            ->visible(fn () => ScheduleBlockResource::canAccess()),
+                                    ])
+                                    ->schema([
+                                        WeeklySchedule::make('schedules')
+                                            ->label('Horario de atención')
+                                            ->hiddenLabel()
+                                            ->relationship(modifyQueryUsing: fn (Builder $query) => $query->orderBy('weekday')->orderBy('starts_at'))
+                                            ->schema([
+                                                Hidden::make('weekday')
+                                                    ->required(),
+                                                // Solo por una temporada (horario de verano): se ponen con el botón del calendario de cada tramo.
+                                                Hidden::make('valid_from')
+                                                    ->afterStateHydrated(fn (Hidden $component, mixed $state) => $component->state(WeeklySchedule::dateOnly($state))),
+                                                Hidden::make('valid_until')
+                                                    ->afterStateHydrated(fn (Hidden $component, mixed $state) => $component->state(WeeklySchedule::dateOnly($state))),
+                                                TimePicker::make('starts_at')
+                                                    ->label('Desde')
+                                                    ->hiddenLabel()
+                                                    ->seconds(false)
+                                                    ->required(),
+                                                TimePicker::make('ends_at')
+                                                    ->label('Hasta')
+                                                    ->hiddenLabel()
+                                                    ->seconds(false)
+                                                    ->after('starts_at')
+                                                    ->required(),
+                                            ])
+                                            // Dos tramos del mismo día no se pueden cruzar: la agenda ofrecía la misma hora dos veces.
+                                            ->rule(fn () => function (string $attribute, mixed $value, Closure $fail): void {
+                                                if (($overlap = self::overlappingRanges(is_array($value) ? $value : [])) !== null) {
+                                                    $fail($overlap);
+                                                }
+                                            })
+                                            ->defaultItems(0)
+                                            ->reorderable(false)
+                                            ->extraItemActions([self::copyDayAction()]),
+                                    ]),
+                            ]),
+                        Tab::make('Página web')
+                            ->icon(Heroicon::OutlinedGlobeAlt)
+                            ->schema([
+                                // Todo lo de la web en un solo bloque, con una sola pregunta en vez de dos interruptores que se pisaban
+                                // ("Aparece en la web" y "Recibe reservas desde la web").
+                                Section::make('Página web')
+                                    ->columns(2)
+                                    ->schema([
+                                        // Un doctor nuevo nace fuera de la web: recién guardado no tiene foto, horario ni tratamientos,
+                                        // y así salía en la página del equipo. Se cambia cuando su ficha está completa.
+                                        Radio::make('presence')
+                                            ->label('Dónde aparece')
+                                            ->options(fn (?Doctor $record) => collect(WebPresence::choices($record?->webPresence()))
+                                                ->mapWithKeys(fn (WebPresence $presence) => [$presence->value => $presence->getLabel()])
+                                                ->all())
+                                            ->descriptions([
+                                                WebPresence::Clinic->value => 'Atiende y se le agenda desde el panel. No sale en la página web.',
+                                                WebPresence::Web->value => 'Sale en el equipo de la página web. Sus citas se dan desde el panel.',
+                                                WebPresence::Booking->value => 'Además, los pacientes pueden reservar con él o ella desde la web.',
+                                                WebPresence::BookingOnly->value => 'Como estaba: recibe reservas de la web, pero no sale en el equipo.',
+                                            ])
+                                            ->default(WebPresence::Clinic->value)
+                                            ->afterStateHydrated(fn (Radio $component, ?Doctor $record) => $record ? $component->state($record->webPresence()->value) : null)
+                                            ->required()
+                                            ->live()
+                                            ->helperText(fn (Get $get, string $operation) => match (true) {
+                                                ! $get('is_active') => new HtmlString('<span class="help-warning">Está inactivo: no aparece en ningún lado. Al activarlo, vuelve a aparecer así.</span>'),
+                                                $operation === 'create' => 'Pásalo a la página web cuando su ficha esté completa: foto, horario y tratamientos.',
+                                                default => null,
+                                            })
+                                            ->columnSpanFull(),
+                                        // La dirección sale sola del nombre: solo se muestra a quien aparece en la web.
+                                        TextInput::make('slug')
+                                            ->label('Dirección en la web')
+                                            ->prefix('/equipo#')
+                                            ->required()
+                                            ->alphaDash()
+                                            ->unique(ignoreRecord: true)
+                                            ->helperText('Sale sola del nombre. Cámbiala solo si quieres otra.')
+                                            ->visible(fn (Get $get) => self::presenceOf($get) !== WebPresence::Clinic)
+                                            ->columnSpanFull(),
+                                        WebPhotoUpload::make('photo_path', 'equipo')
+                                            ->label('Foto para la web')
+                                            ->avatar()
+                                            ->imageEditor()
+                                            ->circleCropper()
+                                            ->helperText('De frente, con buena luz. Si no hay foto, la web muestra sus iniciales.'),
+                                        Textarea::make('bio')
+                                            ->label('Presentación para la web')
+                                            ->rows(4)
+                                            ->helperText('En primera persona y cercana: a quién atiende y cómo trabaja.'),
+                                        Textarea::make('education')
+                                            ->label('Formación')
+                                            ->rows(3)
+                                            ->placeholder("Cirujano dentista, Universidad …\nEspecialidad en …")
+                                            ->helperText('Una línea por estudio.')
+                                            ->columnSpanFull(),
+                                    ]),
+                            ]),
                     ]),
             ]);
     }

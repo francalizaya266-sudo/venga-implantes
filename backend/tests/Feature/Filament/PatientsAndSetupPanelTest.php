@@ -553,7 +553,7 @@ class PatientsAndSetupPanelTest extends TestCase
                 'La ubicación en Google Maps',
             ])
             ->assertSee(DoctorResource::getUrl('edit', ['record' => $ana]), false)
-            ->assertSee(WebSetup::getUrl().'#opiniones', false)
+            ->assertSee(WebSetup::getUrl(['tab' => WebSetup::GOOGLE_TAB]).'#opiniones', false)
             ->assertDontSee('Dr. Pablo Ccori');
 
         $ana->update(['photo_path' => 'doctores/ana.jpg']);
@@ -575,7 +575,7 @@ class PatientsAndSetupPanelTest extends TestCase
 
         Livewire::test(WebSetup::class)
             ->assertSeeInOrder([
-                'El botón para reservar desde Google', WebSetup::getUrl().'#reservar-desde-google',
+                'El botón para reservar desde Google', WebSetup::getUrl(['tab' => WebSetup::GOOGLE_TAB]).'#reservar-desde-google',
                 'Reservar desde Google', 'El enlace para el botón', 'https://vengaimplantes.pe/reservar?origen=google',
                 'Origen de las citas',
                 'Cómo ponerlo', 'business.google.com', '«Reserva»', '«Agregar vínculo»', '«Establecer vínculo preferido»',
