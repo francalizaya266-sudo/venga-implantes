@@ -59,17 +59,9 @@ final class ExportPatientsAction
         /** @var User $user */
         $user = auth()->user();
         $withBalance = $user->can('viewAny', Charge::class);
-        $book = (new Spreadsheet)->sheet('Pacientes', ...self::sheet($patients, $withBalance));
-        $name = 'pacientes_'.now()->format('Y-m-d');
         $user->auditEvent(self::EVENT);
 
-        [$contents, $type, $extension] = Spreadsheet::canWriteXlsx()
-            ? [$book->toXlsx(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx']
-            : [$book->toCsv(), 'text/csv; charset=UTF-8', 'csv'];
-
-        return response()->streamDownload(function () use ($contents): void {
-            echo $contents;
-        }, "{$name}.{$extension}", ['Content-Type' => $type]);
+        return (new Spreadsheet)->sheet('Pacientes', ...self::sheet($patients, $withBalance))->download('pacientes_'.now()->format('Y-m-d'));
     }
 
     /**

@@ -5,7 +5,10 @@ namespace App\Filament\Support;
 use App\Enums\MessageTemplateKey;
 use App\Enums\TreatmentKind;
 use App\Enums\UserRole;
+use App\Filament\Actions\ExportBalancesAction;
+use App\Filament\Actions\ExportExpensesAction;
 use App\Filament\Actions\ExportPatientsAction;
+use App\Filament\Actions\ExportPaymentsAction;
 use App\Filament\Forms\WeeklySchedule;
 use App\Filament\Pages\Settings;
 use App\Models\AuditLog;
@@ -413,6 +416,9 @@ final class ChangeHistory
             'mfa_disabled' => 'Se quitó su doble verificación',
             DoctorCalendarFeed::LINK_CHANGED => 'Se cambió el enlace de su agenda para el celular',
             ExportPatientsAction::EVENT => 'Descargó la lista de pacientes en Excel',
+            ExportPaymentsAction::EVENT => 'Descargó la caja en Excel',
+            ExportExpensesAction::EVENT => 'Descargó los gastos en Excel',
+            ExportBalancesAction::EVENT => 'Descargó los saldos pendientes en Excel',
             OffsiteCopies::DOWNLOADED, OffsiteCopies::DELETED => self::BACKUP_EVENTS[$log->event],
             default => self::changesInWords($log),
         };

@@ -25,6 +25,12 @@ class ExpensePolicy
         return $user->managesAllAgendas();
     }
 
+    /** Descargar los gastos en Excel: solo quien administra (son las cuentas del consultorio); queda en la auditoría. */
+    public function export(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     /** Anular: no en un día ya cerrado, salvo la administradora. */
     public function update(User $user, Expense $expense): Response|bool
     {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Expenses\Pages;
 
+use App\Filament\Actions\ExportExpensesAction;
 use App\Filament\Resources\Expenses\ExpenseResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
@@ -24,6 +25,7 @@ class ManageExpenses extends ManageRecords
                 ->createAnother(false)
                 ->mutateDataUsing(fn (array $data) => [...$data, 'paid_by_user_id' => auth()->id()])
                 ->successNotificationTitle('Gasto anotado'),
+            ExportExpensesAction::make(),
         ];
     }
 }

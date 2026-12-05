@@ -6,6 +6,7 @@ use Carbon\CarbonInterface;
 use DateTimeImmutable;
 use DateTimeZone;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
 
 /**
@@ -59,6 +60,18 @@ final class Spreadsheet
     public static function canWriteXlsx(): bool
     {
         return class_exists(ZipArchive::class);
+    }
+
+    /** La descarga con este nombre (sin la extensión): en .xlsx, o en .csv si el hosting no tiene la extensión zip. */
+    public function download(string $name): StreamedResponse
+    {
+        [$contents, $type, $extension] = self::canWriteXlsx()
+            ? [$this->toXlsx(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'xlsx']
+            : [$this->toCsv(), 'text/csv; charset=UTF-8', 'csv'];
+
+        return response()->streamDownload(function () use ($contents): void {
+            echo $contents;
+        }, "{$name}.{$extension}", ['Content-Type' => $type]);
     }
 
     public function toXlsx(): string
