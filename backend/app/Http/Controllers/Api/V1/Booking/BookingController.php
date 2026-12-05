@@ -19,6 +19,7 @@ use App\Models\RememberedDevice;
 use App\Models\Treatment;
 use App\Services\Access\PatientAccess;
 use App\Services\Booking\AppointmentService;
+use App\Services\Booking\PatientChangePolicy;
 use App\Services\Booking\WebAvailability;
 use App\Services\Booking\WebBookingData;
 use App\Services\Web\PageMeta;
@@ -55,6 +56,7 @@ class BookingController extends Controller
     public function __construct(
         private readonly WebAvailability $availability,
         private readonly PatientAccess $access,
+        private readonly PatientChangePolicy $policy,
     ) {}
 
     /**
@@ -309,6 +311,8 @@ class BookingController extends Controller
         $asksOrigin = $this->asksOrigin($appointment, $device);
         /** @var Doctor $doctor */
         $doctor = $appointment->doctor;
+        /** @var AppointmentStatus $status */
+        $status = $appointment->status;
         $day = Dates::day($appointment->starts_at->toImmutable());
         $hour = Dates::time($appointment->starts_at->format('H:i'));
 
@@ -321,6 +325,9 @@ class BookingController extends Controller
             'price_line' => CampaignText::price($appointment->treatment, $appointment->campaign),
             'phone' => Phone::display($appointment->patient->account->phone),
             'remembered' => $device !== null || $newNumber,
+            'confirmed' => $status === AppointmentStatus::Confirmed,
+            // "Confirmar asistencia" en la misma pantalla, sin ir a Mi cuenta ni esperar el WhatsApp.
+            'confirm_url' => $this->confirmsHere($appointment, $device) ? route('api.v1.account.appointments.confirm', $appointment, absolute: false) : null,
             // La cita como archivo para el calendario del celular. La dirección va firmada: solo la tiene quien reservó.
             'calendar_url' => URL::signedRoute('site.booking.calendar', ['appointment' => $appointment->getKey()], absolute: false),
             // Para escribir al consultorio con la reserva ya contada.
@@ -330,6 +337,22 @@ class BookingController extends Controller
             // Escribió un código que no es de ninguna promoción: igual quedó reservada y recepción lo revisa.
             'promo_notice' => $appointment->hasUnknownPromoCode() ? Campaign::unknownCodeNotice((string) $appointment->promo_code) : null,
         ];
+    }
+
+    /**
+     * La asistencia se confirma en la misma pantalla solo desde el celular de la familia: el que ya tocó un enlace que
+     * llegó al WhatsApp del número. En la primera reserva (o desde un celular que nunca tocó uno) se confirma con ese
+     * enlace, que además comprueba que el número es de quien lo escribió.
+     */
+    private function confirmsHere(Appointment $appointment, ?RememberedDevice $device): bool
+    {
+        /** @var AppointmentStatus $status */
+        $status = $appointment->status;
+
+        return $device !== null
+            && $device->isVerified()
+            && $status === AppointmentStatus::Pending
+            && $this->policy->canChange($appointment);
     }
 
     /**

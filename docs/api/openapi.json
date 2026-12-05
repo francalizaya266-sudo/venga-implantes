@@ -3627,6 +3627,8 @@
           "price_line",
           "phone",
           "remembered",
+          "confirmed",
+          "confirm_url",
           "calendar_url",
           "whatsapp_message",
           "origins",
@@ -3659,6 +3661,17 @@
           "remembered": {
             "type": "boolean",
             "description": "Este celular quedó recordado."
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "La asistencia ya está confirmada."
+          },
+          "confirm_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Dirección de \"Confirmar asistencia\" en la misma pantalla (account.appointments.confirm). Solo desde el celular de la familia, el que ya tocó un enlace del número, y mientras la cita siga por confirmar; si no, null."
           },
           "calendar_url": {
             "type": "string",

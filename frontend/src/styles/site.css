@@ -543,6 +543,14 @@ h1:focus, .step-title:focus { outline: none; }
 .next-steps li::before { content: counter(paso); position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); color: var(--accent); font-weight: 800; }
 .next-steps strong { display: block; }
 .next-steps a { font-weight: 700; }
+/* Desde el celular de la familia el primer paso se hace ahí mismo: su botón y, ya confirmada, el visto en vez del número. */
+.next-steps .btn { margin-top: 12px; }
+.next-steps .flash { margin: 12px 0 0; }
+.next-steps .done::before { content: none; }
+.next-steps .done-mark { position: absolute; left: 0; top: 0; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); }
+.next-steps .done-mark svg { width: 18px; height: 18px; stroke-width: 2.4; }
+.next-steps .done strong { color: var(--ok); }
+.next-steps .done strong:focus { outline: none; }
 .origin-ask .label { margin: 0; }
 .origin-ask .chip { background: var(--ground); }
 @keyframes pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
