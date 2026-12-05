@@ -159,6 +159,7 @@ class LabOrderResource extends Resource
         return $table
             ->stackedOnMobile()
             ->defaultSort('due_on')
+            ->defaultSortOptionLabel('Próximas entregas')
             ->columns([
                 TextColumn::make('patient')
                     ->label('Paciente')

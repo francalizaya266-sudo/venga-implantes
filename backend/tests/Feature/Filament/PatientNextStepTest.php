@@ -64,17 +64,37 @@ class PatientNextStepTest extends TestCase
             ->assertSeeInOrder(['Siguiente paso', 'Continuar la atención', 'Endodoncia · empezó hace 55 minutos', 'Continuar'])
             ->assertSee(ConsultationResource::getUrl('edit', ['record' => $consultation]), escape: false);
 
-        // Recepción no atiende: para ella lo que sigue es darle la cita de su plan, sin la pieza.
+        // Recepción no atiende: para ella lo que sigue es darle la cita de su plan, sin la pieza. La sesión 1 es la
+        // que se le hace ahora: mientras está aquí, se le agenda la 2.
         $this->actingAs(User::factory()->reception()->create());
         $this->get(PatientResource::getUrl('view', ['record' => $rosa]))
             ->assertOk()
-            ->assertSeeInOrder(['Siguiente paso', 'Agendar: Endodoncia', 'Sesión 1 de 2 · de su plan con '.$doctor->name])
+            ->assertSeeInOrder(['Siguiente paso', 'Agendar: Endodoncia', 'Sesión 2 de 2 · de su plan con '.$doctor->name])
             ->assertSee(AppointmentResource::newUrl(['patient' => $rosa->id, 'doctor' => $doctor->id, 'plan_item' => $item->id, 'treatment' => $endo->id]))
             ->assertDontSee(['Continuar la atención', 'pieza 46']);
 
         // Con la siguiente sesión ya agendada no hay nada que agendar.
         Appointment::factory()->for($doctor)->for($endo)->for($rosa)->at('2026-11-09 10:00')->confirmed()->create(['treatment_plan_item_id' => $item->id]);
         $this->assertNull(PatientSummary::nextStep($rosa, auth()->user()));
+    }
+
+    public function test_while_she_is_in_the_waiting_room_for_a_procedure_the_next_step_is_what_comes_after_it(): void
+    {
+        $this->freezeMonday();
+        $resin = Treatment::factory()->create(['name' => 'Curación con resina']);
+        $doctor = $this->doctorOffering($resin);
+        $rosa = Patient::factory()->create(['first_name' => 'Rosa']);
+        $plan = TreatmentPlan::create(['patient_id' => $rosa->id, 'doctor_id' => $doctor->id, 'title' => 'Plan', 'status' => TreatmentPlanStatus::Accepted, 'accepted_at' => now()->subWeek()]);
+        $filling = $plan->items()->create(['treatment_id' => $resin->id, 'description' => 'Curación con resina', 'tooth' => '16', 'unit_price' => 150, 'accepted_at' => now()->subWeek(), 'sort_order' => 1]);
+        $plan->items()->create(['description' => 'Corona de porcelana', 'tooth' => '46', 'unit_price' => 900, 'accepted_at' => now()->subWeek(), 'sort_order' => 2]);
+        $this->actingAs(User::factory()->reception()->create());
+
+        $this->assertSame('Agendar: Curación con resina', PatientSummary::nextStep($rosa, auth()->user())['label'] ?? null);
+
+        // Llegó por la curación: ya no se pide agendarla, sino lo que viene.
+        Appointment::factory()->for($doctor)->for($resin)->for($rosa)->at('2026-11-02 08:00')->create(['status' => AppointmentStatus::CheckedIn, 'treatment_plan_item_id' => $filling->id]);
+
+        $this->assertSame('Agendar: Corona de porcelana', PatientSummary::nextStep($rosa, auth()->user())['label'] ?? null);
     }
 
     public function test_a_visit_today_whose_consent_is_missing_asks_to_sign_it_there(): void
@@ -127,7 +147,7 @@ class PatientNextStepTest extends TestCase
         $this->get(PatientResource::getUrl('view', ['record' => $implanted]))
             ->assertOk()
             ->assertDontSee('Le toca su')
-            ->assertSee('Última visita hace 8 meses');
+            ->assertSeeInOrder(['Última atención', '2 de marzo', 'hace 8 meses']);
 
         $insights = app(PatientInsights::class);
         $this->assertFalse($insights->checkup($bracesRecent)['due']);
@@ -188,8 +208,9 @@ class PatientNextStepTest extends TestCase
         Payment::factory()->for($patient)->create(['method' => PaymentMethod::Plin, 'amount' => 10]);
         $this->actingAs(User::factory()->reception()->create());
 
+        // En su tarjeta: el saldo en grande, la cuota vencida y "Cobrar", que abre el cobro ahí mismo.
         Livewire::test(ViewPatient::class, ['record' => $patient->getRouteKey()])
-            ->assertSee('Debe S/ 240.00 · cuota vencida el 2 oct.')
+            ->assertSeeInOrder(['Saldo', 'Debe S/ 240.00', 'Cuota vencida el 2 de octubre', 'Cobrar'])
             ->call('mountAction', 'collectPayment')
             ->assertSchemaStateSet(['amount' => 240.0, 'method' => PaymentMethod::Plin]);
     }
@@ -239,13 +260,17 @@ class PatientNextStepTest extends TestCase
             ->assertTableColumnStateSet('flags', ['Pidió cambio', 'Faltó 2 de 2', 'Sesión 2 de 3'], $today);
         Livewire::test(Agenda::class)
             ->assertSee(['Pidió cambio', 'Faltó 2 de 2', 'Endodoncia · sesión 2 de 3'])
-            ->assertDontSee('Alerta médica');
+            ->assertDontSee('Alerta médica')
+            // En el panel de la cita, la barra de sus sesiones con el paso que toca.
+            ->mountAction('appointment', ['id' => $today->id])
+            ->assertMountedActionModalSee(['Avance', 'Sesión 2 de 3 · Limpieza de los conductos']);
 
         $this->actingAs($doctor->user);
         Livewire::test(Agenda::class)
             ->assertSee(['Alerta médica', 'title="Alergia: Penicilina"'], escape: false);
+        // Qué es y, en su barra, la sesión de hoy y su paso.
         Livewire::test(NextPatient::class)
-            ->assertSee('Endodoncia · pieza 46 · sesión 2 de 3');
+            ->assertSeeInOrder(['Endodoncia · pieza 46', 'Sesión 2 de 3 · hoy: Limpieza de los conductos']);
     }
 
     public function test_each_booked_session_of_the_same_procedure_says_which_one_it_is(): void

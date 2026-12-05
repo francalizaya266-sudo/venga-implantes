@@ -81,6 +81,27 @@ class DailyClosingTest extends TestCase
         $this->assertSame(0.0, $this->rosa->balance());
     }
 
+    public function test_who_left_owing_names_only_what_is_still_unpaid(): void
+    {
+        // Pagó S/ 200 de S/ 470: cubre lo más antiguo (la limpieza, la evaluación y parte de la primera curación).
+        $marta = Patient::factory()->create(['first_name' => 'Marta', 'last_name' => 'Quispe']);
+        $this->charge($marta, 'Limpieza dental', 120);
+        $this->charge($marta, 'Evaluación o primera consulta', 50);
+        $this->charge($marta, 'Curación con resina · pieza 16 (O)', 150);
+        $this->charge($marta, 'Curación con resina · pieza 26 (MO)', 150);
+        $this->pay($marta, 200, PaymentMethod::Yape);
+
+        $line = (new CashClosing(today()->toImmutable()))->pending()->firstWhere('patient.id', $marta->id);
+
+        $this->assertSame([270.0, 'Curación con resina · pieza 16 (O) (falta S/ 120.00) · Curación con resina · pieza 26 (MO)'], [$line['due'], $line['concepts']]);
+
+        $this->actingAs($this->reception);
+
+        Livewire::test(CashClosingCheck::class, ['pageFilters' => ['date' => '2026-11-02']])
+            ->assertSeeInOrder(['Se fueron debiendo', 'Marta Quispe', 'Curación con resina', 'S/ 270.00'])
+            ->assertDontSee('Evaluación o primera consulta');
+    }
+
     public function test_closing_the_day_counts_the_cash_and_locks_its_payments_for_reception(): void
     {
         $payment = Payment::sole();

@@ -5,6 +5,10 @@ namespace App\Filament\Support;
 use App\Enums\MessageTemplateKey;
 use App\Enums\TreatmentKind;
 use App\Enums\UserRole;
+use App\Filament\Actions\ExportBalancesAction;
+use App\Filament\Actions\ExportExpensesAction;
+use App\Filament\Actions\ExportPatientsAction;
+use App\Filament\Actions\ExportPaymentsAction;
 use App\Filament\Forms\WeeklySchedule;
 use App\Filament\Pages\Settings;
 use App\Models\AuditLog;
@@ -24,6 +28,7 @@ use App\Services\Backup\ExtraCopy;
 use App\Services\Backup\OffsiteCopies;
 use App\Services\ClinicSetupChecklist;
 use App\Services\Web\PageTexts;
+use App\Services\Web\SetupChecklist;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -91,6 +96,7 @@ final class ChangeHistory
         'reminders.day_before_at' => 'Hora del recordatorio de la cita',
         'reminders.flag_unconfirmed_at' => 'Hora en que pasa a "llamar" si no confirma',
         'reminders.installment_days_before' => 'Días antes para el aviso de una cuota',
+        'surveys.enabled' => 'Encuesta de una pregunta al día siguiente',
         'plans.valid_days' => 'Un presupuesto vale por',
         DatabaseBackup::KEEP_SETTING => 'Copias de los datos que se guardan',
         ExtraCopy::FOLDER_SETTING => 'Carpeta de la copia extra',
@@ -103,6 +109,10 @@ final class ChangeHistory
         'payments.yape_holder' => 'Titular de Yape',
         'payments.plin_qr' => 'QR de Plin',
         'payments.plin_holder' => 'Titular de Plin',
+        'help.video_reception' => 'Video de ayuda de recepción',
+        'help.video_doctor' => 'Video de ayuda del doctor',
+        'help.video_admin' => 'Video de ayuda de administración',
+        'help.video_patient' => 'Video de ayuda de lo que ve el paciente',
         ClinicSetupChecklist::NO_RECEPTION => 'Nadie trabaja en recepción (puesta a punto)',
         'web.tagline' => 'Frase arriba del título de la web',
         'web.headline' => 'Título del inicio de la web',
@@ -112,6 +122,7 @@ final class ChangeHistory
         'web.logo' => 'Logo',
         'clinic.maps_url' => 'Enlace de Google Maps',
         'clinic.reviews_url' => 'Enlace a sus opiniones en Google',
+        SetupChecklist::GOOGLE_BOOKING => 'Botón para reservar desde Google, ya puesto',
         'clinic.google_rating' => 'Puntaje en Google',
         'clinic.google_reviews_count' => 'Cantidad de opiniones en Google',
         'clinic.instagram' => 'Instagram',
@@ -226,7 +237,7 @@ final class ChangeHistory
         ],
     ];
 
-    private const YES_NO = ['is_dentist', 'is_active', 'must_change_password', 'skips_double_check', DoubleCheck::REQUIRED_SETTING, 'is_public', 'accepts_online_booking', 'show_price', 'is_evaluation', 'online_bookable', 'for_two', 'allows_upfront', 'allows_installments', 'reports.doctors_see_own', 'inventory.deduct_on_close'];
+    private const YES_NO = ['is_dentist', 'is_active', 'must_change_password', 'skips_double_check', DoubleCheck::REQUIRED_SETTING, 'is_public', 'accepts_online_booking', 'show_price', 'is_evaluation', 'online_bookable', 'for_two', 'allows_upfront', 'allows_installments', 'reports.doctors_see_own', 'inventory.deduct_on_close', 'surveys.enabled'];
 
     private const MONEY = ['price_from', 'price', 'upfront_discount', 'down_payment', 'monthly_amount', 'reports.monthly_goal', 'amount', 'discount'];
 
@@ -404,6 +415,10 @@ final class ChangeHistory
             'mfa_enabled' => 'Se activó su doble verificación',
             'mfa_disabled' => 'Se quitó su doble verificación',
             DoctorCalendarFeed::LINK_CHANGED => 'Se cambió el enlace de su agenda para el celular',
+            ExportPatientsAction::EVENT => 'Descargó la lista de pacientes en Excel',
+            ExportPaymentsAction::EVENT => 'Descargó la caja en Excel',
+            ExportExpensesAction::EVENT => 'Descargó los gastos en Excel',
+            ExportBalancesAction::EVENT => 'Descargó los saldos pendientes en Excel',
             OffsiteCopies::DOWNLOADED, OffsiteCopies::DELETED => self::BACKUP_EVENTS[$log->event],
             default => self::changesInWords($log),
         };

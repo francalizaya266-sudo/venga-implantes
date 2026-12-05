@@ -1,11 +1,16 @@
-{{-- Miniaturas de las radiografías y fotos de la atención; cada una se abre en tamaño completo. --}}
+{{-- Miniaturas de las radiografías y fotos de la atención; cada una se abre en tamaño completo. La tomografía abre la página del centro de imágenes. --}}
 @if ($files->isEmpty())
     <p style="font-size: .85rem; color: var(--gray-500)">Todavía no hay radiografías ni fotos de esta atención.</p>
 @else
     <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .75rem">
         @foreach ($files as $file)
-            <a href="{{ $file->url() }}" target="_blank" rel="noopener" style="display: block; text-decoration: none; color: inherit">
-                @if ($file->isImage())
+            <a href="{{ $file->url() }}" target="_blank" rel="noopener noreferrer" style="display: block; text-decoration: none; color: inherit">
+                @if ($file->isLink())
+                    <span style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; height: 6.5rem; border-radius: .5rem; background: var(--primary-50); font-weight: 700; color: var(--primary-700)">
+                        <x-filament::icon icon="heroicon-o-link" style="width: 1.5rem; height: 1.5rem" />
+                        Abrir
+                    </span>
+                @elseif ($file->isImage())
                     <img src="{{ $file->url(thumbnail: true) }}" alt="{{ $file->title }}" loading="lazy" style="display: block; width: 100%; height: 6.5rem; object-fit: cover; border-radius: .5rem; background: #0f172a">
                 @else
                     <span style="display: flex; align-items: center; justify-content: center; height: 6.5rem; border-radius: .5rem; background: var(--gray-100); font-weight: 700; color: var(--gray-600)">PDF</span>

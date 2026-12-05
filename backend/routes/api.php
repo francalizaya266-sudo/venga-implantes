@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Account\AppCodeController;
 use App\Http\Controllers\Api\V1\Account\HealthController;
 use App\Http\Controllers\Api\V1\Account\LinkController;
 use App\Http\Controllers\Api\V1\Account\NoticesController;
+use App\Http\Controllers\Api\V1\Account\SurveyController;
 use App\Http\Controllers\Api\V1\Booking\BookingController;
 use App\Http\Controllers\Api\V1\Booking\WaitlistController;
 use App\Http\Controllers\Api\V1\Site\FaqController;
@@ -96,7 +97,7 @@ Route::prefix('account')
         });
     });
 
-// Enlace personal que viaja por WhatsApp (de una cita o de acceso a Mi cuenta).
+// Enlace personal que viaja por WhatsApp (de una cita, de un presupuesto o de acceso a Mi cuenta).
 Route::controller(LinkController::class)
     ->prefix('links/{token}')
     ->name('links.')
@@ -104,10 +105,22 @@ Route::controller(LinkController::class)
     ->middleware('throttle:patient-api')
     ->group(function () {
         Route::get('/', 'show')->name('show');
+        Route::post('seen', 'seen')->name('seen');
         Route::post('confirm', 'confirm')->name('confirm');
         Route::post('cancel', 'cancel')->name('cancel');
         Route::post('enter', 'enter')->name('enter');
         Route::get('change', 'change')->name('change');
         Route::get('change/slots', 'changeSlots')->name('change.slots');
         Route::post('change', 'saveChange')->name('change.save');
+    });
+
+// La encuesta de una pregunta que llega por WhatsApp al día siguiente de la atención: se responde con un toque.
+Route::controller(SurveyController::class)
+    ->prefix('surveys/{token}')
+    ->name('surveys.')
+    ->where(['token' => '[A-Za-z0-9]{32}'])
+    ->middleware('throttle:patient-api')
+    ->group(function () {
+        Route::get('/', 'show')->name('show');
+        Route::post('/', 'answer')->name('answer');
     });

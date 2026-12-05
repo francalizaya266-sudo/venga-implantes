@@ -3,11 +3,13 @@
 namespace Tests\Feature\Filament;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ScheduleBlockType;
 use App\Filament\Forms\ChoiceChips;
 use App\Filament\Pages\Agenda;
 use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\Patient;
+use App\Models\ScheduleBlock;
 use App\Models\Treatment;
 use App\Models\User;
 use Database\Seeders\CatalogSeeder;
@@ -40,6 +42,12 @@ class EasierSchedulingTest extends TestCase
 
     public function test_the_next_seven_days_are_buttons_that_say_how_many_free_times_each_has(): void
     {
+        // El miércoles ya está lleno; el jueves es feriado.
+        $patient = Patient::factory()->create();
+        Appointment::factory()->for($this->doctor)->for($this->treatment)->for($patient)->at('2026-11-04 09:00', 240)->confirmed()->create();
+        Appointment::factory()->for($this->doctor)->for($this->treatment)->for($patient)->at('2026-11-04 15:00', 240)->confirmed()->create();
+        ScheduleBlock::create(['doctor_id' => null, 'type' => ScheduleBlockType::Holiday, 'starts_at' => '2026-11-05 00:00', 'ends_at' => '2026-11-05 23:59']);
+
         Livewire::test(Agenda::class)
             ->mountAction('createAppointment', ['doctor' => $this->doctor->id, 'treatment' => $this->treatment->id])
             ->assertActionDataSet(['date' => '2026-11-02'])
@@ -54,8 +62,10 @@ class EasierSchedulingTest extends TestCase
             ]
                 // De 9 a 1 y de 3 a 7, una cita de 30 minutos cada 15: de 9:00 a 12:30 y de 15:00 a 18:30.
                 && $date->getDescription('2026-11-03') === '30 libres'
-                // El domingo no atiende.
-                && $date->getDescription('2026-11-08') === 'Sin lugar');
+                // Lleno no es lo mismo que cerrado: el feriado y el domingo, que no es su día, dicen que no atiende.
+                && $date->getDescription('2026-11-04') === 'Sin lugar'
+                && $date->getDescription('2026-11-05') === 'No atiende'
+                && $date->getDescription('2026-11-08') === 'No atiende');
     }
 
     public function test_another_day_further_away_is_picked_on_a_calendar_and_gets_its_own_button(): void

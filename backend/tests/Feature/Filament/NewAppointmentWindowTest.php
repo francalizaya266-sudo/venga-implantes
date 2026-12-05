@@ -217,7 +217,7 @@ class NewAppointmentWindowTest extends TestCase
             ->assertMountedActionModalSee('Toca la hora y, si no es en punto, los minutos.')
             // Sin hora no se agenda, y se dice en los botones de la hora.
             ->callMountedAction()
-            ->assertHasFormErrors(['manual_hour' => 'Completa el campo hora.'])
+            ->assertHasFormErrors(['manual_hour' => 'Completa el campo "Hora".'])
             // Con solo tocar la hora queda en punto.
             ->setActionData(['manual_hour' => '19'])
             ->assertActionDataSet(['manual_time' => '19:00', 'manual_minute' => '00'])

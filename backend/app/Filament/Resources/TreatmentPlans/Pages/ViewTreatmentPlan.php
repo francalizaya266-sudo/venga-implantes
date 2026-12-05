@@ -56,7 +56,8 @@ class ViewTreatmentPlan extends ViewRecord
         return [
             // Al abrir WhatsApp, el seguimiento ya dice "Le escribiste hace un momento".
             TreatmentPlansTable::whatsappAction()->after(fn () => $this->reloadPlan()),
-            TreatmentPlansTable::bookAction()->color('primary'),
+            // En su página se dice qué agenda: lo que sigue del plan, que llega puesto en la cita nueva.
+            TreatmentPlansTable::bookAction()->label('Agendar lo que sigue')->color('primary'),
             RegisterPaymentAction::make(fn () => $this->getPlan()->patient)
                 ->hidden(fn () => $this->getPlan()->accepted_at === null || $this->getPlan()->patient->balance() <= 0),
             TreatmentPlansTable::printAction()->color('gray'),

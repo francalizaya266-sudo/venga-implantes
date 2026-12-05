@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /** Aviso en la bandeja de WhatsApp: recepción lo envía con un clic o, con la API, sale solo. */
-#[Fillable(['account_id', 'patient_id', 'appointment_id', 'template_key', 'phone', 'params', 'status', 'channel', 'due_at', 'opened_at', 'opened_by_user_id', 'sent_at', 'pushed_at', 'sent_by_user_id', 'provider_message_id', 'error'])]
+#[Fillable(['account_id', 'patient_id', 'appointment_id', 'treatment_plan_id', 'family_key', 'template_key', 'phone', 'params', 'status', 'channel', 'due_at', 'opened_at', 'opened_by_user_id', 'sent_at', 'pushed_at', 'sent_by_user_id', 'provider_message_id', 'error'])]
 class WhatsappMessage extends Model
 {
     /** Cuánto espera un aviso a mostrarse en el celular de quien eligió solo el celular, antes de ir por WhatsApp. */
@@ -56,6 +58,27 @@ class WhatsappMessage extends Model
         return $this->belongsTo(Appointment::class);
     }
 
+    /**
+     * El presupuesto del que habla el aviso: su {enlace} abre ese presupuesto.
+     *
+     * @return BelongsTo<TreatmentPlan, $this>
+     */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(TreatmentPlan::class, 'treatment_plan_id');
+    }
+
+    /**
+     * Los recordatorios de la misma familia (un mismo celular) para el mismo día, este incluido: se envían juntos, en
+     * un solo mensaje (WhatsAppOutbox::sentTogether()). Sin marca de familia, ninguno.
+     *
+     * @return HasMany<WhatsappMessage, $this>
+     */
+    public function family(): HasMany
+    {
+        return $this->hasMany(self::class, 'family_key', 'family_key');
+    }
+
     public function openedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'opened_by_user_id');
@@ -82,7 +105,31 @@ class WhatsappMessage extends Model
         return $query->pending()
             ->where('template_key', '!=', MessageTemplateKey::CampaignAnnouncement)
             ->where(fn (Builder $q) => $q->whereNull('due_at')->orWhere('due_at', '<=', now()))
-            ->whereNot(fn (Builder $q) => $this->onlyOnPhone($q));
+            ->whereNot(fn (Builder $q) => $this->onlyOnPhone($q))
+            ->onePerMessage();
+    }
+
+    /**
+     * Un aviso por mensaje: de los recordatorios de una familia que salen juntos (los que siguen por enviar, o los que
+     * se enviaron en el mismo momento), solo el primero. Ese abre el mensaje con todas las citas.
+     */
+    #[Scope]
+    protected function onePerMessage(Builder $query): Builder
+    {
+        return $query->whereNot(fn (Builder $member) => $member
+            ->whereNotNull('whatsapp_messages.family_key')
+            ->whereIn('whatsapp_messages.status', [MessageStatus::Pending, MessageStatus::Sent])
+            // Los que salieron en la pantalla del celular se mostraron uno por uno.
+            ->where('whatsapp_messages.channel', '!=', MessageChannel::WebPush)
+            ->whereExists(fn (QueryBuilder $earlier) => $earlier
+                ->from('whatsapp_messages as earlier')
+                ->whereColumn('earlier.family_key', 'whatsapp_messages.family_key')
+                ->whereColumn('earlier.status', 'whatsapp_messages.status')
+                // Por enviar, todos van juntos; enviados, los que salieron en el mismo mensaje.
+                ->where(fn (QueryBuilder $together) => $together
+                    ->whereColumn('earlier.sent_at', 'whatsapp_messages.sent_at')
+                    ->orWhere(fn (QueryBuilder $unsent) => $unsent->whereNull('earlier.sent_at')->whereNull('whatsapp_messages.sent_at')))
+                ->whereColumn('earlier.id', '<', 'whatsapp_messages.id')));
     }
 
     /**

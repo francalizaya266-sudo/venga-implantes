@@ -67,16 +67,16 @@ class SettingsMenuGroupsTest extends TestCase
         $this->get($messages)->assertOk()
             ->assertSee('Otros textos: '.$link($snippets, 'Opciones rápidas de la historia').' · '.$link($consents, 'Textos de consentimiento').' · '.$link($treatments, 'Indicaciones antes y después de cada tratamiento').'.', escape: false);
         $this->get($snippets)->assertOk()
-            ->assertSee('Otros textos: '.$link($messages, 'Mensajes de WhatsApp').' · '.$link($consents, 'Textos de consentimiento').' · '.$link($treatments, 'Indicaciones antes y después de cada tratamiento').'.', escape: false);
+            ->assertSee('Otros textos: '.$link($messages, 'Textos de los avisos').' · '.$link($consents, 'Textos de consentimiento').' · '.$link($treatments, 'Indicaciones antes y después de cada tratamiento').'.', escape: false);
         $this->get($consents)->assertOk()
-            ->assertSee('Otros textos: '.$link($messages, 'Mensajes de WhatsApp').' · '.$link($snippets, 'Opciones rápidas de la historia').' · '.$link($treatments, 'Indicaciones antes y después de cada tratamiento').'.', escape: false);
+            ->assertSee('Otros textos: '.$link($messages, 'Textos de los avisos').' · '.$link($snippets, 'Opciones rápidas de la historia').' · '.$link($treatments, 'Indicaciones antes y después de cada tratamiento').'.', escape: false);
 
         // A quien no puede abrir una de esas pantallas no se le ofrece el enlace.
         $this->actingAs(Doctor::factory()->create()->user);
 
         $this->get($snippets)->assertOk()
             ->assertSee('Otros textos: '.$link($consents, 'Textos de consentimiento').' · '.$link($treatments, 'Indicaciones antes y después de cada tratamiento').'.', escape: false)
-            ->assertDontSee('Mensajes de WhatsApp');
+            ->assertDontSee('Textos de los avisos');
     }
 
     public function test_the_lists_of_configuracion_show_twenty_five_rows_before_turning_the_page(): void

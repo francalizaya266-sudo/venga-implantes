@@ -87,7 +87,10 @@ export function mockApi(answers: Record<string, Answer> = {}): ApiCall[] {
                 ? answer
                 : { body: answer };
 
-        return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 }));
+        // Un 204 no lleva cuerpo (Response no deja ponerle uno).
+        const status = reply.status ?? 200;
+
+        return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(reply.body), { status }));
       } catch (error) {
         return Promise.reject(error);
       }

@@ -561,13 +561,14 @@
                             @php
                                 $short = $appt['end'] - $appt['start'] <= 30;
                                 $steps = ($appt['step'] ?? false) ? $this->nextSteps($appt['id'], $appt['status']) : [];
+                                $cardHeight = max(($appt['end'] - $appt['start']) * $scale - 2, 18);
                             @endphp
                             <div class="agenda-buffer" style="top: {{ ($appt['end'] - $from) * $scale }}px; height: {{ ($appt['until'] - $appt['end']) * $scale }}px"></div>
                             <a
                                 wire:key="appt-{{ $appt['id'] }}"
                                 href="{{ $appt['url'] }}"
-                                @class(['agenda-appt', 's-'.$appt['status'], 'is-movable' => $appt['draggable'], 'is-short' => $short, 'is-unclosed' => $appt['unclosed'], 'needs-call' => $appt['needsCall'], 'in-block' => $appt['inBlock'], 'in-lane' => $appt['lanes'] > 1, 'is-overbooked' => $appt['overbooked'], 'has-doc' => isset($appt['doctor']), 'is-settled' => $appt['settled'], 'is-long' => $appt['state']['long'], 'has-step' => $steps !== []])
-                                style="top: {{ ($appt['start'] - $from) * $scale }}px; height: {{ max(($appt['end'] - $appt['start']) * $scale - 2, 18) }}px;@if ($appt['lanes'] > 1) --lane: {{ $appt['lane'] }}; --lanes: {{ $appt['lanes'] }};@endif @isset($appt['doctor'])--doc: {{ $appt['doctor']['color'] }};@endisset"
+                                @class(['agenda-appt', 's-'.$appt['status'], 'is-movable' => $appt['draggable'], 'is-short' => $short, 'fits-one-line' => $cardHeight < 40, 'is-tall' => $cardHeight >= 85, 'is-unclosed' => $appt['unclosed'], 'needs-call' => $appt['needsCall'], 'in-block' => $appt['inBlock'], 'in-lane' => $appt['lanes'] > 1, 'is-overbooked' => $appt['overbooked'], 'has-doc' => isset($appt['doctor']), 'is-settled' => $appt['settled'], 'is-long' => $appt['state']['long'], 'has-step' => $steps !== []])
+                                style="top: {{ ($appt['start'] - $from) * $scale }}px; height: {{ $cardHeight }}px;@if ($appt['lanes'] > 1) --lane: {{ $appt['lane'] }}; --lanes: {{ $appt['lanes'] }};@endif @isset($appt['doctor'])--doc: {{ $appt['doctor']['color'] }};@endisset"
                                 title="{{ $appt['hint'] }}{{ isset($appt['doctor']) ? ' · '.$appt['doctor']['name'] : '' }}"
                                 draggable="false"
                                 x-on:click="open($event, {{ $appt['id'] }})"
@@ -583,11 +584,14 @@
                                     x-on:pointerdown="start($event, $el)"
                                 @endif
                             >
-                                {{-- En la semana la columna es angosta: nombre corto y solo la hora de inicio (el alto de la tarjeta ya dice cuánto dura). --}}
+                                {{-- En la semana la columna es angosta: nombre corto (que baja a una segunda línea en vez de cortarse) y solo la hora de inicio (el alto de la tarjeta ya dice cuánto dura). --}}
+                                {{-- En una tarjeta angosta se ven solo las líneas que entran enteras: ver "appt-lines" en panel.css. --}}
+                                <span class="appt-lines">
                                 <b>{{ $mode === 'week' ? $appt['shortName'] : $appt['patient'] }}@if ($appt['flags']['alert'])<span @class(['appt-alert-mark', 'is-caution' => ! $appt['flags']['alertSevere']]) aria-hidden="true">⚠</span>@endif @if ($appt['unclosed'])<span class="tag tag-unclosed">Sin cerrar</span>@endif @if ($appt['needsCall'])<span class="tag tag-call">Llamar</span>@endif @if ($appt['inBlock'])<span class="tag tag-block">En bloqueo</span>@endif @if ($appt['overbooked'])<span class="tag tag-over">Sobrecupo</span>@endif @if ($appt['flags']['alert'])<span @class(['tag', 'tag-alert', 'is-caution' => ! $appt['flags']['alertSevere']]) title="{{ $appt['flags']['alert'] }}">Alerta médica</span>@endif @if ($appt['flags']['reschedule'])<span class="tag tag-change">Pidió cambio</span>@endif @if ($appt['flags']['noShows'])<span class="tag tag-missed">{{ $appt['flags']['noShows'] }}</span>@endif @if ($appt['isNew'])<span class="tag tag-new">Nuevo</span>@endif @if ($appt['owes'])<span class="tag tag-owes">Debe {{ $appt['owes'] }}</span>@endif @if ($appt['hasNote'])<span class="tag tag-note">Nota</span>@endif @if ($appt['consent'] === false)<span class="tag tag-consent">Falta consentimiento</span>@endif @if ($appt['lab'])<span class="tag tag-lab is-{{ $appt['lab']['tone'] }}" title="{{ $appt['lab']['title'] }}">{{ $appt['lab']['label'] }}</span>@endif @if ($appt['consent'] === true)<span class="tag tag-consent is-ok">Consentimiento ✓</span>@endif</b>
                                 {{-- En una cita corta no entra la línea del estado: va junto a la hora, para no depender solo del color. --}}
                                 <small>{{ $mode === 'week' ? $appt['startTime'] : $appt['time'] }} · {{ $short ? $appt['state']['label'].' · ' : '' }}{{ $appt['treatment'] }}{{ $appt['flags']['session'] ? ' · '.mb_strtolower($appt['flags']['session']) : '' }}</small>
-                                <small>{{ $appt['state']['label'] }}@if ($appt['phone']) · {{ $appt['phone'] }}@endif</small>
+                                <small>{{ $appt['state']['label'] }}@if ($appt['phone'])<span class="appt-phone"> · {{ $appt['phone'] }}</span>@endif</small>
+                                </span>
                             </a>
                             {{-- En el día, una cita larga trae su siguiente paso (Confirmar, Llegó, Atender, Cobrar), como en la Lista. Va al lado de la tarjeta, no dentro: tocarlo no abre el panel ni crea otra cita. --}}
                             @if ($steps !== [])

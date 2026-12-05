@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Consultations\Schemas;
 
 use App\Enums\DiagnosisType;
+use App\Enums\OdontogramType;
 use App\Enums\PlanItemStatus;
 use App\Enums\SnippetField;
 use App\Enums\SnippetStatus;
@@ -11,6 +12,7 @@ use App\Enums\VisitType;
 use App\Exceptions\ClinicalException;
 use App\Filament\Actions\IncludeInPackageAction;
 use App\Filament\Actions\SendWhatsAppAction;
+use App\Filament\Actions\TomographyLinkAction;
 use App\Filament\Actions\UploadClinicalFilesAction;
 use App\Filament\Forms\QuickTextarea;
 use App\Filament\Resources\Consultations\ConsultationResource;
@@ -33,8 +35,10 @@ use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Services\Billing\BillingService;
+use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\ConsentService;
 use App\Services\Clinical\ConsultationService;
+use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\MedicationCheck;
 use App\Services\Clinical\PediatricDose;
 use App\Services\Clinical\PrescriptionService;
@@ -129,6 +133,8 @@ class ConsultationForm
                     ->warning()
                     ->visible(fn (?Consultation $record) => $record && self::risks($record) !== []),
 
+                self::surgeryChecklist(),
+
                 Section::make('Motivo y examen')
                     ->id('motivo')
                     ->icon(Heroicon::OutlinedChatBubbleLeftEllipsis)
@@ -208,6 +214,9 @@ class ConsultationForm
                             ->label('Subir')
                             ->link()
                             ->visible(fn (?Consultation $record) => $record && auth()->user()->can('update', $record)),
+                        TomographyLinkAction::make(fn (Consultation $record) => $record->patient, fn (Consultation $record) => $record, 'addTomographyLink')
+                            ->link()
+                            ->visible(fn (?Consultation $record) => $record && auth()->user()->can('update', $record)),
                     ])
                     ->schema([
                         View::make('filament.clinical.files-grid')
@@ -225,7 +234,7 @@ class ConsultationForm
                             Section::make('Odontograma')
                                 ->id('odontograma')
                                 ->icon(Heroicon::OutlinedSquares2x2)
-                                ->description('Cada toque se guarda solo. Parte del odontograma de la atención anterior.')
+                                ->description(fn (?Consultation $record) => self::odontogramDescription($record))
                                 ->schema([
                                     Livewire::make(OdontogramChart::class, ['editable' => true])
                                         ->key('odontogram'),
@@ -347,7 +356,8 @@ class ConsultationForm
                             Section::make('Nota de evolución')
                                 ->id('evolucion')
                                 ->icon(Heroicon::OutlinedWrenchScrewdriver)
-                                ->description('Cómo fue: anestesia, técnica, materiales e incidencias.')
+                                // En el implante, la marca, el lote y la medida que se anotan aquí salen en su carné de implantes.
+                                ->description(fn (?Consultation $record) => 'Cómo fue: anestesia, técnica, materiales e incidencias.'.($record?->procedureKind() === TreatmentKind::Implant ? ' En la cirugía, la marca, el lote y la medida del implante salen en su carné de implantes.' : ''))
                                 ->schema([
                                     Grid::make(['default' => 2, 'sm' => 3])
                                         ->key('procedureDetails')
@@ -471,6 +481,30 @@ class ConsultationForm
     }
 
     /**
+     * En la cirugía del implante, lo que se revisa antes de anestesiar: el consentimiento, la tomografía, la medicación
+     * previa y el implante a usar (el de la evolución, como está en pantalla). Sale en el informe de la cirugía.
+     */
+    private static function surgeryChecklist(): Section
+    {
+        return Section::make('Lista de la cirugía')
+            ->id('cirugia')
+            ->key('surgeryChecklist')
+            ->icon(Heroicon::OutlinedShieldCheck)
+            ->description('Antes de anestesiar. Cada toque se guarda solo y sale en el informe de la cirugía.')
+            ->visible(fn (?Consultation $record) => $record && ImplantSurgery::isPlanned($record))
+            ->schema([
+                View::make('filament.clinical.surgery-checklist')
+                    ->key('surgeryChecks')
+                    ->viewData(fn (?Consultation $record, $livewire) => [
+                        'checks' => $record ? ImplantSurgery::checklist($record, self::detailsOnScreen($livewire)) : [],
+                        'marks' => ImplantSurgery::MARKS,
+                        // La tomografía a un toque, si en la historia está su enlace.
+                        'tomography' => $record ? app(ClinicalFileService::class)->latestTomography($record->patient_id) : null,
+                    ]),
+            ]);
+    }
+
+    /**
      * Separador de cada paso de la atención: número, nombre y para qué sirve.
      *
      * @param  string|Closure(?Consultation): string  $description
@@ -549,6 +583,16 @@ class ConsultationForm
      * En un control de ortodoncia o en un blanqueamiento el odontograma no cambia: no se muestra y la columna
      * de la derecha toma todo el ancho.
      */
+    /** El primero se arma en blanco; los demás parten del de su atención anterior, y así se dice. */
+    private static function odontogramDescription(?Consultation $record): string
+    {
+        $isFirst = $record?->odontogram()->value('type') === OdontogramType::Initial;
+
+        return 'Cada toque se guarda solo. '.($isFirst
+            ? 'Es su primer odontograma: empieza en blanco, marca lo que encuentres.'
+            : 'Parte del odontograma de su atención anterior.');
+    }
+
     public static function hidesOdontogram(?Consultation $record): bool
     {
         if (! $record) {
@@ -711,6 +755,18 @@ class ConsultationForm
                 ->action(fn (Set $set) => $set("procedure_details.{$key}", $last['value'])));
     }
 
+    /**
+     * Los datos propios de la evolución como están en pantalla, aunque todavía no se hayan guardado.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function detailsOnScreen(mixed $livewire): ?array
+    {
+        $details = $livewire->data['procedure_details'] ?? null;
+
+        return is_array($details) ? $details : null;
+    }
+
     /** @param  list<string>  $items */
     private static function bulletList(array $items): HtmlString
     {
@@ -783,6 +839,7 @@ class ConsultationForm
             ])->filter()->implode(' · ') : null,
             'alerts' => $patient ? ClinicalAlerts::withSeverity($patient) : [],
             'hasBackground' => $patient?->medicalBackground !== null,
+            'canEditBackground' => $patient !== null && auth()->user()?->can('updateClinical', $patient) === true,
             'consent' => $record ? self::consentStatus($record) : null,
             'clock' => $record ? self::clock($record) : null,
             'autosavedAt' => $livewire->autosavedAt ?? null,
@@ -1158,42 +1215,63 @@ class ConsultationForm
                     ->searchable()
                     ->required()
                     ->live()
-                    ->afterStateUpdated(fn (?string $state, Set $set) => $set('unit_price', (float) (Treatment::find($state)?->price_from ?? 0))),
+                    ->afterStateUpdated(function (?string $state, Set $set): void {
+                        $treatment = Treatment::find($state);
+                        $set('unit_price', (float) ($treatment->price_from ?? 0));
+                        // Los controles van a la frecuencia de sus brackets: de ella sale la fecha que se le sugiere.
+                        $set('session_interval_days', TreatmentKind::isControl($treatment) ? $treatment?->nextSessionDays() : null);
+                    }),
+                // Un control se cobra uno por uno (18 controles de S/ 150); lo demás, el precio es de todo el
+                // tratamiento y se reparte entre sus sesiones. La línea de abajo lo dice con números.
                 Grid::make(3)->schema([
                     TextInput::make('tooth')
                         ->label('Pieza')
                         ->placeholder('Opcional')
                         ->maxLength(10),
                     TextInput::make('unit_price')
-                        ->label('Precio')
+                        ->label(fn (Get $get) => self::addsControls($get) ? 'Precio por control' : 'Precio')
                         ->prefix('S/')
                         ->numeric()
                         ->minValue(0)
-                        ->required(),
+                        ->required()
+                        ->live(onBlur: true),
                     TextInput::make('sessions_planned')
-                        ->label('Sesiones')
+                        ->label(fn (Get $get) => self::addsControls($get) ? 'Controles' : 'Sesiones')
                         ->integer()
                         ->minValue(1)
                         ->maxValue(50)
                         ->default(1)
-                        ->required(),
+                        ->required()
+                        ->live(onBlur: true),
                 ]),
+                Select::make('session_interval_days')
+                    ->label('Control cada')
+                    ->options(fn (Get $get) => TreatmentPlanItem::frequencyOptions(Treatment::find($get('treatment_id'))?->nextSessionDays()))
+                    ->visible(fn (Get $get) => self::addsControls($get)),
+                Text::make(fn (Get $get) => self::addedCost($get))
+                    ->visible(fn (Get $get) => self::addsControls($get) || (int) $get('sessions_planned') > 1),
                 // A criterio del doctor, lo nuevo puede ir dentro del paquete que ya tiene: no se le cobra aparte.
                 Toggle::make('in_package')
                     ->label(fn () => 'Entra en su paquete '.self::currentPackage($record)?->name.', sin costo')
                     ->helperText(fn (Get $get) => 'El precio del paquete no cambia y no se le cobra aparte'
-                        .((float) $get('unit_price') > 0 ? ': se deja de cobrar '.Money::format((float) $get('unit_price')).'.' : '.'))
+                        .(self::addedTotal($get) > 0 ? ': se deja de cobrar '.Money::format(self::addedTotal($get)).'.' : '.'))
                     ->live()
                     ->visible(fn () => self::currentPackage($record) !== null),
             ])
             ->action(function (Consultation $record, array $data) {
                 /** @var User $user */
                 $user = auth()->user();
+                $treatment = Treatment::findOrFail($data['treatment_id']);
+                $sessions = (int) $data['sessions_planned'];
+                // Como en un paquete: tantos controles como sesiones, cada uno con su precio.
+                $controls = TreatmentKind::isControl($treatment);
                 $item = [
-                    ...app(TreatmentPlanService::class)->itemFor(Treatment::findOrFail($data['treatment_id'])),
+                    ...app(TreatmentPlanService::class)->itemFor($treatment),
                     'tooth' => filled($data['tooth'] ?? null) ? trim((string) $data['tooth']) : null,
+                    'quantity' => $controls ? $sessions : 1,
                     'unit_price' => (float) $data['unit_price'],
-                    'sessions_planned' => (int) $data['sessions_planned'],
+                    'sessions_planned' => $sessions,
+                    'session_interval_days' => $controls && filled($data['session_interval_days'] ?? null) ? (int) $data['session_interval_days'] : null,
                 ];
 
                 try {
@@ -1213,12 +1291,35 @@ class ConsultationForm
 
                 Notification::make()
                     ->success()
-                    ->title('Se agregó '.$item['description'].(filled($item['tooth']) ? ' · pieza '.$item['tooth'] : '').' a su plan ('.Money::format($item['unit_price']).').')
+                    ->title('Se agregó '.$item['description'].($item['quantity'] > 1 ? ' × '.$item['quantity'] : '').(filled($item['tooth']) ? ' · pieza '.$item['tooth'] : '')
+                        .' a su plan ('.Money::format($item['quantity'] * $item['unit_price']).').')
                     ->body($plan->accepted_at !== null
                         ? 'Ya había aceptado su plan: al terminar, que firme lo agregado.'
                         : 'Al terminar, que acepte y firme el presupuesto.')
                     ->send();
             });
+    }
+
+    /** Si lo que se agrega al plan es un control: se cobra uno por uno y va a una frecuencia. */
+    private static function addsControls(Get $get): bool
+    {
+        return TreatmentKind::isControl(Treatment::find($get('treatment_id')));
+    }
+
+    /** Lo que suma al plan lo que se agrega: los controles, uno por uno; lo demás, su precio. */
+    private static function addedTotal(Get $get): float
+    {
+        return round((float) $get('unit_price') * (self::addsControls($get) ? max(1, (int) $get('sessions_planned')) : 1), 2);
+    }
+
+    /** "18 controles: S/ 2,700.00 en total, S/ 150.00 cada uno." o "Se cobra en 2 sesiones: S/ 225.00 en cada una." */
+    private static function addedCost(Get $get): string
+    {
+        $sessions = max(1, (int) $get('sessions_planned'));
+
+        return self::addsControls($get)
+            ? $sessions.($sessions === 1 ? ' control: ' : ' controles: ').Money::format(self::addedTotal($get)).' en total, '.Money::format((float) $get('unit_price')).' cada uno.'
+            : 'Se cobra en '.$sessions.' sesiones: '.Money::format(round(self::addedTotal($get) / $sessions, 2)).' en cada una.';
     }
 
     /** A qué plan va lo que se agrega. */

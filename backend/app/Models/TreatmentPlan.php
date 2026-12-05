@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 
 /** Plan de tratamiento con costos (presupuesto informativo). */
-#[Fillable(['patient_id', 'doctor_id', 'consultation_id', 'included_in_plan_id', 'campaign_id', 'title', 'status', 'payment_mode', 'notes', 'proposed_at', 'accepted_at', 'completed_at'])]
+#[Fillable(['patient_id', 'doctor_id', 'consultation_id', 'included_in_plan_id', 'campaign_id', 'option_group', 'title', 'duration', 'status', 'payment_mode', 'notes', 'proposed_at', 'accepted_at', 'completed_at'])]
 class TreatmentPlan extends Model
 {
     use Auditable, SoftDeletes;
@@ -33,12 +33,23 @@ class TreatmentPlan extends Model
     /** Días que se le da al paciente para pensar el presupuesto antes de volver a escribirle. */
     public const ANSWER_WAIT_DAYS = 7;
 
+    /** El nombre con que empieza un plan: no dice cuál es cuál, así que entre opciones se nombra por lo que incluye. */
+    public const DEFAULT_TITLE = 'Plan de tratamiento';
+
+    /** Cuántas opciones puede tener un presupuesto: más no entran lado a lado en una hoja (ni el paciente las compara). */
+    public const MAX_OPTIONS = 3;
+
+    /** Las opciones entre las que el paciente todavía elige: las que aún no se aceptan ni se empiezan. */
+    public const CHOOSABLE_STATUSES = [TreatmentPlanStatus::Draft, TreatmentPlanStatus::Proposed];
+
     protected function casts(): array
     {
         return [
             'status' => TreatmentPlanStatus::class,
             'payment_mode' => PlanPaymentMode::class,
             'proposed_at' => 'datetime',
+            'viewed_at' => 'datetime',
+            'last_viewed_at' => 'datetime',
             'accepted_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
@@ -87,6 +98,17 @@ class TreatmentPlan extends Model
         return $this->hasMany(self::class, 'included_in_plan_id');
     }
 
+    /**
+     * Las opciones del mismo presupuesto, esta incluida, en el orden en que se armaron (implante, puente o
+     * prótesis). Vacío si el presupuesto no tiene opciones.
+     *
+     * @return HasMany<TreatmentPlan, $this>
+     */
+    public function options(): HasMany
+    {
+        return $this->hasMany(self::class, 'option_group', 'option_group')->orderBy('id');
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(TreatmentPlanItem::class, 'treatment_plan_id')->orderBy('sort_order')->orderBy('id');
@@ -113,6 +135,10 @@ class TreatmentPlan extends Model
     /**
      * Presupuestos presentados hace una semana o más sin que el paciente diga nada.
      * El de la otra persona de un 2x1 no cuenta: se le escribe a quien paga.
+     * Un presupuesto con opciones cuenta una vez, con la primera: el paciente tiene que elegir una, no responder tres.
+     *
+     * @param  Builder<TreatmentPlan>  $query
+     * @return Builder<TreatmentPlan>
      */
     #[Scope]
     protected function awaitingAnswer(Builder $query): Builder
@@ -120,7 +146,24 @@ class TreatmentPlan extends Model
         return $query
             ->where('status', TreatmentPlanStatus::Proposed)
             ->whereNull('included_in_plan_id')
-            ->where('proposed_at', '<=', now()->subDays(self::ANSWER_WAIT_DAYS));
+            ->where('proposed_at', '<=', now()->subDays(self::ANSWER_WAIT_DAYS))
+            ->firstOfItsOptions();
+    }
+
+    /**
+     * De un presupuesto con opciones, solo la primera de las que siguen presentadas.
+     *
+     * @param  Builder<TreatmentPlan>  $query
+     * @return Builder<TreatmentPlan>
+     */
+    #[Scope]
+    protected function firstOfItsOptions(Builder $query): Builder
+    {
+        $id = $query->qualifyColumn('id');
+
+        return $query->whereDoesntHave('options', fn (Builder $earlier) => $earlier
+            ->where('status', TreatmentPlanStatus::Proposed)
+            ->whereColumn($earlier->qualifyColumn('id'), '<', $id));
     }
 
     /**
@@ -141,6 +184,156 @@ class TreatmentPlan extends Model
     public function isOpen(): bool
     {
         return in_array($this->status, self::OPEN_STATUSES, true);
+    }
+
+    /** Si está en alguno de estos estados. */
+    public function hasStatus(TreatmentPlanStatus ...$statuses): bool
+    {
+        // La columna llega convertida a su caso; data_get lo lee sin suponer que es texto.
+        $status = data_get($this, 'status');
+
+        return $status instanceof TreatmentPlanStatus && in_array($status, $statuses, true);
+    }
+
+    /**
+     * Lo que sigue en pie del plan: sin lo cancelado, en su orden.
+     *
+     * @return Collection<int, TreatmentPlanItem>
+     */
+    public function activeItems(): Collection
+    {
+        /** @var Collection<int, TreatmentPlanItem> $items */
+        $items = $this->items;
+
+        return $items->filter(fn (TreatmentPlanItem $item) => data_get($item, 'status') !== PlanItemStatus::Cancelled)->values();
+    }
+
+    /** El paciente ya lo eligió: lo aceptó, lo firmó o se empezó a trabajar. */
+    public function isChosen(): bool
+    {
+        return $this->accepted_at !== null || $this->hasStatus(TreatmentPlanStatus::Accepted, TreatmentPlanStatus::InProgress, TreatmentPlanStatus::Completed);
+    }
+
+    /**
+     * Las opciones entre las que el paciente todavía elige, esta incluida, en orden. Vacío si no tiene otra opción
+     * vigente o si ya eligió una.
+     *
+     * @return Collection<int, TreatmentPlan>
+     */
+    public function pendingOptions(): Collection
+    {
+        if ($this->option_group === null) {
+            return collect();
+        }
+
+        $options = $this->options;
+
+        if ($options->contains(fn (TreatmentPlan $option) => $option->isChosen())) {
+            return collect();
+        }
+
+        $pending = $options->filter(fn (TreatmentPlan $option) => $option->hasStatus(...self::CHOOSABLE_STATUSES))->values();
+
+        return $pending->count() > 1 ? $pending : collect();
+    }
+
+    /** Vuelve a leer sus opciones: otra pudo cambiar (presentarse, firmarse) desde que se cargaron. */
+    public function freshOptions(): static
+    {
+        return $this->setRelation('options', $this->option_group === null ? $this->newCollection() : $this->options()->get());
+    }
+
+    /**
+     * Las opciones por elegir, listas para mostrarlas lado a lado: cada una con lo que incluye y sabiendo qué
+     * número de opción es.
+     *
+     * @return Collection<int, TreatmentPlan>
+     */
+    public function optionsToChooseFrom(): Collection
+    {
+        $options = $this->pendingOptions();
+        EloquentCollection::make($options->all())->loadMissing(['options', 'items.package', 'items.treatment', 'patient.account', 'doctor']);
+
+        return $options;
+    }
+
+    /** Qué opción es (desde 1, en el orden en que se armaron), si el presupuesto tiene más de una. */
+    public function optionNumber(): ?int
+    {
+        if ($this->option_group === null || $this->options->count() < 2) {
+            return null;
+        }
+
+        $index = $this->options->search(fn (TreatmentPlan $option) => $option->is($this));
+
+        return $index === false ? null : $index + 1;
+    }
+
+    /** "Opción 2 de 3", si el presupuesto tiene más de una. */
+    public function optionLabel(): ?string
+    {
+        return ($number = $this->optionNumber()) ? 'Opción '.$number.' de '.$this->options->count() : null;
+    }
+
+    /** "Opción 2: Puente fijo", como se le nombra al paciente; sin opciones, solo su nombre. */
+    public function optionName(): string
+    {
+        return ($number = $this->optionNumber()) ? 'Opción '.$number.': '.$this->optionTitle() : $this->optionTitle();
+    }
+
+    /**
+     * El nombre de la opción para el paciente: el que se le puso o, si quedó el de siempre, lo que más pesa en su
+     * precio ("Implante dental"), para que tres opciones no se llamen igual.
+     */
+    public function optionTitle(): string
+    {
+        if (filled($this->title) && $this->title !== self::DEFAULT_TITLE) {
+            return $this->title;
+        }
+
+        $main = self::lines($this->activeItems(), withTooth: false)
+            ->sortByDesc('price')
+            ->first();
+
+        return $main['label'] ?? self::DEFAULT_TITLE;
+    }
+
+    /**
+     * Se le puede sumar otra opción: un presupuesto que el paciente todavía no acepta (no el de la otra persona
+     * de un 2x1) y con menos de tres opciones por elegir.
+     */
+    public function takesAnotherOption(): bool
+    {
+        if ($this->included_in_plan_id !== null || $this->accepted_at !== null || ! $this->hasStatus(...self::CHOOSABLE_STATUSES)) {
+            return false;
+        }
+
+        if ($this->option_group === null) {
+            return true;
+        }
+
+        return ! $this->options->contains(fn (TreatmentPlan $option) => $option->isChosen())
+            && $this->options->filter(fn (TreatmentPlan $option) => $option->hasStatus(...self::CHOOSABLE_STATUSES))->count() < self::MAX_OPTIONS;
+    }
+
+    /** Cuántas sesiones lleva lo que sigue en pie del plan. */
+    public function sessionsCount(): int
+    {
+        return (int) $this->activeItems()->sum(fn (TreatmentPlanItem $item) => max(1, (int) $item->sessions_planned));
+    }
+
+    /**
+     * Un presupuesto con opciones cuenta una vez: con la opción que eligió o, mientras no elige, con la primera.
+     *
+     * @param  Collection<int, TreatmentPlan>  $plans
+     * @return Collection<int, TreatmentPlan>
+     */
+    public static function onePerChoice(Collection $plans): Collection
+    {
+        return $plans
+            ->groupBy(fn (TreatmentPlan $plan) => $plan->option_group ?? 'plan-'.$plan->getKey())
+            ->map(fn (Collection $options) => $options->first(fn (TreatmentPlan $option) => $option->isChosen()) ?? $options->sortBy(fn (TreatmentPlan $option) => $option->getKey())->first())
+            ->values();
     }
 
     /**

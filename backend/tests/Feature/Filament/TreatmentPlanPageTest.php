@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\AppointmentStatus;
 use App\Enums\MessageTemplateKey;
 use App\Enums\PlanPaymentMode;
 use App\Enums\TreatmentPlanStatus;
@@ -113,7 +114,9 @@ class TreatmentPlanPageTest extends TestCase
 
         Livewire::test(ViewTreatmentPlan::class, ['record' => $plan->getKey()])
             ->assertSee('Plan de Ana Flores')
-            ->assertSeeInOrder(['Total aceptado', 'S/ 1,200.00', 'Pagó', 'S/ 300.00', 'Debe', 'S/ 500.00', 'Falta pagar', 'S/ 900.00'])
+            ->assertSeeInOrder(['Total aceptado', 'S/ 1,200.00', 'Pagó', 'S/ 300.00', 'Debe', 'S/ 500.00', 'Falta pagar del plan', 'S/ 900.00'])
+            // Lo que debe ya está dentro de lo que falta: no son dos deudas.
+            ->assertSee('Lo que falta pagar del plan incluye los S/ 500.00 que debe ahora; el resto todavía no le toca.')
             ->assertActionVisible('registerPayment');
     }
 
@@ -130,7 +133,7 @@ class TreatmentPlanPageTest extends TestCase
 
         // Al abrirlo, la cuota vencida entra al saldo aunque la tarea nocturna no haya pasado.
         Livewire::test(ViewTreatmentPlan::class, ['record' => $plan->getKey()])
-            ->assertSeeInOrder(['Total aceptado', 'S/ 500.00', 'Pagó', 'S/ 0.00', 'Debe (atrasado)', 'S/ 250.00', 'Falta pagar', 'S/ 500.00'])
+            ->assertSeeInOrder(['Total aceptado', 'S/ 500.00', 'Pagó', 'S/ 0.00', 'Debe (atrasado)', 'S/ 250.00', 'Falta pagar del plan', 'S/ 500.00', 'incluye los S/ 250.00 que debe ahora'])
             ->assertSeeInOrder(['02/10/2026', 'Atrasado', '02/12/2026', 'Por vencer'])
             ->assertActionVisible('registerPayment');
 
@@ -197,6 +200,39 @@ class TreatmentPlanPageTest extends TestCase
             ->assertDontSee(['Todavía no se le escribe', 'Sin cita'])
             ->assertActionHidden('whatsapp')
             ->assertActionHidden('book');
+    }
+
+    public function test_the_visit_attended_today_is_not_the_next_appointment(): void
+    {
+        $plan = $this->plan($ana = $this->patient('Ana', 'Flores'), $this->torres, TreatmentPlanStatus::InProgress, [['Corona', '46', 800], ['Endodoncia', '46', 400]]);
+        Appointment::factory()->for($ana)->for($this->torres)->at('2026-11-02 09:00')->create(['status' => AppointmentStatus::Completed]);
+
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ViewTreatmentPlan::class, ['record' => $plan->getKey()])
+            ->assertSee('Sin cita: falta agendar lo que sigue')
+            ->assertDontSee('Lun. 2 nov., 09:00')
+            ->assertActionVisible('book')
+            ->assertActionHasLabel('book', 'Agendar lo que sigue');
+    }
+
+    public function test_reception_reads_the_same_procedure_in_several_teeth_as_numbered_lines(): void
+    {
+        $plan = $this->plan($rosa = $this->patient('Rosa', 'Quispe'), $this->torres, TreatmentPlanStatus::Proposed, [['Curación con resina', '16', 150], ['Curación con resina', '26', 150], ['Endodoncia', '46', 400], ['Curación con resina', '36', 150]]);
+        Appointment::factory()->for($rosa)->for($this->torres)->at('2026-10-30 10:00')->create();
+
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ViewTreatmentPlan::class, ['record' => $plan->getKey()])
+            ->assertSeeInOrder(['Curación con resina', '(1 de 3)', 'Curación con resina', '(2 de 3)', 'Endodoncia', 'Curación con resina', '(3 de 3)', 'Total'])
+            ->assertDontSee(['pieza 16', 'Endodoncia (1 de']);
+
+        // Con la pieza, cada línea ya es distinta: no lleva número.
+        $this->actingAs($this->torres->user);
+
+        Livewire::test(ViewTreatmentPlan::class, ['record' => $plan->getKey()])
+            ->assertSee(['Curación con resina · pieza 16', 'Curación con resina · pieza 26', 'Curación con resina · pieza 36'])
+            ->assertDontSee('(1 de 3)');
     }
 
     public function test_reception_closes_from_the_page_a_budget_the_patient_turned_down(): void

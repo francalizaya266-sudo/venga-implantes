@@ -99,6 +99,11 @@ class QuickTextarea extends Textarea
             ->all();
     }
 
+    /**
+     * Lo que hacen los atajos en el navegador. Un segundo toque seguido al mismo atajo no repite el texto: si lo
+     * último escrito ya es ese atajo, queda una vez. Si después se completó (por ejemplo "Pieza 16"), otro toque sí
+     * lo agrega, para la pieza siguiente. Va sin comentarios adentro: el código queda en un atributo del HTML.
+     */
     public function alpineData(): string
     {
         $key = Js::from($this->getKey());
@@ -120,6 +125,11 @@ class QuickTextarea extends Textarea
                 insert(button, text, id) {
                     const textarea = button.closest('[data-field-wrapper]').querySelector('textarea')
                     const value = textarea.value
+                    if (text.trim() !== '' && value.trimEnd().endsWith(text.trim())) {
+                        textarea.focus()
+                        textarea.setSelectionRange(value.length, value.length)
+                        return
+                    }
                     const start = document.activeElement === textarea ? textarea.selectionStart : value.length
                     const before = value.slice(0, start)
                     const glue = before === '' || /\\s$/.test(before) ? '' : (/[.!?]$/.test(before.trim()) ? ' ' : '. ')

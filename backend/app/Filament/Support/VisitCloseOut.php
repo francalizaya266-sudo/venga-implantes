@@ -23,6 +23,7 @@ use App\Services\StaffAlerts;
 use App\Support\Dates;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -64,7 +65,7 @@ final class VisitCloseOut
             ->open()
             ->where('patient_id', $consultation->patient_id)
             ->whereNull('included_in_plan_id')
-            ->with(['items', 'patient.account'])
+            ->with(['items', 'patient.account', 'options'])
             ->get()
             ->filter(fn (TreatmentPlan $plan) => $plan->itemsToAccept()->isNotEmpty())
             ->sortByDesc(fn (TreatmentPlan $plan) => [(int) $plan->consultation_id === (int) $consultation->getKey(), $plan->getKey()])
@@ -140,9 +141,16 @@ final class VisitCloseOut
             ] : null;
         }
 
+        $canSign = $user->can('update', $plan);
+        // Por WhatsApp se lo lleva quien tiene celular (el suyo o el del titular).
+        $canSend = $canSign && $plan->patient->account !== null;
+
+        if (($options = $plan->optionsToChooseFrom())->isNotEmpty()) {
+            return self::options($consultation, $plan, $options, $user, $canSign, $canSend);
+        }
+
         $first = $plan->accepted_at === null;
         $items = $plan->itemsToAccept();
-        $canSign = $user->can('update', $plan);
         $lines = TreatmentPlan::lines($items);
         $names = $lines->take(3)->pluck('label')->implode(' · ')
             .($lines->count() > 3 ? ' y '.($lines->count() - 3).' más' : '');
@@ -164,7 +172,34 @@ final class VisitCloseOut
                 // En la pantalla, para girarla hacia el paciente y explicarle el plan con su odontograma y sus fotos.
                 $user->can('viewClinical', $consultation->patient) ? ['label' => 'Mostrar al paciente', 'url' => ConsultationResource::presentUrl($consultation)] : null,
                 ['label' => 'Imprimir', 'url' => TreatmentPlansRelationManager::printUrl($plan)],
-                $canSign && $plan->patient->account !== null ? ['label' => 'WhatsApp', 'action' => 'sendPlan'] : null,
+                $canSend ? ['label' => 'WhatsApp', 'action' => 'sendPlan'] : null,
+            ])),
+        ];
+    }
+
+    /**
+     * Un presupuesto con opciones (implante, puente o prótesis): cada una con su precio, y el botón para elegir una
+     * y firmarla. Se imprimen y se envían todas juntas.
+     *
+     * @param  Collection<int, TreatmentPlan>  $options
+     * @return array{label: string, detail: string, button: string|null, action: string|null, done: bool, links: list<array{label: string, url?: string, action?: string}>, options: list<string>}
+     */
+    private static function options(Consultation $consultation, TreatmentPlan $plan, Collection $options, User $user, bool $canSign, bool $canSend): array
+    {
+        $until = $plan->validUntil();
+
+        return [
+            'label' => 'Presupuesto con '.$options->count().' opciones, por elegir',
+            'detail' => $options->map(fn (TreatmentPlan $option) => $option->optionTitle().': '.Money::format($option->total()))->implode(' · ')
+                .($until ? ' · vale hasta el '.$until->format('d/m/Y') : ''),
+            'options' => [],
+            'button' => $canSign ? 'Elige y firma' : null,
+            'action' => $canSign ? 'chooseOption' : null,
+            'done' => false,
+            'links' => array_values(array_filter([
+                $user->can('viewClinical', $consultation->patient) ? ['label' => 'Mostrar al paciente', 'url' => ConsultationResource::presentUrl($consultation)] : null,
+                ['label' => 'Imprimir', 'url' => TreatmentPlansRelationManager::printUrl($plan)],
+                $canSend ? ['label' => 'WhatsApp', 'action' => 'sendPlan'] : null,
             ])),
         ];
     }
@@ -239,6 +274,7 @@ final class VisitCloseOut
     private static function next(Consultation $consultation, User $user): array
     {
         $insights = app(PatientInsights::class);
+        /** @var Patient $patient */
         $patient = $consultation->patient;
 
         if ($booked = $insights->upcomingVisit($patient)) {
@@ -264,7 +300,20 @@ final class VisitCloseOut
             ];
         }
 
-        $waitsForAcceptance = $suggested['item']->plan->accepted_at === null;
+        /** @var TreatmentPlan $plan */
+        $plan = $suggested['item']->plan;
+        $waitsForAcceptance = $plan->accepted_at === null;
+
+        // Si elige entre un implante y un puente, la primera sesión es otra según cuál elija: no se adelanta ninguna.
+        if ($waitsForAcceptance && self::startDependsOnChoice($plan)) {
+            return [
+                'label' => 'Primera sesión: según la opción que elija',
+                'detail' => 'Sugerida el '.$suggested['on']->translatedFormat('l j \d\e F').' · '.$suggested['why'],
+                'url' => $canBook ? AppointmentResource::nextVisitUrl($patient, $consultation->doctor_id, $suggested['on']) : null,
+                'done' => false,
+                'within' => $canBook ? self::within($consultation) : [],
+            ];
+        }
 
         return [
             'label' => ($waitsForAcceptance ? 'Primera sesión del presupuesto: ' : 'Próxima: ').$suggested['label'],
@@ -273,6 +322,15 @@ final class VisitCloseOut
             'done' => false,
             'within' => $canBook ? self::within($consultation, $suggested['item']) : [],
         ];
+    }
+
+    /** Si el paciente todavía elige entre opciones que no empiezan con lo mismo. */
+    private static function startDependsOnChoice(TreatmentPlan $plan): bool
+    {
+        return $plan->freshOptions()->pendingOptions()
+            ->map(fn (TreatmentPlan $option) => $option->loadMissing('items.treatment')->activeItems()->sortBy('sort_order')->first()?->label())
+            ->unique()
+            ->count() > 1;
     }
 
     /**

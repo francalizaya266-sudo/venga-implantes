@@ -3,6 +3,8 @@
     Odontograma interactivo (App\Livewire\OdontogramChart). El dibujo y la lista los arma el servidor; la ficha
     de la pieza, el pincel, el buscador, los filtros, la pantalla completa y los atajos viven en el navegador
     (public/js/odontogram.js), con los datos de cada pieza que van en [data-odv-state]. Estilos: public/css/panel.css.
+    La vista "3D" es la misma boca armada en el navegador (public/js/mouth-3d.js) con [data-odv-mouth], y al lado
+    las fotos de su boca ([data-odv-photos]).
 --}}
 @php
     $missingCodes = ['ausente', 'edentulo_total'];
@@ -32,6 +34,7 @@
     x-bind:class="{ 'is-expanded': expanded, 'has-tool': tool, 'has-face-tool': current?.appliesTo === 'surface' }"
     x-bind:data-filter="filter"
     x-on:keydown="onKey($event)"
+    x-on:odontogram-photo-saved.window="photoSaved($event.detail.id)"
 >
     @if (! $odontogram)
         <p class="odv-muted">Todavía no hay odontograma. Se crea solo al iniciar la primera atención.</p>
@@ -82,6 +85,15 @@
                             <span>Deshacer</span>
                         </button>
                     @endif
+
+                    {{-- El mismo odontograma en el dibujo de la norma o en 3D: se marca igual en los dos. --}}
+                    <span class="odv-views" role="group" aria-label="Ver el odontograma">
+                        <button type="button" x-on:click="setView('2d')" x-bind:aria-pressed="view !== '3d'">Dibujo</button>
+                        <button type="button" x-on:click="setView('3d')" x-bind:aria-pressed="view === '3d'">
+                            {{ \Filament\Support\generate_icon_html(\Filament\Support\Icons\Heroicon::OutlinedCube, size: \Filament\Support\Enums\IconSize::Small) }}
+                            <span>3D</span>
+                        </button>
+                    </span>
 
                     <details class="odv-keys">
                         <summary>Atajos</summary>
@@ -239,12 +251,72 @@
                 @endif
             @endif
 
-            <div class="odv-stage" x-bind:class="{ 'has-card': tooth }">
-                <div class="odv-sheet" x-ref="sheet" tabindex="0" aria-label="Odontograma: toca una pieza para ver su ficha; con el teclado, flechas para moverte" x-on:click="onSheetClick($event)">
+            <div class="odv-stage" x-bind:class="{ 'has-card': tooth, 'is-3d': view === '3d' }">
+                <div class="odv-sheet" x-ref="sheet" x-show="view !== '3d'" tabindex="0" aria-label="Odontograma: toca una pieza para ver su ficha; con el teclado, flechas para moverte" x-on:click="onSheetClick($event)">
                     <div class="odv-sides" aria-hidden="true"><span>Derecha del paciente</span><span>Izquierda del paciente</span></div>
                     {{-- En el celular el dibujo se desliza de lado: con el teclado también se llega (Tab) y se mueve (flechas). --}}
                     <div class="odv-scroll" tabindex="0" role="region" aria-label="Dibujo de los dientes, se desliza de lado">
                         <x-odontogram-drawing :odontogram="$odontogram" :rows="$rows" :teeth="$teeth" :spans="$spans" :today="$today" :preview="$preview" interactive :editing="$canEdit" />
+                    </div>
+                </div>
+
+                {{--
+                    La boca en 3D: se toca la pieza (su ficha) o, con un hallazgo elegido, la cara que se ve, y se marca
+                    como en el dibujo. Al lado, la foto de su boca que se elija abajo. Todo esto lo maneja el navegador.
+                --}}
+                <div class="odv-3d" x-show="view === '3d'" x-cloak>
+                    <div class="odv-3d-main" wire:ignore x-bind:class="{ 'has-photo': photo }">
+                        <figure class="odv-photo" x-show="photo" x-cloak>
+                            <img x-bind:src="photo?.url" x-bind:alt="photo ? `Foto de su boca del ${photo.date}` : ''" decoding="async">
+                            <figcaption>
+                                <span x-text="photo ? `${photo.title || 'Foto'} · ${photo.date}` : ''"></span>
+                                <a x-bind:href="photo?.url" target="_blank" rel="noopener">Ver grande</a>
+                                <button type="button" class="odv-icon-btn is-small" x-on:click="photo = null" aria-label="Cerrar la foto">×</button>
+                            </figcaption>
+                        </figure>
+                        <div class="odv-3d-stage" x-ref="stage3d">
+                            <canvas x-ref="canvas3d" tabindex="0" aria-label="La boca en 3D: toca una pieza o una de sus caras; con el teclado, flechas para girarla"></canvas>
+                            <div class="odv-3d-views" x-ref="views3d" hidden>
+                                <button type="button" data-view="front" aria-pressed="true">De frente</button>
+                                <button type="button" data-view="upper" aria-pressed="false">Arriba</button>
+                                <button type="button" data-view="lower" aria-pressed="false">Abajo</button>
+                                <button type="button" data-open>Abrir la boca</button>
+                            </div>
+                            <p class="odv-3d-hint" x-ref="hint3d" hidden></p>
+                            <p class="odv-3d-note" x-ref="note3d">Armando la boca en 3D…</p>
+                        </div>
+                    </div>
+
+                    {{-- Las fotos de su boca (de esta y de otras atenciones): tocar una la pone al lado del 3D. --}}
+                    <div class="odv-photos">
+                        <span class="odv-quick-label">Fotos de su boca</span>
+                        <div class="odv-photos-list">
+                            @if ($canEdit)
+                                <label class="odv-photo-add" title="Toma la foto con la cámara o elige una del celular">
+                                    <input type="file" accept="image/jpeg,image/png,image/webp" wire:model="photo" class="odv-file">
+                                    <span wire:loading.remove wire:target="photo">
+                                        {{ \Filament\Support\generate_icon_html(\Filament\Support\Icons\Heroicon::OutlinedCamera, size: \Filament\Support\Enums\IconSize::Medium) }}
+                                    </span>
+                                    <span wire:loading wire:target="photo">
+                                        {{ \Filament\Support\generate_loading_indicator_html(size: \Filament\Support\Enums\IconSize::Medium) }}
+                                    </span>
+                                    <span wire:loading.remove wire:target="photo">Agregar foto</span>
+                                    <span wire:loading wire:target="photo">Subiendo…</span>
+                                </label>
+                            @endif
+                            @foreach ($photos as $item)
+                                <button type="button" class="odv-photo-thumb" wire:key="photo-{{ $item['id'] }}" x-on:click="showPhoto({{ $item['id'] }})" x-bind:aria-pressed="photo?.id === {{ $item['id'] }}" title="{{ $item['title'] }} · {{ $item['date'] }}">
+                                    <img src="{{ $item['thumb'] }}" alt="Foto del {{ $item['date'] }}" loading="lazy" decoding="async">
+                                    <span>{{ $item['date'] }}</span>
+                                </button>
+                            @endforeach
+                        </div>
+                        @error('photo')
+                            <p class="odv-photo-error" role="alert">{{ $message }}</p>
+                        @enderror
+                        @if ($photos === [])
+                            <p class="odv-muted">{{ $canEdit ? 'Toma una foto de su boca para tenerla al lado del 3D mientras marcas lo que ves.' : 'Todavía no tiene fotos de su boca.' }}</p>
+                        @endif
                     </div>
                 </div>
 
@@ -290,6 +362,23 @@
                                         </template>
                                         <li class="odv-muted" x-show="! tooth.entries.length">Sin marcas.</li>
                                     </ul>
+
+                                    {{-- Lo que su plan tiene pendiente en esta pieza y cuándo es su cita (o para agendarla). --}}
+                                    <div class="odv-card-work" x-show="tooth.work?.length">
+                                        <span class="odv-quick-label">En su plan</span>
+                                        <ul class="odv-card-list">
+                                            <template x-for="(row, index) in tooth.work ?? []" x-bind:key="index">
+                                                <li>
+                                                    <span class="odv-card-text">
+                                                        <span x-text="row.text"></span>
+                                                        <small x-text="row.detail"></small>
+                                                        <small class="odv-when" x-show="row.when" x-text="row.when"></small>
+                                                    </span>
+                                                    <a class="odv-treat" x-show="row.url" x-bind:href="row.url" x-bind:target="editable ? '_blank' : null" x-text="row.link"></a>
+                                                </li>
+                                            </template>
+                                        </ul>
+                                    </div>
 
                                     @if ($canEdit)
                                         {{-- Lo mismo que "Para el diagnóstico y el plan" de abajo, solo de esta pieza: se agrega sin bajar a buscarlo. --}}
@@ -361,6 +450,7 @@
         </div>
 
         <div hidden data-odv-state="{{ json_encode($state) }}"></div>
+        <div hidden data-odv-mouth="{{ json_encode($mouth) }}" data-odv-photos="{{ json_encode($photos) }}"></div>
 
         {{-- Lo marcado, por tratar primero; las caras de una misma caries van juntas. --}}
         <div class="odv-list">

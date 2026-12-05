@@ -819,10 +819,18 @@ class AppointmentService
             'finished_at' => $appointment->isFromAnEarlierDay() ? $appointment->ends_at : now(),
         ]);
 
+        // Cuándo vino de verdad: si se atendió antes de su hora, la hora de la cita todavía no llegó (y la ficha decía
+        // "Última atención: en 20 minutos"). Cerrar tarde una cita de otro día no mueve atrás su última visita.
+        /** @var CarbonInterface $startedAt */
+        $startedAt = $appointment->started_at ?? $appointment->starts_at;
+        $visitedAt = $startedAt->min(now());
+        /** @var Patient $patient */
         $patient = $appointment->patient;
+        /** @var CarbonInterface|null $lastVisit */
+        $lastVisit = $patient->last_visit_at;
         $patient->forceFill([
-            'first_visit_at' => $patient->first_visit_at ?? $appointment->starts_at,
-            'last_visit_at' => $appointment->starts_at,
+            'first_visit_at' => $patient->first_visit_at ?? $visitedAt,
+            'last_visit_at' => $lastVisit?->max($visitedAt) ?? $visitedAt,
         ])->save();
 
         // Sin atención escrita (la cerró recepción), se carga el tratamiento de la cita, se descuentan sus materiales
@@ -1089,6 +1097,8 @@ class AppointmentService
                 $this->outbox->discardPending($appointment, MessageTemplateKey::Reminder);
             }
 
+            // Ya tiene otro horario: el aviso que le pedía elegir uno (ese día no se atendía) ya no sirve.
+            $this->outbox->discardPending($appointment, MessageTemplateKey::DayClosed);
             $this->outbox->rebuildPending($appointment);
 
             // El enlace sigue sirviendo para el nuevo horario.
@@ -1117,6 +1127,13 @@ class AppointmentService
             'staff',
             $by,
         );
+
+        // Ya pasó con el doctor (o no vino): lo que no se envió sobre la fecha ya no sirve. Un "Su cita es mañana" o un
+        // "Su cita quedó como estaba" que sale después de atenderla solo confunde. Al llegar todavía no: "Llegó" se
+        // puede deshacer, y si llega antes, sus avisos se rehacen con la hora nueva.
+        if (in_array($to, [AppointmentStatus::InProgress, AppointmentStatus::Completed, AppointmentStatus::NoShow], true)) {
+            $this->outbox->discardPending($appointment, [...MessageTemplateKey::TELLS_THE_DATE, MessageTemplateKey::RescheduleRejected, MessageTemplateKey::DayClosed]);
+        }
 
         if ($wasWaiting) {
             $this->alerts->arrivalAttended($appointment);

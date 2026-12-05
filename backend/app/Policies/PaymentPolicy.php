@@ -25,6 +25,15 @@ class PaymentPolicy
         return $user->managesAllAgendas();
     }
 
+    /**
+     * Descargar la caja en Excel: solo quien administra. Son los pagos de todos los pacientes juntos; queda en la
+     * auditoría quién la descargó y cuándo.
+     */
+    public function export(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     /** Anular: no en un día ya cerrado, salvo la administradora. */
     public function update(User $user, Payment $model): Response|bool
     {

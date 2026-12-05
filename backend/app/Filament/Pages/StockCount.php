@@ -25,6 +25,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * El conteo del mes: se escribe lo que hay en el estante y cada diferencia queda como ajuste,
@@ -140,10 +141,11 @@ class StockCount extends Page
         Notification::make()
             ->success()
             ->title($adjusted === 0 ? 'Todo coincide con el sistema.' : 'Conteo guardado: '.($adjusted === 1 ? '1 material ajustado' : "{$adjusted} materiales ajustados").'.')
-            ->body($adjusted === 0 ? null : collect([
-                $missing ? ($missing === 1 ? 'En 1 había menos' : "En {$missing} había menos") : null,
+            // "En 1 había menos y en 2 había más.": la frase empieza en mayúscula aunque solo haya sobrado.
+            ->body($adjusted === 0 ? null : Str::ucfirst(collect([
+                $missing ? ($missing === 1 ? 'en 1 había menos' : "en {$missing} había menos") : null,
                 $extra ? ($extra === 1 ? 'en 1 había más' : "en {$extra} había más") : null,
-            ])->filter()->implode(' y ').'. Lo ves en Movimientos.')
+            ])->filter()->implode(' y ')).'. Lo ves en Movimientos.')
             ->send();
 
         $this->form->fill(['reason' => $state['reason'], 'counted' => []]);

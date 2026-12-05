@@ -17,10 +17,14 @@
             </div>
         @endif
         <div>
-            <dt>Falta pagar</dt>
+            <dt>Falta pagar del plan</dt>
             <dd>{{ $progress['remaining'] > 0 ? Money::format($progress['remaining']) : 'Nada' }}</dd>
         </div>
     </dl>
+    {{-- "Debe" y "Falta pagar" juntos se leían como dos deudas: lo que debe ya está dentro de lo que falta. --}}
+    @if ($progress['owed'] > 0 && $progress['remaining'] > $progress['owed'])
+        <p class="plan-money-note">Lo que falta pagar del plan incluye los {{ Money::format($progress['owed']) }} que debe ahora; el resto todavía no le toca.</p>
+    @endif
 
     @include('filament.clinical.plan-schedule', ['paymentText' => $paymentText, 'states' => $states, 'signatures' => $signatures])
 </div>

@@ -13,13 +13,16 @@ use App\Services\Access\PatientAccess;
 use App\Services\Booking\AppointmentChange;
 use App\Services\Booking\AppointmentService;
 use App\Services\Web\PageMeta;
+use App\Services\Web\PlanLink;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * Enlace personal que llega por WhatsApp. El de una cita la muestra para confirmarla,
- * cambiarla o cancelarla; el de acceso abre Mi cuenta. Abrir el enlace no cambia nada
- * (la vista previa de WhatsApp también lo abre): solo los botones actúan.
+ * cambiarla o cancelarla; el de un presupuesto lo muestra; el de acceso abre Mi cuenta.
+ * Abrir el enlace no cambia nada (la vista previa de WhatsApp también lo abre): solo los
+ * botones actúan, y que vio su presupuesto lo avisa la página al mostrarse (seen).
  */
 class LinkController extends Controller
 {
@@ -33,16 +36,21 @@ class LinkController extends Controller
     ) {}
 
     /**
-     * Qué abre el enlace: "expired" (ya no vale), "access" (entrar a Mi cuenta) o "appointment" (una cita).
+     * Qué abre el enlace: "expired" (ya no vale), "access" (entrar a Mi cuenta), "plan" (un presupuesto) o
+     * "appointment" (una cita).
      *
      * @return array{data: array<string, mixed>, meta: array<string, mixed>}
      */
-    public function show(string $token, AppointmentChange $change): array
+    public function show(string $token, AppointmentChange $change, PlanLink $plans): array
     {
         $link = $this->links->find($token);
 
         if ($link === null) {
             return ['data' => ['kind' => 'expired'], 'meta' => $this->meta->for(title: 'Enlace vencido', noindex: true)];
+        }
+
+        if ($link->plan !== null) {
+            return ['data' => ['kind' => 'plan', ...$plans->page($link->plan)], 'meta' => $this->meta->for(title: 'Tu presupuesto', noindex: true)];
         }
 
         if ($link->appointment === null) {
@@ -90,11 +98,26 @@ class LinkController extends Controller
         return response()->json(['message' => 'Tu cita fue cancelada. Cuando quieras, puedes reservar otra.']);
     }
 
+    /**
+     * El paciente vio su presupuesto: lo avisa la página del enlace al mostrarse, no la vista previa de WhatsApp
+     * (que no corre la página). Queda para el seguimiento; el celular no queda recordado por esto.
+     */
+    public function seen(string $token, PlanLink $plans): Response
+    {
+        $link = $this->links->find($token);
+        abort_if($link?->plan === null, 404);
+
+        $plans->markViewed($link->plan);
+
+        return response()->noContent();
+    }
+
     /** Enlace de acceso: el paciente tocó "Entrar" y este celular queda recordado. */
     public function enter(Request $request, string $token): JsonResponse
     {
         $link = $this->links->find($token);
-        abort_if($link === null || $link->appointment_id !== null, 404);
+        // El de una cita o el de un presupuesto no abren la cuenta: muestran solo lo suyo.
+        abort_if($link === null || $link->appointment_id !== null || $link->treatment_plan_id !== null, 404);
 
         $this->access->actWithLink($request, $link);
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Models\Setting;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -19,7 +20,7 @@ class PanelHeadTest extends TestCase
         $this->get(Filament::getLoginUrl())
             ->assertOk()
             ->assertSeeInOrder(['<meta name="viewport" content="width=device-width, initial-scale=1" />', '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'], false)
-            ->assertSee('<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">', false)
+            ->assertSee('<meta name="theme-color" content="#123361" media="(prefers-color-scheme: light)">', false)
             ->assertSee('<meta name="theme-color" content="#0b1327" media="(prefers-color-scheme: dark)">', false);
 
         $this->actingAs(User::factory()->admin()->create());
@@ -28,5 +29,22 @@ class PanelHeadTest extends TestCase
             ->assertOk()
             ->assertSee('viewport-fit=cover', false)
             ->assertSee('name="theme-color"', false);
+    }
+
+    /** Al entrar, la mitad azul lleva la marca de la clínica y su frase; ya adentro, esa mitad no aparece. */
+    public function test_the_login_shows_the_clinic_brand_beside_the_form(): void
+    {
+        Setting::set('clinic.slogan', 'Tu sonrisa, nuestra pasión');
+
+        $this->get(Filament::getLoginUrl())
+            ->assertOk()
+            ->assertSee('auth-aside', false)
+            ->assertSeeInOrder([Setting::get('clinic.name'), 'Tu sonrisa, nuestra pasión']);
+
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->get(Dashboard::getUrl())
+            ->assertOk()
+            ->assertDontSee('auth-aside', false);
     }
 }

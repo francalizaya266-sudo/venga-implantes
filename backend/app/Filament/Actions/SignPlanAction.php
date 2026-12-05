@@ -27,8 +27,10 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 /**
  * El paciente acepta el plan: se revisa con él lo que acepta y cómo lo pagará, y firma con el dedo.
@@ -47,7 +49,11 @@ final class SignPlanAction
                 && ($record->included_in_plan_id === null || $record->accepted_at !== null)
                 && (self::isFirst($record) || $record->itemsToAccept()->isNotEmpty()))
             ->authorize('update')
-            ->modalHeading(fn (TreatmentPlan $record) => self::isFirst($record) ? 'Aceptar el plan' : 'Aceptar lo agregado al plan')
+            ->modalHeading(fn (TreatmentPlan $record) => match (true) {
+                $record->pendingOptions()->isNotEmpty() => 'Aceptar la '.Str::lcfirst($record->optionName()),
+                self::isFirst($record) => 'Aceptar el plan',
+                default => 'Aceptar lo agregado al plan',
+            })
             ->modalDescription('Revisa con el paciente lo que acepta y cómo lo pagará, y entrégale la tablet para que firme. Con la firma, el precio ya no cambia.')
             ->modalWidth(Width::ThreeExtraLarge)
             ->modalSubmitActionLabel('Guardar firma')
@@ -70,6 +76,11 @@ final class SignPlanAction
                 ];
             })
             ->schema(fn (TreatmentPlan $record) => [
+                // Entre opciones, que quede claro cuál firma y qué pasa con las otras.
+                Text::make(fn () => self::otherOptionsText($record))
+                    ->color('warning')
+                    ->weight(FontWeight::Medium)
+                    ->visible(fn () => $record->pendingOptions()->isNotEmpty()),
                 Text::make(new HtmlString(self::itemsHtml(self::items($record))))
                     ->weight(FontWeight::Medium),
                 Text::make(fn () => collect($record->packageSummaries())
@@ -173,6 +184,19 @@ final class SignPlanAction
     private static function isFirst(TreatmentPlan $plan): bool
     {
         return $plan->accepted_at === null;
+    }
+
+    /** "Es la opción 2 de 3. Al firmarla, las otras (Implante dental y Prótesis removible) quedan guardadas como no elegidas." */
+    private static function otherOptionsText(TreatmentPlan $plan): string
+    {
+        $others = $plan->pendingOptions()
+            ->reject(fn (TreatmentPlan $option) => $option->is($plan))
+            ->map(fn (TreatmentPlan $option) => $option->optionTitle())
+            ->values()
+            ->all();
+
+        return 'Es la '.Str::lcfirst((string) $plan->optionLabel()).'. Al firmarla, '
+            .(count($others) === 1 ? 'la otra ('.$others[0].') queda guardada como no elegida.' : 'las otras ('.Arr::join($others, ', ', ' y ').') quedan guardadas como no elegidas.');
     }
 
     /** @return Collection<int, TreatmentPlanItem> Lo que se firma ahora. */

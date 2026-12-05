@@ -11,8 +11,10 @@ enum MessageTemplateKey: string implements HasLabel
     case FirstWebBooking = 'first_web_booking';
     case AppointmentScheduled = 'appointment_scheduled';
     case Reminder = 'appointment_reminder';
+    case FamilyReminder = 'family_reminder';
     case Rescheduled = 'appointment_rescheduled';
     case Cancelled = 'appointment_cancelled';
+    case DayClosed = 'day_closed';
     case RescheduleApproved = 'reschedule_approved';
     case RescheduleRejected = 'reschedule_rejected';
     case AccessLink = 'access_link';
@@ -31,6 +33,8 @@ enum MessageTemplateKey: string implements HasLabel
     case Aftercare = 'aftercare';
     case MissedVisit = 'missed_visit';
     case DaySummary = 'day_summary';
+    case ImplantCard = 'implant_card';
+    case SatisfactionSurvey = 'satisfaction_survey';
 
     /** Avisos que le dicen al paciente cuándo es su cita y con quién. */
     public const TELLS_THE_DATE = [
@@ -46,6 +50,16 @@ enum MessageTemplateKey: string implements HasLabel
     public const CHANGE_NOTICES = [
         self::Rescheduled,
         self::RescheduleApproved,
+    ];
+
+    /**
+     * Avisos que dejan sin valor lo que se le dijo de la fecha: el nuevo reemplaza a los que todavía decían el horario
+     * anterior (la confirmación, el recordatorio, otro cambio). Los de un cambio de horario y el que le pide elegir
+     * otro porque ese día no se atiende.
+     */
+    public const REPLACE_THE_DATE = [
+        ...self::CHANGE_NOTICES,
+        self::DayClosed,
     ];
 
     /**
@@ -76,6 +90,7 @@ enum MessageTemplateKey: string implements HasLabel
         self::RescheduleApproved,
         self::RescheduleRejected,
         self::Aftercare,
+        self::DayClosed,
     ];
 
     /** Los datos de la cita que cualquiera de esos avisos puede llevar, aunque su texto original no los use. */
@@ -96,6 +111,8 @@ enum MessageTemplateKey: string implements HasLabel
         'indicaciones' => 'lo que el tratamiento tiene escrito en "Antes de venir". Si está vacío, no pone nada',
         'cuidados' => 'lo que el tratamiento tiene escrito en "Cuidados después de la atención"',
         'enlace' => 'su enlace personal para confirmar, cambiar o cancelar la cita',
+        'pacientes' => 'los nombres de quienes tienen cita, como "María, Rosa y Mateo"',
+        'citas' => 'una línea por cita, con quién va, a qué y a qué hora, y el doctor que los atiende',
         'receta' => 'los medicamentos con sus indicaciones',
         'plan' => 'los procedimientos del plan con sus precios y las formas de pago',
         'total' => 'el total del presupuesto',
@@ -113,6 +130,7 @@ enum MessageTemplateKey: string implements HasLabel
         'promocion' => 'el nombre de la promoción y lo que ofrece',
         'pagina' => 'el enlace a la página de la promoción',
         'que_paso' => '"No pudimos verte en tu cita de…" si faltó, o "Se canceló tu cita de…" si se canceló',
+        'motivo' => 'por qué no se atiende, como "El Dr. Vega no podrá atender el lunes 7 de diciembre." Se escribe al avisar',
         'cobrado' => 'lo cobrado en el día, por medio de pago',
         'arqueo' => 'cómo salió el arqueo de caja',
         'cerro' => 'quién cerró la caja',
@@ -123,12 +141,14 @@ enum MessageTemplateKey: string implements HasLabel
         'precios' => 'los precios cambiados y los descuentos al cobrar',
         'siguiente' => 'el siguiente día de atención',
         'sin_confirmar' => 'cuántas citas de ese día siguen sin confirmar',
+        'implantes' => 'cada implante con su pieza, marca, medida, lote, serie, fecha y quién lo colocó',
+        'encuesta' => 'el enlace donde responde la pregunta con un toque',
     ];
 
     /** Su {enlace} abre Mi cuenta, aunque el aviso sea de una cita: así entra directo a su cuenta y la maneja desde ahí. */
     public function opensMyAccount(): bool
     {
-        return in_array($this, [self::AccessLink, self::FirstWebBooking], true);
+        return in_array($this, [self::AccessLink, self::FirstWebBooking, self::FamilyReminder], true);
     }
 
     public function getLabel(): string
@@ -138,8 +158,10 @@ enum MessageTemplateKey: string implements HasLabel
             self::FirstWebBooking => 'Primera reserva web: su enlace de Mi cuenta',
             self::AppointmentScheduled => 'Cita programada por el consultorio',
             self::Reminder => 'Recordatorio de la cita',
+            self::FamilyReminder => 'Recordatorio de la familia',
             self::Rescheduled => 'Cambio de horario',
             self::Cancelled => 'Cita cancelada por el consultorio',
+            self::DayClosed => 'Elegir otro horario: ese día no se atiende',
             self::RescheduleApproved => 'Solicitud de cambio aprobada',
             self::RescheduleRejected => 'Solicitud de cambio no aprobada',
             self::AccessLink => 'Enlace de acceso a Mi cuenta',
@@ -158,6 +180,8 @@ enum MessageTemplateKey: string implements HasLabel
             self::Aftercare => 'Cuidados después de la atención',
             self::MissedVisit => 'Faltó o canceló y no tiene otra cita',
             self::DaySummary => 'Resumen del día para quien administra',
+            self::ImplantCard => 'Carné de implantes',
+            self::SatisfactionSurvey => 'Encuesta de una pregunta al día siguiente',
         };
     }
 
@@ -171,6 +195,8 @@ enum MessageTemplateKey: string implements HasLabel
     {
         preg_match_all('/\{(\w+)\}/', $this->defaultBody(), $used);
         $names = in_array($this, self::ABOUT_AN_APPOINTMENT, true) ? [...$used[1], ...self::APPOINTMENT_DATA] : $used[1];
+        // El presupuesto ya no lo trae en su texto (va en el enlace), pero sigue sabiendo ponerlo.
+        $names = $this === self::TreatmentPlan ? [...$names, 'plan'] : $names;
         $help = [...self::PLACEHOLDER_HELP, ...$this->ownPlaceholderHelp()];
 
         return collect($names)->unique()->mapWithKeys(fn (string $name) => ['{'.$name.'}' => $help[$name]])->all();
@@ -185,6 +211,12 @@ enum MessageTemplateKey: string implements HasLabel
     {
         return match ($this) {
             self::AccessLink, self::FirstWebBooking => ['enlace' => 'su enlace personal para entrar a Mi cuenta'],
+            self::FamilyReminder => [
+                'enlace' => 'su enlace personal para entrar a Mi cuenta, donde confirma cada cita',
+                'indicaciones' => 'lo que cada tratamiento tiene escrito en "Antes de venir", con el nombre de quien va. Si ninguno tiene, no pone nada',
+            ],
+            self::DayClosed => ['enlace' => 'su enlace personal, que abre directo «Cambiar el horario» de esa cita'],
+            self::TreatmentPlan, self::PlanFollowUp => ['enlace' => 'su enlace personal para ver el presupuesto en su celular, con sus opciones si tiene. Así sabes si lo abrió'],
             self::WaitlistOffer => [
                 'fecha' => 'el día del horario que se liberó',
                 'hora' => 'la hora del horario que se liberó',
@@ -212,17 +244,23 @@ enum MessageTemplateKey: string implements HasLabel
             self::FirstWebBooking => "Hola {nombre} 👋, te escribimos de {consultorio}.\nTu cita de {tratamiento} quedó reservada para el {fecha} a las {hora} con {doctor}.\n{donde}\n{precio}\n\nYa tienes tu cuenta con nosotros. Entra a Mi cuenta para confirmar tu asistencia, cambiar el horario o cancelar:\n{enlace}\n\nNo compartas este enlace con nadie.",
             self::AppointmentScheduled => "Hola {nombre}, te escribimos de {consultorio}.\nTu próxima cita de {tratamiento} es el {fecha} a las {hora} con {doctor}.\n{donde}\n\nPuedes confirmarla aquí:\n{enlace}",
             self::Reminder => "Hola {nombre}, te recordamos tu cita de {tratamiento} {cuando} a las {hora} con {doctor} en {consultorio}.\n{donde}\n{indicaciones}\n\nConfirma tu asistencia aquí:\n{enlace}",
+            // Varios de un mismo celular con cita el mismo día: un solo mensaje, que va a quien tiene el celular.
+            self::FamilyReminder => "Hola, te recordamos las citas de {pacientes} {cuando} en {consultorio}:\n{citas}\n{donde}\n{indicaciones}\n\nConfirma cada cita aquí:\n{enlace}",
             self::Rescheduled => "Hola {nombre}, tu cita de {tratamiento} cambió al {fecha} a las {hora} con {doctor}.\n\nConfirma el nuevo horario aquí:\n{enlace}",
             self::Cancelled => 'Hola {nombre}, lamentamos avisarte que tu cita del {fecha} a las {hora} fue cancelada. Escríbenos y te ayudamos a elegir otro horario.',
+            // El consultorio cerró ese horario (bloqueo): el enlace abre directo "Cambiar el horario" (DayClosed).
+            self::DayClosed => "Hola {nombre}, te escribimos de {consultorio}. {motivo}\nPor eso tenemos que cambiar tu cita de {tratamiento} del {fecha} a las {hora}. Elige el horario que te quede mejor aquí, con un toque:\n{enlace}\n\nDisculpa las molestias.",
             self::RescheduleApproved => "Hola {nombre}, aprobamos tu cambio. Tu cita de {tratamiento} ahora es el {fecha} a las {hora} con {doctor}.\n\nDetalles aquí:\n{enlace}",
             self::RescheduleRejected => 'Hola {nombre}, no pudimos mover tu cita a los horarios que propusiste. Tu cita sigue el {fecha} a las {hora}. Escríbenos y buscamos otra opción.',
             self::AccessLink => "Hola, este es tu enlace para entrar a Mi cuenta en {consultorio}:\n{enlace}\n\nNo lo compartas con nadie.",
             self::Prescription => "Hola {nombre}, te enviamos tu receta e indicaciones de {doctor}:\n\n{receta}\n\nSi tienes alguna duda o una reacción al medicamento, escríbenos.",
-            self::TreatmentPlan => "Hola {nombre}, te enviamos tu plan de tratamiento con {doctor}:\n\n{plan}\n\nTotal: {total}{vigencia}\nEs un presupuesto referencial: si en el camino el tratamiento cambia, te lo explicamos antes. Cualquier duda, escríbenos.",
+            // Lo que incluye va en la página del enlace, con cada opción lado a lado: así también se sabe si lo vio. {plan}
+            // sigue sirviendo para quien prefiera el presupuesto entero en el mensaje.
+            self::TreatmentPlan => "Hola {nombre}, te enviamos tu plan de tratamiento con {doctor}.\nTotal: {total}{vigencia}\n\nMíralo completo aquí, con lo que incluye y las formas de pago:\n{enlace}\n\nEs un presupuesto referencial: si en el camino el tratamiento cambia, te lo explicamos antes. Cualquier duda, escríbenos.",
             self::WaitlistOffer => 'Hola {nombre}, se liberó un horario para {tratamiento} el {fecha} a las {hora} con {doctor}. Te lo guardamos hasta las {hasta}: ¿lo quieres? Respóndenos y te lo reservamos.',
             self::InstallmentReminder => "Hola {nombre}, te escribimos de {consultorio}.\nEl {fecha} vence tu {cuota} de {plan}: {monto}.\n\nPuedes pagarla en el consultorio con Yape, Plin, tarjeta o efectivo. Si ya la pagaste, no te preocupes.",
             self::InstallmentOverdue => "Hola {nombre}, te escribimos de {consultorio}.\nTu {cuota} de {plan} venció el {fecha} y queda {monto} por pagar.\n\nPuedes pagarla en el consultorio con Yape, Plin, tarjeta o efectivo. Si ya la pagaste, avísanos y lo revisamos.",
-            self::PlanFollowUp => "Hola {nombre}, te escribimos de {consultorio}.\n¿Pudiste revisar tu plan de tratamiento con {doctor}? Si tienes dudas sobre el tratamiento o las formas de pago, escríbenos y te ayudamos.\n\nCuando quieras, te reservamos la primera cita.",
+            self::PlanFollowUp => "Hola {nombre}, te escribimos de {consultorio}.\n¿Pudiste revisar tu plan de tratamiento con {doctor}? Aquí lo tienes otra vez:\n{enlace}\n\nSi tienes dudas sobre el tratamiento o las formas de pago, escríbenos y te ayudamos. Cuando quieras, te reservamos la primera cita.",
             self::PlanNextSession => "Hola {nombre}, te escribimos de {consultorio}.\nEn tu tratamiento queda pendiente: {pendiente}.\n\n¿Te reservamos tu próxima cita? Respóndenos con el día y la hora que te acomodan.",
             self::CheckupRecall => "Hola {nombre}, te escribimos de {consultorio}.\nYa es momento de tu {control}. ¿Te reservamos una cita? Respóndenos con el día y la hora que te acomodan.",
             self::Birthday => '¡Feliz cumpleaños, {nombre}! 🎂 Todo el equipo de {consultorio} te desea un gran día.',
@@ -234,6 +272,10 @@ enum MessageTemplateKey: string implements HasLabel
             self::Aftercare => "Hola {nombre}, gracias por venir hoy a {consultorio}. Estos son los cuidados después de tu {tratamiento}:\n\n{cuidados}\n\nSi tienes dolor fuerte, sangrado que no para o fiebre, escríbenos.",
             // Al cerrar la caja, a quien administra (DaySummary): lo cobrado por medio, el arqueo y quién cerró, cómo fue el día, lo que se cambió al cobrar y lo que queda.
             self::DaySummary => "Resumen del {fecha} en {consultorio}\nCobrado: {cobrado}\nArqueo: {arqueo} · cerró {cerro}\nPacientes atendidos: {atendidos} · Faltas: {faltas} · Citas sin cerrar: {sin_cerrar}\nDescuentos puestos antes de cobrar: {descuentos}\nPrecios cambiados y descuentos al cobrar: {precios}\nCitas del {siguiente} sin confirmar: {sin_confirmar}",
+            // El carné de implantes: lo que el paciente le muestra a otro dentista (ImplantCard).
+            self::ImplantCard => "Hola {nombre}, te escribimos de {consultorio}.\nEste es tu carné de implantes. Guárdalo y muéstraselo a cualquier dentista que te atienda:\n\n{implantes}\n\nTe esperamos cada año para el control de tu implante.",
+            // Al día siguiente de la atención (SatisfactionSurvey): una sola pregunta, que se responde con un toque.
+            self::SatisfactionSurvey => "Hola {nombre}, gracias por venir a {consultorio}. Una sola pregunta: del 0 al 10, ¿qué tan probable es que nos recomiendes a un familiar o amigo?\n\nResponde con un toque aquí:\n{encuesta}",
         };
     }
 }

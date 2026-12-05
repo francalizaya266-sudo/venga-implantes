@@ -3,6 +3,10 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\AppointmentStatus;
+use App\Enums\ConsultationGap;
+use App\Enums\FollowUpReason;
+use App\Enums\FollowUpResult;
+use App\Enums\FollowUpTopic;
 use App\Enums\MessageTemplateKey;
 use App\Enums\RescheduleRequestStatus;
 use App\Filament\Actions\SendWhatsAppAction;
@@ -24,6 +28,7 @@ use App\Models\ConsentTemplate;
 use App\Models\Consultation;
 use App\Models\DeskNote;
 use App\Models\Doctor;
+use App\Models\FollowUpContact;
 use App\Models\LabOrder;
 use App\Models\Patient;
 use App\Models\Supply;
@@ -33,9 +38,12 @@ use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Services\Clinical\ConsentService;
+use App\Services\Clinical\ConsultationGaps;
+use App\Services\Dashboard\FollowUpResults;
 use App\Services\Dashboard\FollowUps;
 use App\Services\Inventory\SupplyForecast;
 use App\Services\Inventory\Tray;
+use App\Services\Patients\PatientInsights;
 use App\Support\Dates;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -44,7 +52,10 @@ use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Support\Enums\Size;
@@ -52,6 +63,7 @@ use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * "Por hacer hoy" de recepción, al costado de la agenda, en dos bloques. "Resolver hoy": lo que espera a
@@ -60,7 +72,8 @@ use Illuminate\Support\Collection;
  * llamar, con el WhatsApp ya redactado y "Nueva cita" a un toque; si es largo y hay algo que resolver, va
  * plegado. Cada grupo se abre y se cierra, con su número a la vista, y lleva a su lista completa; lo que la
  * persona abrió o cerró se queda así aunque la tarjeta se actualice. Quien ya recibió el aviso hace poco queda
- * marcado, para no escribirle dos veces. Arriba de todo van los pendientes que recepción anota a mano: salen el
+ * marcado, para no escribirle dos veces. Cada contacto se cierra con "Resultado" (agendó, más adelante, no
+ * contestó o no le interesa y por qué): sale del grupo hasta la fecha que toca y queda para Dinero en espera. Arriba de todo van los pendientes que recepción anota a mano: salen el
  * día que tocan y se quedan hasta marcarlos como hechos, para que el turno que sigue sepa qué quedó.
  */
 class FollowUpsToday extends Widget implements HasActions, HasSchemas
@@ -70,7 +83,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     use RefreshesWithToday;
 
     /** Lo que se resuelve hoy, en este orden; lo demás es seguimiento. */
-    private const RESOLVE = ['waits', 'left-open', 'consents', 'earlier-open', 'messages', 'requests', 'installments', 'lab', 'supplies', 'supplies-soon', 'tray', 'batches'];
+    private const RESOLVE = ['waits', 'left-open', 'consents', 'earlier-open', 'incomplete', 'messages', 'requests', 'installments', 'lab', 'supplies', 'supplies-soon', 'tray', 'batches'];
 
     /** De lo que se resuelve hoy, lo que no puede esperar: su número se marca y cuenta en "N urgentes". */
     private const URGENT = ['waits', 'left-open', 'consents', 'earlier-open', 'messages', 'requests', 'installments', 'lab', 'supplies', 'batches'];
@@ -105,6 +118,134 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             ->label('WhatsApp')
             ->link()
             ->size(Size::Small);
+    }
+
+    /**
+     * Lo que pasó con el contacto: agendó, más adelante, no contestó o no le interesa (y por qué). Según lo que pasó,
+     * sale del grupo unos días; si no le interesa el presupuesto, el presupuesto se cierra con el motivo.
+     */
+    public function resultAction(): Action
+    {
+        return Action::make('result')
+            ->label('Resultado')
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->color('gray')
+            ->link()
+            ->size(Size::Small)
+            ->authorize(fn () => auth()->user()->can('create', FollowUpContact::class))
+            ->modalHeading(fn (array $arguments) => '¿Qué pasó con '.(Patient::query()->find($arguments['patient'] ?? null)->first_name ?? 'el paciente').'?')
+            ->modalDescription(fn (array $arguments) => self::topicOf($arguments)?->getLabel())
+            ->modalWidth(Width::Large)
+            ->modalSubmitActionLabel('Anotar')
+            ->schema(fn (array $arguments) => self::resultFields(self::topicOf($arguments)))
+            ->action(function (array $data, array $arguments): void {
+                $topic = self::topicOf($arguments);
+                $patient = Patient::query()->find($arguments['patient'] ?? null);
+
+                if ($topic === null || $patient === null) {
+                    return;
+                }
+
+                $contact = app(FollowUpResults::class)->record($patient, $topic, $data, auth()->user());
+                $book = $contact->result === FollowUpResult::Booked && ! app(PatientInsights::class)->hasUpcomingVisit($patient);
+
+                $notice = Notification::make()
+                    ->success()
+                    ->title('Anotado: '.mb_strtolower($contact->result->getLabel()))
+                    ->body(self::resultNotice($contact, $patient, $book));
+
+                // Dijo que agendaba y no tiene cita: el botón para crearla se queda hasta que lo use o lo cierre.
+                if ($book) {
+                    $notice->persistent()->actions([
+                        Action::make('book')->label('Crear su cita')->button()->url(AppointmentResource::newUrl(array_filter(['patient' => $patient->getKey(), 'doctor' => $contact->doctor_id]))),
+                    ]);
+                }
+
+                $notice->send();
+            });
+    }
+
+    /**
+     * Qué pasó, y según eso cuándo volver a escribirle o por qué no le interesa. Abajo se dice qué pasa al anotarlo.
+     *
+     * @return list<Component>
+     */
+    private static function resultFields(?FollowUpTopic $topic): array
+    {
+        return [
+            ToggleButtons::make('result')
+                ->hiddenLabel()
+                ->options(FollowUpResult::class)
+                ->inline()
+                ->required()
+                ->live()
+                ->helperText(fn (Get $get) => self::whatHappensNext(self::chosen($get), $topic, $get('later_days'))),
+            ToggleButtons::make('later_days')
+                ->label('¿Cuándo le volvemos a escribir?')
+                ->options(FollowUpResult::LATER_DAYS)
+                ->default(array_key_first(FollowUpResult::LATER_DAYS))
+                ->inline()
+                ->live()
+                ->required()
+                ->visible(fn (Get $get) => self::chosen($get) === FollowUpResult::Later),
+            ToggleButtons::make('reason')
+                ->label('¿Por qué?')
+                ->options(FollowUpReason::class)
+                ->inline()
+                ->required()
+                ->visible(fn (Get $get) => self::chosen($get) === FollowUpResult::Declined),
+            Textarea::make('note')
+                ->label('Nota (opcional)')
+                ->placeholder('Por ejemplo: llamará cuando cobre, a fin de mes')
+                ->rows(2)
+                ->maxLength(300),
+        ];
+    }
+
+    /** Lo que pasa al anotarlo, dicho antes de anotar: hasta cuándo deja de salir aquí, o que el presupuesto se cierra. */
+    private static function whatHappensNext(?FollowUpResult $result, ?FollowUpTopic $topic, mixed $laterDays): string
+    {
+        if ($result === null) {
+            return 'Según lo que pasó, deja de salir aquí unos días. Queda anotado en Reportes › Dinero en espera.';
+        }
+
+        if ($result === FollowUpResult::Declined && $topic === FollowUpTopic::Proposed) {
+            return 'Su presupuesto se cierra con el motivo, igual que con «No lo aceptó».';
+        }
+
+        $back = today()->addDays(FollowUpResults::quietDays($result, $laterDays))->translatedFormat('l j \d\e F');
+
+        return match ($result) {
+            FollowUpResult::Booked => $topic === FollowUpTopic::Proposed
+                ? 'Si para el '.$back.' su presupuesto sigue sin respuesta, vuelve a salir aquí.'
+                : 'Si para el '.$back.' todavía no tiene cita, vuelve a salir aquí.',
+            FollowUpResult::Declined => 'Deja de salir aquí por 6 meses, hasta el '.$back.'.',
+            default => 'Vuelve a salir aquí el '.$back.'.',
+        };
+    }
+
+    /** "Rosa vuelve a salir el viernes 19 de diciembre." Si dijo que agendaba y no tiene cita, se le ofrece crearla. */
+    private static function resultNotice(FollowUpContact $contact, Patient $patient, bool $book): string
+    {
+        return match (true) {
+            $contact->result === FollowUpResult::Declined && $contact->topic === FollowUpTopic::Proposed => 'Su presupuesto quedó cerrado. Motivo: '.mb_strtolower($contact->reason?->getLabel() ?? 'otro').'.',
+            $book => $patient->first_name.' todavía no tiene cita: créala ahora para que no se pierda.',
+            $contact->result === FollowUpResult::Booked => $patient->first_name.' ya tiene su cita.',
+            default => $patient->first_name.' vuelve a salir aquí el '.$contact->next_contact_on->translatedFormat('l j \d\e F').'.',
+        };
+    }
+
+    /** @param  array<string, mixed>  $arguments */
+    private static function topicOf(array $arguments): ?FollowUpTopic
+    {
+        return FollowUpTopic::tryFrom((string) ($arguments['topic'] ?? ''));
+    }
+
+    private static function chosen(Get $get): ?FollowUpResult
+    {
+        $value = $get('result');
+
+        return $value instanceof FollowUpResult ? $value : FollowUpResult::tryFrom((string) $value);
     }
 
     /** Anota un pendiente para hoy u otro día, con el paciente del que trata si hace falta. */
@@ -220,6 +361,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             $this->leftOpenAppointments(),
             $this->consentsToSign(),
             $this->earlierOpenConsultations(),
+            $this->incompleteConsultations(),
             $this->dueMessages(),
             $this->pendingRequests(),
             $this->awaitingAnswer($followUps),
@@ -236,7 +378,8 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             $this->reviews($followUps),
         ])
             ->filter(fn (?array $section) => $section !== null && $section['count'] > 0)
-            ->map(fn (array $section) => [...$section, 'urgent' => in_array($section['key'], self::URGENT, true)])
+            // Los grupos de seguimiento se cierran con "Resultado"; los demás se resuelven en su pantalla.
+            ->map(fn (array $section) => [...$section, 'urgent' => in_array($section['key'], self::URGENT, true), 'topic' => FollowUpTopic::tryFrom($section['key'])?->value])
             ->values();
         [$resolve, $followUp] = $sections->partition(fn (array $section) => in_array($section['key'], self::RESOLVE, true));
         $resolve = $resolve->sortBy(fn (array $section) => array_search($section['key'], self::RESOLVE, true))->values();
@@ -385,6 +528,49 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     }
 
     /**
+     * Atenciones terminadas a las que les falta algo de la historia y que su doctor todavía puede reabrir (las
+     * primeras 24 horas): después ya no se completan. Solo para el administrador, como las abiertas; si además
+     * atiende, las suyas están en su tarjeta (OpenConsultations).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function incompleteConsultations(): ?array
+    {
+        /** @var User $user */
+        $user = auth()->user();
+
+        if (! $user->isAdmin() || ! ConsultationResource::canViewAny()) {
+            return null;
+        }
+
+        $own = $user->canSeeClinical() ? $user->doctorId() : null;
+        $entries = array_filter(
+            app(ConsultationGaps::class)->recent(reopenable: true),
+            fn (array $entry) => $entry['doctor_id'] !== $own && collect($entry['gaps'])->contains(fn (ConsultationGap $gap) => $gap->needsReopening()),
+        );
+        $consultations = Consultation::query()->whereKey(array_keys($entries))->with(['patient', 'doctor'])->latest('attended_at')->get();
+
+        return [
+            'key' => 'incomplete',
+            'title' => $own === null ? 'Atenciones con la historia incompleta' : 'Atenciones de otros doctores con la historia incompleta',
+            'hint' => 'Su doctor puede reabrirlas hasta 24 horas después de terminarlas',
+            'count' => $consultations->count(),
+            'url' => ConsultationResource::getUrl('index', ['tab' => 'incomplete']),
+            'summary' => self::firstNames($consultations->map(function (Consultation $consultation) use ($entries): string {
+                /** @var Patient $patient */
+                $patient = $consultation->patient;
+                /** @var Doctor|null $doctor */
+                $doctor = $consultation->doctor;
+                $gaps = array_values(array_filter($entries[$consultation->getKey()]['gaps'], fn (ConsultationGap $gap) => $gap->needsReopening()));
+
+                return $patient->full_name.' ('.collect([$doctor?->name, Str::lcfirst(ConsultationGap::sentence($gaps))])->filter()->implode(', ').')';
+            })).'.',
+            'template' => null,
+            'rows' => [],
+        ];
+    }
+
+    /**
      * Citas que quedaron sin cerrar (ya pasó su hora y nadie marcó nada). Sin cerrarlas, no se cobra lo atendido,
      * no se descuentan los materiales y las inasistencias del reporte salen mal.
      *
@@ -445,9 +631,10 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     /** @return array<string, mixed> */
     private function awaitingAnswer(FollowUps $followUps): array
     {
-        ['count' => $count, 'total' => $total, 'plans' => $plans] = $followUps->plansAwaitingAnswer();
+        ['count' => $count, 'listed' => $listed, 'resting' => $resting, 'total' => $total, 'plans' => $plans] = $followUps->plansAwaitingAnswer();
         $key = MessageTemplateKey::PlanFollowUp;
         $contacted = $followUps->recentlyContacted($plans->pluck('patient_id'), $key);
+        $last = app(FollowUpResults::class)->latest($plans->pluck('patient_id'), FollowUpTopic::Proposed);
         $since = 'presentados hace más de '.TreatmentPlan::ANSWER_WAIT_DAYS.' días';
 
         return [
@@ -456,13 +643,16 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             // Lo que suman va primero y sin cortarse ("S/ 9,500.00"): es lo que dice cuánto hay en juego.
             'hint' => $count > 0 ? 'Suman '.str_replace(' ', "\u{00A0}", Money::format($total)).' · '.$since : ucfirst($since),
             'count' => $count,
+            'listed' => $listed,
+            'resting' => $resting,
             'url' => TreatmentPlanResource::getUrl('index', ['tab' => 'awaiting']),
             'summary' => null,
             'template' => $key->value,
             'rows' => $plans->map(fn (TreatmentPlan $plan) => $this->row(
                 $plan->patient,
-                collect([Money::format($plan->total()), $plan->doctor?->name, 'presentado '.$plan->proposed_at->diffForHumans()])->filter()->implode(' · '),
+                collect([Money::format($plan->total()), $plan->doctor?->name, 'presentado '.$plan->proposed_at->diffForHumans(), $plan->last_viewed_at ? 'lo vio '.CarbonImmutable::parse($plan->last_viewed_at)->diffForHumans() : null])->filter()->implode(' · '),
                 $contacted,
+                last: $last[$plan->patient_id] ?? null,
             ))->all(),
         ];
     }
@@ -470,19 +660,22 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     /** @return array<string, mixed> */
     private function unscheduled(FollowUps $followUps): array
     {
-        ['count' => $count, 'patients' => $patients] = $followUps->unscheduledPlans();
+        ['count' => $count, 'listed' => $listed, 'resting' => $resting, 'patients' => $patients] = $followUps->unscheduledPlans();
         $key = MessageTemplateKey::PlanNextSession;
         $contacted = $followUps->recentlyContacted($patients->modelKeys(), $key);
+        $last = app(FollowUpResults::class)->latest($patients->pluck('id'), FollowUpTopic::Unscheduled);
 
         return [
             'key' => 'unscheduled',
             'title' => 'Planes sin próxima cita',
             'hint' => 'Aceptaron el plan y les falta terminarlo',
             'count' => $count,
+            'listed' => $listed,
+            'resting' => $resting,
             'url' => TreatmentPlanResource::getUrl('index', ['tab' => 'unscheduled']),
             'summary' => null,
             'template' => $key->value,
-            'rows' => $patients->map(function (Patient $patient) use ($contacted) {
+            'rows' => $patients->map(function (Patient $patient) use ($contacted, $last) {
                 /** @var Collection<int, TreatmentPlanItem> $items */
                 $items = $patient->treatmentPlans->flatMap->items;
                 // Recepción ve el procedimiento, no la pieza (Ley 29733).
@@ -498,6 +691,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
                         'treatment' => $items->first()?->treatment_id,
                         'plan_item' => $items->first()?->getKey(),
                     ])),
+                    $last[$patient->getKey()] ?? null,
                 );
             })->all(),
         ];
@@ -510,19 +704,22 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
      */
     private function missedVisits(FollowUps $followUps): array
     {
-        ['count' => $count, 'patients' => $patients] = $followUps->missedVisits();
+        ['count' => $count, 'listed' => $listed, 'resting' => $resting, 'patients' => $patients] = $followUps->missedVisits();
         $key = MessageTemplateKey::MissedVisit;
         $contacted = $followUps->recentlyContacted($patients->modelKeys(), $key);
+        $last = app(FollowUpResults::class)->latest($patients->pluck('id'), FollowUpTopic::Missed);
 
         return [
             'key' => 'missed',
             'title' => 'Faltaron o cancelaron',
             'hint' => 'Desde el '.now()->subDays(Patient::MISSED_VISIT_DAYS)->translatedFormat('j \d\e F').', sin otra cita ni lista de espera',
             'count' => $count,
+            'listed' => $listed,
+            'resting' => $resting,
             'url' => PatientResource::getUrl('index', ['tab' => 'missed']),
             'summary' => null,
             'template' => $key->value,
-            'rows' => $patients->map(function (Patient $patient) use ($contacted) {
+            'rows' => $patients->map(function (Patient $patient) use ($contacted, $last) {
                 /** @var Appointment $missed */
                 $missed = $patient->appointments->first();
 
@@ -531,6 +728,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
                     ($missed->status === AppointmentStatus::NoShow ? 'No asistió el ' : 'Se canceló su cita del ').$missed->starts_at->translatedFormat('j \d\e F').' · '.$missed->treatment->name,
                     $contacted,
                     AppointmentResource::newUrl(['patient' => $patient->getKey(), 'treatment' => $missed->treatment_id, 'doctor' => $missed->doctor_id]),
+                    $last[$patient->getKey()] ?? null,
                 );
             })->all(),
         ];
@@ -697,15 +895,18 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     /** @return array<string, mixed> */
     private function checkups(FollowUps $followUps): array
     {
-        ['count' => $count, 'patients' => $patients] = $followUps->checkups();
+        ['count' => $count, 'listed' => $listed, 'resting' => $resting, 'patients' => $patients] = $followUps->checkups();
         $key = MessageTemplateKey::CheckupRecall;
         $contacted = $followUps->recentlyContacted($patients->modelKeys(), $key);
+        $last = app(FollowUpResults::class)->latest($patients->pluck('id'), FollowUpTopic::Checkup);
 
         return [
             'key' => 'checkup',
             'title' => 'Para su control',
             'hint' => 'Sin cita y ya les toca: ortodoncia cada mes, implante al año, lo demás a los 6 meses',
             'count' => $count,
+            'listed' => $listed,
+            'resting' => $resting,
             'url' => PatientResource::getUrl('index', ['tab' => 'checkup']),
             'summary' => null,
             'template' => $key->value,
@@ -714,6 +915,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
                 'Última visita: '.$patient->last_visit_at->translatedFormat('j M Y'),
                 $contacted,
                 AppointmentResource::newUrl(['patient' => $patient->getKey()]),
+                $last[$patient->getKey()] ?? null,
             ))->all(),
         ];
     }
@@ -770,10 +972,13 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
     }
 
     /**
+     * Con $last, lo último que pasó cuando se le contactó por esto ("No contestó el lun. 1 dic."): vuelve a salir
+     * cuando llega su fecha, y quien lo llama sabe qué se habló.
+     *
      * @param  array<int, CarbonImmutable>  $contacted
-     * @return array{patient_id: int, name: string, detail: string, contacted: string|null, can_message: bool, url: string, new_appointment_url: string|null}
+     * @return array{patient_id: int, name: string, detail: string, contacted: string|null, last: string|null, can_message: bool, url: string, new_appointment_url: string|null}
      */
-    private function row(Patient $patient, string $detail, array $contacted, ?string $newAppointmentUrl = null): array
+    private function row(Patient $patient, string $detail, array $contacted, ?string $newAppointmentUrl = null, ?FollowUpContact $last = null): array
     {
         $sentAt = $contacted[$patient->getKey()] ?? null;
 
@@ -782,6 +987,7 @@ class FollowUpsToday extends Widget implements HasActions, HasSchemas
             'name' => $patient->full_name,
             'detail' => $detail,
             'contacted' => $sentAt ? 'Le escribiste '.($sentAt->isToday() ? 'hoy' : $sentAt->diffForHumans()) : null,
+            'last' => $last?->summary(),
             'can_message' => $patient->account !== null,
             'url' => PatientResource::getUrl('view', ['record' => $patient]),
             'new_appointment_url' => $newAppointmentUrl,

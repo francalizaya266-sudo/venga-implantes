@@ -44,13 +44,20 @@ class ManageScheduleBlocks extends ManageRecords
     }
 
     /**
-     * Un bloqueo no mueve citas solo: avisa cuáles quedaron dentro, con nombre y hora, y lleva a la lista de
-     * esas citas, donde cada una se mueve (y queda listo el aviso al paciente) o se le escribe por WhatsApp.
+     * Un bloqueo no mueve citas solo: avisa cuáles quedaron dentro, con nombre y hora. Desde ahí se les avisa a todos
+     * para que cada uno elija otro horario ("Avisar a los pacientes" del bloqueo) o se va a la lista de esas citas,
+     * donde cada una se mueve a mano. Si quedaron citas en varios bloqueos (uno repetido cada semana, los feriados),
+     * el aviso lleva a la lista de bloqueos, donde cada uno tiene su "Avisar a los pacientes".
      */
     public static function warnAboutAppointments(ScheduleBlock ...$blocks): void
     {
-        $inside = collect($blocks)
-            ->flatMap(fn (ScheduleBlock $block) => self::appointmentsInside($block)->get())
+        $insideEach = collect($blocks)
+            ->map(fn (ScheduleBlock $block) => ['block' => $block, 'appointments' => self::appointmentsInside($block)->get()])
+            ->filter(fn (array $each) => $each['appointments']->isNotEmpty())
+            ->values();
+
+        $inside = $insideEach
+            ->flatMap(fn (array $each) => $each['appointments'])
             ->unique('id')
             ->sortBy('starts_at')
             ->values();
@@ -67,14 +74,26 @@ class ManageScheduleBlocks extends ManageRecords
         Notification::make()
             ->warning()
             ->title($count === 1 ? 'Hay 1 cita en ese horario' : "Hay {$count} citas en ese horario")
-            ->body($names.($count > 3 ? ' y '.($count - 3).' más' : '').'. El bloqueo no las mueve: cámbialas de horario para avisar a los pacientes.')
+            ->body($names.($count > 3 ? ' y '.($count - 3).' más' : '').($count === 1
+                ? '. El bloqueo no la mueve: avisa al paciente para que elija otro horario, o cámbiala tú.'
+                : '. El bloqueo no las mueve: avisa a los pacientes para que cada uno elija otro horario, o cámbialas tú.'))
             ->actions([
+                Action::make('notify')
+                    ->label($count === 1 ? 'Avisar al paciente' : 'Avisar a los pacientes')
+                    ->url($insideEach->count() === 1 ? self::notifyPatientsUrl($insideEach->sole()['block']) : ScheduleBlockResource::getUrl('index')),
                 Action::make('see')
                     ->label($count === 1 ? 'Ver esa cita' : 'Ver esas citas')
+                    ->color('gray')
                     ->url(self::appointmentsInsideUrl()),
             ])
             ->persistent()
             ->send();
+    }
+
+    /** La lista de bloqueos con "Avisar a los pacientes" de ese bloqueo ya abierto. */
+    public static function notifyPatientsUrl(ScheduleBlock $block): string
+    {
+        return ScheduleBlockResource::getUrl('index', ['tableAction' => 'notifyPatients', 'tableActionRecord' => $block->getKey()]);
     }
 
     /**

@@ -80,6 +80,7 @@ class PaymentsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('paid_at', 'desc')
+            ->defaultSortOptionLabel('Más recientes')
             ->filters([
                 Filter::make('paid_at')
                     ->label('Fecha')

@@ -18,10 +18,14 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
+use Livewire\Component;
 
 /** Lo que mueve el inventario a mano: una entrada (lo que llegó o lo que ya había) y una baja. */
 final class SupplyActions
 {
+    /** El aviso de que cambió lo que hay de un material: su ficha, sus lotes y sus movimientos se ponen al día sin recargar. */
+    public const STOCK_MOVED = 'supply-stock-moved';
+
     /**
      * Llegó material, o se carga lo que ya había al empezar. Si había un pedido esperándolo, pregunta
      * si es de ese pedido: así el pedido queda recibido y el material vuelve a sugerirse cuando falte.
@@ -90,7 +94,8 @@ final class SupplyActions
                     ->title('Entrada registrada. Ahora hay '.$item->quantity($item->fresh()->usableStock()).'.')
                     ->body($orderItem ? self::orderProgress($orderItem->fresh()) : null)
                     ->send();
-            });
+            })
+            ->after(fn (Component $livewire) => $livewire->dispatch(self::STOCK_MOVED));
     }
 
     /** Un lote que venció, se dañó o se perdió. */
@@ -122,7 +127,8 @@ final class SupplyActions
             ->action(function (array $data, SupplyBatch $record) {
                 app(InventoryService::class)->writeOff($record, (float) ($data['quantity'] ?? $record->remaining), $data['reason'], auth()->user());
                 Notification::make()->success()->title('Dado de baja.')->send();
-            });
+            })
+            ->after(fn (Component $livewire) => $livewire->dispatch(self::STOCK_MOVED));
     }
 
     /** @return Collection<int, PurchaseOrderItem> Lo que se pidió de este material y todavía no llega, primero lo más antiguo. */

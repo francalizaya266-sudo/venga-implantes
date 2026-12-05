@@ -23,6 +23,15 @@ class ChargePolicy
         return $user->managesAllAgendas();
     }
 
+    /**
+     * Descargar los saldos pendientes en Excel: solo quien administra. Son las deudas de todos los pacientes juntas,
+     * con lo que se les hizo; queda en la auditoría quién los descargó y cuándo.
+     */
+    public function export(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function update(User $user, Charge $model): bool
     {
         return $user->managesAllAgendas() && $model->voided_at === null;

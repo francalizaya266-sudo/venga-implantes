@@ -2,9 +2,14 @@
 
 namespace App\Livewire;
 
+use App\Enums\ClinicalFileType;
 use App\Enums\Dentition;
 use App\Enums\ToothState;
 use App\Exceptions\ClinicalException;
+use App\Filament\Resources\Appointments\AppointmentResource;
+use App\Filament\Support\PatientCards;
+use App\Models\Appointment;
+use App\Models\ClinicalFile;
 use App\Models\Consultation;
 use App\Models\Icd10Code;
 use App\Models\Odontogram;
@@ -13,12 +18,16 @@ use App\Models\OdontogramEntry;
 use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\TreatmentPlanItem;
+use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\FindingsDictation;
+use App\Services\Clinical\Mouth3d;
 use App\Services\Clinical\OdontogramService;
 use App\Services\Clinical\OdontogramSuggestions;
+use App\Services\Clinical\PlanByTooth;
 use App\Support\Money;
 use App\Support\OdontogramAbbreviations;
 use App\Support\Teeth;
+use Carbon\CarbonInterface;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
@@ -29,6 +38,8 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 
 /**
  * Odontograma interactivo. Se toca una pieza y se abre su ficha (sus caras en grande, lo que tiene y lo que
@@ -39,9 +50,15 @@ use Livewire\Component;
  * El pincel, la pieza abierta, los filtros y la pantalla completa viven en el navegador
  * (public/js/odontogram.js) y el dibujo se pinta apenas se toca: al servidor solo va cada marca. Debajo, lo
  * que está en rojo se sugiere para el diagnóstico y el plan.
+ *
+ * El mismo odontograma se ve también en 3D (public/js/mouth-3d.js): se toca la pieza o su cara en la boca y se marca
+ * igual que en el dibujo. Al lado, las fotos de su boca, para marcar lo que se ve en ellas; se toman desde aquí mismo.
+ * Y en la ficha de cada pieza, lo que su plan tiene pendiente ahí con la fecha de su cita (o para agendarla).
  */
 class OdontogramChart extends Component
 {
+    use WithFileUploads;
+
     /**
      * Hallazgos que se muestran como botones, en una fila: lo que no cabe queda detrás de "Más", empezando por los
      * últimos (todo lo demás, en el buscador). En un niño, el sellante pasa adelante y el implante atrás.
@@ -88,6 +105,9 @@ class OdontogramChart extends Component
 
     /** Hallazgos escritos o dictados que esperan "Agregar". */
     public string $dictation = '';
+
+    /** La foto de la boca que se acaba de tomar o elegir, junto a la vista 3D: se guarda apenas sube. */
+    public ?TemporaryUploadedFile $photo = null;
 
     /** Sugerencias ya agregadas en esta pantalla, mientras la atención guarda sus diagnósticos. */
     public array $applied = [];
@@ -233,6 +253,35 @@ class OdontogramChart extends Component
         });
 
         $this->tellThePlan($finished);
+    }
+
+    /**
+     * La foto recién tomada o elegida (junto a la vista 3D) queda en sus radiografías y fotos, unida a esta atención,
+     * comprimida como las demás. Solo mientras se puede marcar: en la historia se suben desde su pestaña.
+     */
+    public function updatedPhoto(): void
+    {
+        $consultation = $this->editableConsultation();
+
+        if ($consultation === null) {
+            $this->photo = null;
+
+            return;
+        }
+
+        $this->validate(
+            ['photo' => ['required', 'mimetypes:image/jpeg,image/png,image/webp', 'max:10240']],
+            ['photo.mimetypes' => 'La foto tiene que ser JPG, PNG o WEBP.', 'photo.max' => 'La foto pesa más de 10 MB.'],
+        );
+
+        /** @var TemporaryUploadedFile $photo */
+        $photo = $this->photo;
+        /** @var Patient $patient */
+        $patient = $consultation->patient;
+        $stored = app(ClinicalFileService::class)->store($patient, $photo, ClinicalFileType::Photo, auth()->user(), $consultation, 'Foto de la boca', today());
+        $this->photo = null;
+        $this->dispatch('odontogram-photo-saved', id: $stored->getKey());
+        Notification::make()->success()->title('Foto guardada')->body('Queda en sus radiografías y fotos de esta atención.')->send();
     }
 
     /**
@@ -551,6 +600,50 @@ class OdontogramChart extends Component
         return $ids->map(fn (int $id) => $this->conditions->firstWhere('id', $id))->filter()->values();
     }
 
+    /**
+     * Las fotos de su boca, la más nueva primero, para tenerlas al lado de la vista 3D.
+     *
+     * @return list<array{id: int, url: string, thumb: string, date: string, title: string}>
+     */
+    private function photos(): array
+    {
+        if (! $this->patientId) {
+            return [];
+        }
+
+        return ClinicalFile::query()
+            ->where('patient_id', $this->patientId)
+            ->where('type', ClinicalFileType::Photo)
+            ->whereNotNull('path')
+            ->where('mime_type', 'like', 'image/%')
+            ->orderByDesc('taken_at')
+            ->orderByDesc('id')
+            ->limit(12)
+            ->get()
+            ->map(fn (ClinicalFile $file) => self::photo($file))
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Una foto junto a la vista 3D: su miniatura, la foto grande y el día en que se tomó (o se subió).
+     *
+     * @return array{id: int, url: string, thumb: string, date: string, title: string}
+     */
+    private static function photo(ClinicalFile $file): array
+    {
+        /** @var CarbonInterface $date */
+        $date = $file->taken_at ?? $file->created_at;
+
+        return [
+            'id' => $file->getKey(),
+            'url' => $file->url(),
+            'thumb' => $file->url(thumbnail: true),
+            'date' => $date->format('d/m/Y'),
+            'title' => (string) $file->title,
+        ];
+    }
+
     /** @return Collection<int, Odontogram> */
     #[Computed]
     public function versions(): Collection
@@ -590,9 +683,15 @@ class OdontogramChart extends Component
 
     public function canEdit(): bool
     {
+        return $this->editableConsultation() !== null;
+    }
+
+    /** La atención en la que se está marcando, si quien mira puede cambiarla; si no, null. */
+    private function editableConsultation(): ?Consultation
+    {
         $consultation = $this->odontogram?->consultation;
 
-        return $this->editable && $consultation && auth()->user()->can('update', $consultation);
+        return $this->editable && $consultation && auth()->user()->can('update', $consultation) ? $consultation : null;
     }
 
     public function render(): View
@@ -617,7 +716,9 @@ class OdontogramChart extends Component
             'today' => $newIds,
             'groups' => self::groups($entries, $newIds),
             'summary' => collect(['bad', 'good', 'missing', 'today'])->mapWithKeys(fn (string $flag) => [$flag => collect($teeth)->filter(fn (array $tooth) => $tooth['flags'][$flag])->count()])->all(),
-            'state' => $odontogram ? ['rows' => $rows, 'teeth' => $this->inspectorData($entries, $newIds, $rows, $suggestions)] : [],
+            'state' => $odontogram ? ['rows' => $rows, 'teeth' => $this->inspectorData($entries, $newIds, $rows, $suggestions, $canEdit)] : [],
+            'mouth' => $odontogram ? Mouth3d::of($odontogram) : null,
+            'photos' => $odontogram ? $this->photos() : [],
             'preview' => collect($this->dictated)->pluck('marks')->flatten(1)->flatMap(fn (array $mark) => self::spanTeeth($mark['tooth'], $mark['toTooth'], $rows))->unique()->values()->all(),
             'frequent' => $frequent,
             'canEdit' => $canEdit,
@@ -629,6 +730,7 @@ class OdontogramChart extends Component
                 'favorites' => $canEdit ? $this->favorites->pluck('code')->all() : [],
                 'quick' => self::QUICK,
                 'surfaceNames' => collect(['V', 'P', 'L', 'M', 'D', 'O', 'I'])->mapWithKeys(fn (string $s) => [$s => Teeth::surfaceName($s)])->all(),
+                'mouth3d' => asset('js/mouth-3d.js').'?v='.@filemtime(public_path('js/mouth-3d.js')),
             ],
             'suggestions' => $suggestions,
         ]);
@@ -643,9 +745,9 @@ class OdontogramChart extends Component
      * @param  list<int>  $newIds
      * @param  list<list<int>>  $rows
      * @param  list<array{key: string, tooth: string, surfaces: string|null, findings: list<string>, diagnoses: Collection<int, Icd10Code>, treatment: Treatment|null, planned: bool, diagnosed: bool, optional: bool, done: bool, suggested: bool}>  $suggestions
-     * @return array<int, array{name: string, posterior: bool, entries: list<array{ids: list<int>, code: string, name: string, state: string, where: string, treatable: bool, new: bool}>, plan: list<array{key: string, text: string, detail: string, button: string|null}>}>
+     * @return array<int, array{name: string, posterior: bool, entries: list<array{ids: list<int>, code: string, name: string, state: string, where: string, treatable: bool, new: bool}>, plan: list<array{key: string, text: string, detail: string, button: string|null}>, work: list<array{text: string, detail: string, when: string|null, url: string|null, link: string|null}>}>
      */
-    private function inspectorData(Collection $entries, array $newIds, array $rows, array $suggestions = []): array
+    private function inspectorData(Collection $entries, array $newIds, array $rows, array $suggestions = [], bool $canEdit = false): array
     {
         $byTooth = [];
 
@@ -670,13 +772,49 @@ class OdontogramChart extends Component
         }
 
         $plan = collect($suggestions)->groupBy('tooth')->map(fn (Collection $ofTooth) => $ofTooth->map(fn (array $row) => self::cardSuggestion($row))->values()->all());
+        $work = $this->patientId ? app(PlanByTooth::class)->for($this->patientId) : [];
 
         return collect(array_merge(...$rows))->mapWithKeys(fn (int $tooth) => [$tooth => [
             'name' => Teeth::name($tooth),
             'posterior' => ! Teeth::isAnterior($tooth),
             'entries' => $byTooth[$tooth] ?? [],
             'plan' => $plan->get((string) $tooth, []),
+            'work' => array_map(fn (array $row) => $this->cardWork($row), $work[$tooth] ?? []),
         ]])->all();
+    }
+
+    /**
+     * Lo que su plan tiene pendiente en la pieza, en la ficha: "Endodoncia (O)", "Por hacer · sesión 1 de 2" y su cita
+     * ("Mañana · 11:00 · Dr. Vega", como en la ficha del paciente), que se abre; sin cita, "Agendar" lleva a la agenda
+     * con eso elegido. Desde una atención se abren en otra pestaña: la atención sigue abierta.
+     *
+     * @param  array{item: int, name: string, text: string, status: string, session: string|null, appointment: array{model: Appointment, at: CarbonInterface, doctor: string|null}|null}  $row
+     * @return array{text: string, detail: string, when: string|null, url: string|null, link: string|null}
+     */
+    private function cardWork(array $row): array
+    {
+        $visit = $row['appointment'];
+        $user = auth()->user();
+
+        if ($visit !== null) {
+            return [
+                'text' => $row['text'],
+                'detail' => collect([$row['status'], $row['session']])->filter()->implode(' · '),
+                'when' => collect([PatientCards::day($visit['at']).' · '.$visit['at']->format('H:i'), $visit['doctor']])->filter()->implode(' · '),
+                'url' => $user->can('view', $visit['model']) ? AppointmentResource::getUrl('view', ['record' => $visit['model']]) : null,
+                'link' => 'Ver cita',
+            ];
+        }
+
+        $canBook = $user->can('create', Appointment::class);
+
+        return [
+            'text' => $row['text'],
+            'detail' => collect([$row['status'], $row['session'], 'sin cita'])->filter()->implode(' · '),
+            'when' => null,
+            'url' => $canBook ? AppointmentResource::newUrl(['patient' => $this->patientId, 'plan_item' => $row['item']]) : null,
+            'link' => $canBook ? 'Agendar' : null,
+        ];
     }
 
     /**
@@ -814,7 +952,7 @@ class OdontogramChart extends Component
      *
      * @param  Collection<int, OdontogramEntry>  $entries
      * @param  list<int>  $newIds
-     * @return list<array{ids: list<int>, tooth: int, where: string, surfaces: string|null, name: string, meaning: string|null, state: string, code: string, treatable: bool, new: bool}>
+     * @return list<array{ids: list<int>, tooth: int, where: string, surfaces: string|null, name: string, meaning: string|null, state: string, code: string, abbreviation: string|null, treatable: bool, new: bool}>
      */
     public static function groups(Collection $entries, array $newIds = []): array
     {
@@ -833,6 +971,7 @@ class OdontogramChart extends Component
                     'meaning' => OdontogramAbbreviations::full($first->condition->code, $first->abbreviation),
                     'state' => $first->state->value,
                     'code' => $first->condition->code,
+                    'abbreviation' => $first->abbreviation,
                     'treatable' => OdontogramService::canMarkTreated($first),
                     'new' => $group->contains(fn (OdontogramEntry $e) => in_array($e->id, $newIds, true)),
                 ];

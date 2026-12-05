@@ -18,12 +18,11 @@ use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
 use Filament\Support\Icons\Heroicon;
 
 /**
- * Lo que se hace con un paciente desde su fila: verlo, editarlo y, en el menú ⋮, agendarle, escribirle o cobrarle
- * sin abrir su ficha. En "Les toca control" y "Faltaron o cancelaron" va primero el paso que toca: recordarle por
+ * Lo que se hace con un paciente desde su fila: tocarla abre su ficha y, en el menú ⋮, se editan sus datos, se le
+ * agenda, se le escribe o se le cobra sin abrirla. En "Les toca control" y "Faltaron o cancelaron" va primero el paso que toca: recordarle por
  * WhatsApp con el mismo aviso de Hoy o, si ya se le escribió, agendarle.
  */
 final class PatientRowActions
@@ -40,9 +39,9 @@ final class PatientRowActions
         return [
             self::remind(),
             self::schedule(),
-            ViewAction::make(),
-            EditAction::make(),
+            // Toda la fila abre la ficha; lo demás, en "⋮". Así cada paciente entra en una línea, como en Excel.
             ActionGroup::make([
+                EditAction::make()->label('Editar datos'),
                 Action::make('newAppointment')
                     ->label('Nueva cita')
                     ->icon(Heroicon::OutlinedCalendarDays)

@@ -11,6 +11,7 @@ use App\Enums\RescheduleRequestStatus;
 use App\Models\Concerns\Auditable;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Closure;
 use Database\Factories\AppointmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -287,13 +288,32 @@ class Appointment extends Model
     #[Scope]
     protected function insideABlock(Builder $query): Builder
     {
-        return $query->whereExists(fn ($blocks) => $blocks
+        return $query->whereExists(self::blockOverIt($query));
+    }
+
+    /** Las que no: ningún bloqueo de su doctor ni de todo el consultorio cae sobre su horario. */
+    #[Scope]
+    protected function outsideBlocks(Builder $query): Builder
+    {
+        return $query->whereNotExists(self::blockOverIt($query));
+    }
+
+    /** Un bloqueo de su doctor o de todo el consultorio que se cruza con el horario de la cita. */
+    private static function blockOverIt(Builder $query): Closure
+    {
+        return fn ($blocks) => $blocks
             ->from('schedule_blocks')
             ->where(fn ($owner) => $owner
                 ->whereNull('schedule_blocks.doctor_id')
                 ->orWhereColumn('schedule_blocks.doctor_id', $query->qualifyColumn('doctor_id')))
             ->whereColumn('schedule_blocks.starts_at', '<', $query->qualifyColumn('ends_at'))
-            ->whereColumn('schedule_blocks.ends_at', '>', $query->qualifyColumn('starts_at')));
+            ->whereColumn('schedule_blocks.ends_at', '>', $query->qualifyColumn('starts_at'));
+    }
+
+    /** Su horario quedó dentro de un bloqueo, de su doctor o de todo el consultorio: ese día (o esa hora) no se atiende. */
+    public function isInsideABlock(): bool
+    {
+        return self::query()->whereKey($this->getKey())->insideABlock()->exists();
     }
 
     /** Las citas que le siguen en su serie (las que se agendaron juntas, "cada 4 semanas") y todavía se pueden cancelar. */
@@ -394,22 +414,36 @@ class Appointment extends Model
     }
 
     /**
-     * Minutos de demora: lo que lleva esperando desde que le tocaba pasar, que es la hora de su cita o, si llegó
-     * tarde, su llegada. Quien llegó media hora antes no tiene demora mientras no sea su hora. Null si no está en sala.
+     * Minutos de demora: lo que lleva esperando desde que le tocaba pasar (dueAt). Quien llegó media hora antes no
+     * tiene demora mientras no sea su hora. Null si no está en sala.
      */
     public function delayMinutes(): ?int
     {
-        if ($this->waitingMinutes() === null) {
+        $due = $this->dueAt();
+
+        if ($this->waitingMinutes() === null || $due === null) {
             return null;
         }
 
+        return (int) max(0, $due->diffInMinutes(now(), false));
+    }
+
+    /**
+     * Cuándo le tocaba pasar: a la hora de su cita o, si llegó tarde, al llegar. Desde ahí se cuenta la demora, en
+     * la sala de espera y en el reporte de espera. Null si no se marcó que llegó.
+     */
+    public function dueAt(): ?CarbonInterface
+    {
         /** @var CarbonInterface $startsAt */
         $startsAt = $this->starts_at;
-        /** @var CarbonInterface $arrivedAt */
+        /** @var CarbonInterface|null $arrivedAt */
         $arrivedAt = $this->checked_in_at;
-        $due = $startsAt->gt($arrivedAt) ? $startsAt : $arrivedAt;
 
-        return (int) max(0, $due->diffInMinutes(now(), false));
+        if ($arrivedAt === null) {
+            return null;
+        }
+
+        return $startsAt->gt($arrivedAt) ? $startsAt : $arrivedAt;
     }
 
     /** Lleva LONG_WAIT_MINUTES o más de demora: la espera va en rojo y hay que avisar a su doctor o explicarle. */

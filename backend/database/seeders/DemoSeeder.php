@@ -10,11 +10,16 @@ use App\Enums\ConfirmationChannel;
 use App\Enums\Dentition;
 use App\Enums\DiscountType;
 use App\Enums\DocumentType;
+use App\Enums\FollowUpReason;
+use App\Enums\FollowUpResult;
+use App\Enums\FollowUpTopic;
+use App\Enums\MessageStatus;
 use App\Enums\MessageTemplateKey;
 use App\Enums\OdontogramType;
 use App\Enums\PatientRelationship;
 use App\Enums\PaymentMethod;
 use App\Enums\PlanItemStatus;
+use App\Enums\Sex;
 use App\Enums\StockMovementType;
 use App\Enums\ToothState;
 use App\Enums\TreatmentPlanStatus;
@@ -25,6 +30,7 @@ use App\Models\Charge;
 use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\Faq;
+use App\Models\FollowUpContact;
 use App\Models\Icd10Code;
 use App\Models\OdontogramCondition;
 use App\Models\Patient;
@@ -35,10 +41,14 @@ use App\Models\Supplier;
 use App\Models\Supply;
 use App\Models\SupplyBatch;
 use App\Models\Treatment;
+use App\Models\TreatmentPlan;
+use App\Models\TreatmentPlanItem;
 use App\Models\User;
+use App\Models\WhatsappMessage;
 use App\Services\Billing\BillingService;
 use App\Services\Clinical\ClinicalFileService;
 use App\Services\Clinical\ConsentService;
+use App\Services\Dashboard\FollowUpResults;
 use App\Services\Inventory\InventoryService;
 use App\Services\Inventory\StarterCatalog;
 use App\Services\WhatsApp\WhatsAppOutbox;
@@ -228,6 +238,9 @@ class DemoSeeder extends Seeder
 
         $this->history($vega, $treatments->all(), $reception);
         $this->inventory($admin, $reception);
+        $this->implantCase($vega, $treatments->all(), $reception, $files, $consents, $workday(0)->setTime(16, 30));
+        $this->followUps($vega, $treatments->all(), $reception);
+        $this->incompleteVisits($vega, $treatments->all(), $reception);
 
         $this->command?->info("Demo lista. Entra a /panel con {$admin->email} / password");
     }
@@ -419,6 +432,164 @@ class DemoSeeder extends Seeder
     }
 
     /**
+     * Un paciente de implante a medio camino, el caso de todos los días en la clínica: la evaluación con su
+     * tomografía, la cirugía con el implante del inventario (lote y serie) y hoy la cita del pilar, la segunda de
+     * tres sesiones. Muestra el avance del plan, el carné del implante y el paso a paso al explicarle.
+     *
+     * @param  array<string, Treatment>  $treatments
+     */
+    private function implantCase(Doctor $doctor, array $treatments, User $reception, ClinicalFileService $files, ConsentService $consents, CarbonImmutable $todayAt): void
+    {
+        $account = Account::factory()->verified()->create(['phone' => '+51951444777']);
+        $patient = Patient::factory()->create([
+            'account_id' => $account->id,
+            'first_name' => 'Víctor Hugo',
+            'last_name' => 'Condori Apaza',
+            'birth_date' => '1968-05-14',
+            'sex' => Sex::Male,
+            'document_type' => DocumentType::Dni,
+            'document_number' => '01334567',
+        ]);
+        $patient->medicalBackground()->create(['conditions' => [], 'medications' => 'Ninguno', 'updated_by_user_id' => $doctor->user_id]);
+
+        [$first, $fixture] = $this->implantEvaluation($patient, $doctor, $treatments);
+        $surgery = $this->implantSurgery($patient, $doctor, $treatments['implante'], $fixture, $files, $consents);
+        $patient->forceFill(['first_visit_at' => $first->starts_at, 'last_visit_at' => $surgery->starts_at])->save();
+
+        foreach ([[$first, $treatments['evaluacion-o-primera-consulta'], null, 'Evaluación', 50, PaymentMethod::Yape], [$surgery, $treatments['implante'], $fixture->id, 'Implante · sesión 1 de 3', 1200, PaymentMethod::Transfer]] as [$visit, $treatment, $itemId, $description, $amount, $method]) {
+            Charge::create([
+                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_plan_item_id' => $itemId, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $description, 'amount' => $amount, 'charged_at' => $visit->starts_at, 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $patient->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => $amount, 'method' => $method, 'paid_at' => $visit->starts_at->addHours(2), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+
+        // Hoy le toca el pilar: la segunda de las tres sesiones.
+        if ($todayAt->isToday()) {
+            $this->appointment($patient, $doctor, $treatments['implante'], $todayAt, AppointmentStatus::Confirmed, BookingChannel::Reception)
+                ->update(['treatment_plan_item_id' => $fixture->id]);
+        }
+    }
+
+    /**
+     * La evaluación: le falta la 36 desde hace dos años y quiere un implante. Queda el plan aceptado.
+     *
+     * @param  array<string, Treatment>  $treatments
+     * @return array{0: Appointment, 1: TreatmentPlanItem}
+     */
+    private function implantEvaluation(Patient $patient, Doctor $doctor, array $treatments): array
+    {
+        $first = $this->appointment($patient, $doctor, $treatments['evaluacion-o-primera-consulta'], CarbonImmutable::today()->subDays(104)->setTime(10, 0), AppointmentStatus::Completed);
+        $evaluation = Consultation::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_id' => $first->id,
+            'attended_at' => $first->starts_at,
+            'chief_complaint' => 'Le falta la muela de abajo a la izquierda desde hace dos años y quiere un implante.',
+            'clinical_exam' => 'Brecha en 36 con encía sana. Caries en 17. Restauración antigua en 46 en buen estado.',
+            'procedures' => 'Evaluación completa. Se pide tomografía de la zona de 36.',
+            'next_steps' => 'Implante en 36 en tres sesiones: cirugía, pilar y corona. Resina en 17.',
+            'closed_at' => $first->starts_at->addMinutes(40),
+        ]);
+        $missingTooth = Icd10Code::where('code', 'K08.1')->value('id');
+
+        if ($missingTooth) {
+            $evaluation->diagnoses()->create(['icd10_code_id' => $missingTooth, 'tooth' => '36']);
+        }
+
+        $this->implantOdontogram($patient, $doctor, $evaluation, OdontogramType::Initial, 'ausente');
+
+        $plan = $patient->treatmentPlans()->create([
+            'doctor_id' => $doctor->id,
+            'consultation_id' => $evaluation->id,
+            'title' => 'Implante en la pieza 36',
+            'status' => TreatmentPlanStatus::Accepted,
+            'accepted_at' => $first->starts_at->addHour(),
+        ]);
+        [$fixture] = $plan->items()->createMany([
+            ['treatment_id' => $treatments['implante']->id, 'description' => 'Implante', 'tooth' => '36', 'unit_price' => 3600, 'sessions_planned' => 3, 'sessions_done' => 1, 'session_interval_days' => 60, 'status' => PlanItemStatus::InProgress, 'accepted_at' => $first->starts_at, 'sort_order' => 1],
+            ['treatment_id' => $treatments['curacion-con-resina']->id, 'description' => 'Curación con resina', 'tooth' => '17', 'surfaces' => 'O', 'unit_price' => 150, 'status' => PlanItemStatus::Pending, 'accepted_at' => $first->starts_at, 'sort_order' => 2],
+        ]);
+
+        return [$first, $fixture];
+    }
+
+    /** La cirugía: implante de 4.1 × 10 mm en 36, con su serie del inventario, su receta, su radiografía y el consentimiento. */
+    private function implantSurgery(Patient $patient, Doctor $doctor, Treatment $implant, TreatmentPlanItem $fixture, ClinicalFileService $files, ConsentService $consents): Appointment
+    {
+        $surgery = $this->appointment($patient, $doctor, $implant, CarbonImmutable::today()->subDays(90)->setTime(9, 0), AppointmentStatus::Completed, BookingChannel::Doctor);
+        // Se agendó al salir de la evaluación: el consentimiento que firmó antes de la cirugía vale para esa cita.
+        $surgery->forceFill(['treatment_plan_item_id' => $fixture->id, 'created_at' => $surgery->starts_at->subDays(14)])->save();
+        $visit = Consultation::create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'appointment_id' => $surgery->id,
+            'attended_at' => $surgery->starts_at,
+            'chief_complaint' => 'Cirugía del implante en 36.',
+            'vital_signs' => ['blood_pressure' => '120/80', 'heart_rate' => 72],
+            'procedures' => 'Anestesia local. Colocación de implante de 4.1 × 10 mm en 36 con buena estabilidad. Tapa de cicatrización y sutura.',
+            // Lo que sale en su carné de implantes, con la serie que se descuenta abajo.
+            'procedure_details' => ['tooth' => '36', 'brand' => 'Straumann BLT', 'lot' => 'ST-2291', 'diameter' => 4.1, 'length' => 10, 'torque' => 35],
+            // La lista de la cirugía: la tomografía revisada y el antibiótico de antes, tomado.
+            'surgery_checklist' => ['tomography' => 'reviewed', 'premedication' => 'taken'],
+            'indications' => 'Frío las primeras horas, dieta blanda por 3 días, no fumar y no tocar la zona con la lengua.',
+            'next_steps' => 'Control a los 7 días para retirar puntos. Pilar en 6 semanas.',
+            'closed_at' => $surgery->starts_at->addMinutes(80),
+        ]);
+        $visit->planItems()->attach($fixture->id);
+        $missingTooth = Icd10Code::where('code', 'K08.1')->value('id');
+
+        if ($missingTooth) {
+            $visit->diagnoses()->create(['icd10_code_id' => $missingTooth, 'tooth' => '36']);
+        }
+
+        $this->implantOdontogram($patient, $doctor, $visit, OdontogramType::Evolution, 'implante');
+
+        $serial = SupplyBatch::query()->where('serial', 'ST-48214')->first();
+
+        if ($serial) {
+            app(InventoryService::class)->take($serial->supply, 1, StockMovementType::Use, $doctor->user, ['patient_id' => $patient->id, 'consultation_id' => $visit->id, 'appointment_id' => $surgery->id], $serial);
+            StockMovement::query()->where('consultation_id', $visit->id)->update(['created_at' => $surgery->ends_at, 'updated_at' => $surgery->ends_at]);
+        }
+
+        $visit->prescriptions()->create([
+            'patient_id' => $patient->id,
+            'doctor_id' => $doctor->id,
+            'issued_at' => $visit->closed_at,
+            'indications' => $visit->indications,
+        ])->items()->createMany([
+            ['medication' => 'Amoxicilina 500 mg', 'instructions' => '1 cápsula cada 8 horas por 7 días', 'sort_order' => 1],
+            ['medication' => 'Ibuprofeno 400 mg', 'instructions' => '1 tableta cada 8 horas por 3 días, después de comer', 'sort_order' => 2],
+        ]);
+        $files->store($patient, $this->demoImage('periapical-36.jpg'), ClinicalFileType::Xray, $doctor->user, $visit, 'Control del implante en 36', $surgery->starts_at->addMinutes(70));
+        $consents->sign($patient, $consents->templateFor($implant), $implant, $consents->defaultSigner($patient), $this->demoSignature(), $doctor->user)
+            ->forceFill(['signed_at' => $surgery->starts_at->subMinutes(15)])
+            ->save();
+
+        return $surgery;
+    }
+
+    /** El odontograma del paciente de implante: en la 36, la pieza ausente (evaluación) o ya el implante (cirugía). */
+    private function implantOdontogram(Patient $patient, Doctor $doctor, Consultation $consultation, OdontogramType $type, string $tooth36): void
+    {
+        $conditions = OdontogramCondition::all()->keyBy('code');
+
+        $patient->odontograms()->create([
+            'consultation_id' => $consultation->id,
+            'doctor_id' => $doctor->id,
+            'type' => $type,
+            'dentition' => Dentition::Permanent,
+        ])->entries()->createMany([
+            ['tooth' => 36, 'odontogram_condition_id' => $conditions[$tooth36]->id, 'state' => ToothState::Good, 'abbreviation' => $tooth36 === 'implante' ? 'IMP' : null],
+            ['tooth' => 17, 'surface' => 'O', 'odontogram_condition_id' => $conditions['caries']->id, 'state' => ToothState::Bad, 'abbreviation' => 'CE'],
+            ['tooth' => 46, 'surface' => 'O', 'odontogram_condition_id' => $conditions['restauracion']->id, 'state' => ToothState::Good, 'abbreviation' => 'AM'],
+        ]);
+    }
+
+    /**
      * @template T
      *
      * @param  list<array{0: T, 1: int}>  $options  [valor, peso]
@@ -503,6 +674,7 @@ class DemoSeeder extends Seeder
         BookingChannel $via = BookingChannel::Web,
     ): Appointment {
         $minutes = $doctor->durationFor($treatment);
+        [$arrivedAt, $passedAt] = $this->visitTimes($patient, $startsAt);
 
         return Appointment::create([
             'patient_id' => $patient->id,
@@ -516,10 +688,176 @@ class DemoSeeder extends Seeder
             'is_new_patient' => $treatment->is_evaluation,
             'confirmed_at' => $status === AppointmentStatus::Pending ? null : $startsAt->subDay(),
             'confirmed_via' => $status === AppointmentStatus::Pending ? null : ConfirmationChannel::PatientLink,
-            'checked_in_at' => in_array($status, [AppointmentStatus::CheckedIn, AppointmentStatus::Completed], true) ? $startsAt->subMinutes(5) : null,
-            'started_at' => $status === AppointmentStatus::Completed ? $startsAt : null,
-            'finished_at' => $status === AppointmentStatus::Completed ? $startsAt->addMinutes($minutes + 5) : null,
+            'checked_in_at' => match ($status) {
+                AppointmentStatus::CheckedIn => $startsAt->subMinutes(5),
+                AppointmentStatus::Completed => $arrivedAt,
+                default => null,
+            },
+            'started_at' => $status === AppointmentStatus::Completed ? $passedAt : null,
+            'finished_at' => $status === AppointmentStatus::Completed ? $passedAt->addMinutes($minutes + 5) : null,
         ]);
+    }
+
+    /**
+     * Cuándo llegó y cuándo pasó a consulta, como en un consultorio de verdad (para el reporte de espera): casi todos
+     * llegan unos minutos antes y algunos tarde, el doctor se va atrasando a medida que avanza el turno y, de vez en
+     * cuando, recepción no marcó la llegada (entonces queda a la hora en que pasó). Sale siempre igual para la misma
+     * cita, sin tocar el azar fijo de la historia.
+     *
+     * @return array{CarbonImmutable, CarbonImmutable}
+     */
+    private function visitTimes(Patient $patient, CarbonImmutable $startsAt): array
+    {
+        $roll = crc32($patient->id.'|'.$startsAt->toDateTimeString());
+        // De 20 minutos antes a 5 después.
+        $arrivedAt = $startsAt->addSeconds($roll % 1500 - 1200);
+        // Hasta 10 minutos, más 4 por cada hora que lleva el turno (la mañana desde las 9, la tarde desde las 15).
+        $hoursIntoShift = max(0, $startsAt->hour - ($startsAt->hour >= 15 ? 15 : 9));
+        $passedAt = $arrivedAt->max($startsAt)->addSeconds(intdiv($roll, 1500) % 600 + $hoursIntoShift * 240);
+
+        return [$roll % 12 === 0 ? $passedAt : $arrivedAt, $passedAt];
+    }
+
+    /**
+     * El seguimiento de estos días, para "Por hacer hoy" y Dinero en espera. De los que faltaron, uno dijo que agendaba
+     * y ya vino (lo recuperado), otro pidió que le escriban más adelante, otro no contestó y a otro se le escribió por
+     * WhatsApp. Además, un presupuesto de implante sin respuesta y uno de blanqueamiento que no le interesó por el precio.
+     *
+     * @param  array<string, Treatment>  $treatments
+     */
+    private function followUps(Doctor $doctor, array $treatments, User $reception): void
+    {
+        $today = CarbonImmutable::today();
+        // Días de este mes, para que salgan en el reporte del mes.
+        $daysAgo = fn (int $days) => $today->subDays($days)->max($today->startOfMonth());
+        $missed = Patient::query()->missedAndNotRebooked()->with('account')->latest('id')->limit(4)->get();
+        $contact = fn (Patient $patient, FollowUpResult $result, CarbonImmutable $at, int $quietDays, ?string $note = null) => FollowUpContact::create([
+            'patient_id' => $patient->id, 'topic' => FollowUpTopic::Missed, 'doctor_id' => $doctor->id, 'result' => $result, 'note' => $note,
+            'next_contact_on' => $at->startOfDay()->addDays($quietDays), 'contacted_at' => $at, 'created_by_user_id' => $reception->id,
+        ]);
+
+        if ($cameBack = $missed->get(0)) {
+            $treatment = $cameBack->appointments()->missedAndNotRebooked()->with('treatment')->latest('starts_at')->firstOrFail()->treatment;
+            $contact($cameBack, FollowUpResult::Booked, $daysAgo(3)->setTime(10, 15), 14);
+            $visitDay = $today->subDay()->isSunday() ? $today->subDays(2) : $today->subDay();
+            $visit = $this->appointment($cameBack, $doctor, $treatment, $this->freeSlot($doctor, $treatment, $visitDay->max($daysAgo(3))), AppointmentStatus::Completed, BookingChannel::Reception);
+            $visit->forceFill(['created_at' => $daysAgo(3)->setTime(10, 20)])->save();
+            $cameBack->forceFill(['last_visit_at' => $visit->starts_at])->save();
+            Charge::create([
+                'patient_id' => $cameBack->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $treatment->name, 'amount' => (float) $treatment->price_from, 'charged_at' => $visit->starts_at->addMinutes(40), 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $cameBack->id, 'appointment_id' => $visit->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => (float) $treatment->price_from, 'method' => PaymentMethod::Yape, 'paid_at' => $visit->starts_at->addMinutes(50), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+
+        if ($later = $missed->get(1)) {
+            $contact($later, FollowUpResult::Later, $daysAgo(2)->setTime(11, 40), 15, 'Pidió que le escribamos después de la quincena');
+        }
+
+        if ($noAnswer = $missed->get(2)) {
+            $contact($noAnswer, FollowUpResult::NoAnswer, $daysAgo(1)->setTime(17, 30), 3);
+        }
+
+        if ($written = $missed->get(3)) {
+            WhatsappMessage::create([
+                'account_id' => $written->account_id, 'patient_id' => $written->id, 'template_key' => MessageTemplateKey::MissedVisit,
+                'phone' => $written->account?->phone ?? '+51900000000', 'status' => MessageStatus::Sent, 'sent_at' => $daysAgo(1)->setTime(12, 5), 'sent_by_user_id' => $reception->id,
+            ]);
+        }
+
+        // Dos presupuestos: el del implante sigue sin respuesta; el del blanqueamiento no le interesó por el precio.
+        [$waiting, $declined] = Patient::query()->whereNotNull('last_visit_at')->whereDoesntHave('treatmentPlans')->whereNotIn('id', $missed->modelKeys())->orderBy('id')->limit(2)->get()->all();
+
+        foreach ([[$waiting, 'implante', 9], [$declined, 'blanqueamiento', 12]] as [$patient, $slug, $days]) {
+            $plan = TreatmentPlan::create(['patient_id' => $patient->id, 'doctor_id' => $doctor->id, 'title' => $treatments[$slug]->name, 'status' => TreatmentPlanStatus::Proposed, 'proposed_at' => $today->subDays($days)->setTime(12, 0)]);
+            $plan->items()->create(['treatment_id' => $treatments[$slug]->id, 'description' => $treatments[$slug]->name, 'unit_price' => (float) $treatments[$slug]->price_from]);
+        }
+
+        app(FollowUpResults::class)->record($declined, FollowUpTopic::Proposed, ['result' => FollowUpResult::Declined, 'reason' => FollowUpReason::Price, 'note' => 'Prefiere esperar al próximo año'], $reception);
+    }
+
+    /**
+     * Tres atenciones con la historia incompleta, para Atenciones › Incompletas y la tarjeta de Hoy: dos del último
+     * día de atención, que todavía se pueden reabrir (a la extracción le faltan las indicaciones; a la evaluación,
+     * el diagnóstico), y una de la semana pasada sin nota de evolución, que ya no.
+     *
+     * @param  array<string, Treatment>  $treatments
+     */
+    private function incompleteVisits(Doctor $doctor, array $treatments, User $reception): void
+    {
+        $today = CarbonImmutable::today();
+        $lastWorkday = $today->subDay()->isSunday() ? $today->subDays(2) : $today->subDay();
+        $lastWeek = $today->subDays(6)->isSunday() ? $today->subDays(7) : $today->subDays(6);
+        $code = fn (string $code) => Icd10Code::where('code', $code)->value('id');
+
+        $visits = [
+            ['Jorge Luis', 'Salazar Ríos', 'extraccion-simple', $lastWorkday, [
+                'chief_complaint' => 'Le quedó un resto de muela arriba a la derecha y le molesta al masticar.',
+                'clinical_exam' => 'Resto radicular de 16 con movilidad. Encía sin inflamación.',
+                'procedures' => 'Anestesia infiltrativa con lidocaína 2 %. Extracción del resto radicular sin complicaciones. Hemostasia con gasa.',
+                'procedure_details' => ['tooth' => '16', 'anesthetic' => 'Lidocaína 2 %', 'cartridges' => 1, 'complications' => 'Ninguna'],
+            ], ['K08.3', '16']],
+            ['Milagros', 'Huanca Flores', 'evaluacion-o-primera-consulta', $lastWorkday, [
+                'chief_complaint' => 'Quiere saber por qué le sangran las encías al cepillarse.',
+                'clinical_exam' => 'Encías inflamadas en el sector anterior inferior, con sarro abundante. Sin caries visibles.',
+                'next_steps' => 'Limpieza con destartraje y control en un mes.',
+            ], null],
+            ['Ricardo', 'Torres Cáceres', 'curacion-con-resina', $lastWeek, [
+                'chief_complaint' => 'Sensibilidad al frío en una muela de abajo.',
+                'clinical_exam' => 'Caries de esmalte y dentina en la cara oclusal de 46.',
+            ], ['K02.1', '46']],
+        ];
+
+        foreach ($visits as [$firstName, $lastName, $slug, $day, $written, $diagnosis]) {
+            $treatment = $treatments[$slug];
+            $patient = Patient::factory()->create(['first_name' => $firstName, 'last_name' => $lastName]);
+            $appointment = $this->appointment($patient, $doctor, $treatment, $this->freeSlot($doctor, $treatment, $day, latestFirst: true), AppointmentStatus::Completed, BookingChannel::Reception);
+            $patient->forceFill(['first_visit_at' => $appointment->starts_at, 'last_visit_at' => $appointment->starts_at])->save();
+            $consultation = Consultation::create([
+                'patient_id' => $patient->id,
+                'doctor_id' => $doctor->id,
+                'appointment_id' => $appointment->id,
+                'attended_at' => $appointment->starts_at,
+                ...$written,
+                'closed_at' => $appointment->starts_at->addMinutes(40),
+            ]);
+            $consultation->treatments()->attach($treatment->id);
+
+            if ($diagnosis) {
+                $consultation->diagnoses()->create(['icd10_code_id' => $code($diagnosis[0]), 'tooth' => $diagnosis[1]]);
+            }
+
+            $price = (float) $treatment->price_from;
+            Charge::create([
+                'patient_id' => $patient->id, 'appointment_id' => $appointment->id, 'consultation_id' => $consultation->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'description' => $treatment->name, 'amount' => $price, 'charged_at' => $consultation->closed_at, 'created_by_user_id' => $reception->id,
+            ]);
+            Payment::create([
+                'patient_id' => $patient->id, 'appointment_id' => $appointment->id, 'treatment_id' => $treatment->id, 'doctor_id' => $doctor->id,
+                'amount' => $price, 'method' => PaymentMethod::Yape, 'paid_at' => $consultation->closed_at->addMinutes(10), 'received_by_user_id' => $reception->id,
+            ]);
+        }
+    }
+
+    /** La primera hora libre del doctor ese día para el tratamiento (o la última, con latestFirst): la demo no cruza citas. */
+    private function freeSlot(Doctor $doctor, Treatment $treatment, CarbonImmutable $day, bool $latestFirst = false): CarbonImmutable
+    {
+        $hours = [9, 10, 11, 12, 15, 16, 17, 18];
+
+        foreach ($latestFirst ? array_reverse($hours) : $hours as $hour) {
+            foreach ([0, 30] as $minute) {
+                $at = $day->setTime($hour, $minute);
+
+                if (! Appointment::query()->whereBelongsTo($doctor)->where('starts_at', '<', $at->addMinutes($doctor->durationFor($treatment)))->where('ends_at', '>', $at)->exists()) {
+                    return $at;
+                }
+            }
+        }
+
+        return $day->setTime(19, 0);
     }
 
     private function nextWorkday(CarbonImmutable $date): CarbonImmutable

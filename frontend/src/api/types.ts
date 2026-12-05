@@ -519,8 +519,39 @@ export interface HealthData {
   notes_hint: string;
 }
 
+/** El presupuesto que abre su enlace de WhatsApp, como lo lee el paciente: desde aquí no se acepta ni se firma. */
+export interface PlanOffer {
+  /** El paciente del presupuesto (el celular puede ser de quien lo trae). */
+  who: string;
+  doctor: string | null;
+  date: string;
+  /** "open": vale hasta tal día; "expired": su precio venció; "accepted": ya lo aceptó o empezó; "closed": se cerró. */
+  state: 'open' | 'expired' | 'accepted' | 'closed';
+  state_text: string;
+  /** Sus opciones mientras elige; si ya eligió, la que eligió; sin opciones, una sola. */
+  options: PlanOption[];
+}
+
+export interface PlanOption {
+  name: string;
+  total: string;
+  /** "4 a 6 meses · 3 sesiones". */
+  facts: string;
+  lines: { label: string; price: string; includes: string[] }[];
+  /** Si ya la firmó, la forma que eligió; si no, las que puede elegir al firmar. */
+  payment: string[];
+  signed: boolean;
+}
+
 export type LinkData =
-  { kind: 'expired' } | { kind: 'access' } | { kind: 'appointment'; title: string; appointment: AppointmentCard };
+  | { kind: 'expired' }
+  | { kind: 'access' }
+  | { kind: 'plan'; title: string; plan: PlanOffer }
+  | { kind: 'appointment'; title: string; appointment: AppointmentCard };
+
+/** La encuesta de una pregunta del enlace de WhatsApp: "closed" si ya no sirve. */
+export type SurveyData =
+  { kind: 'closed' } | { kind: 'survey'; visit: string; score: number | null; comment: string | null };
 
 export interface ChangeData extends SlotPicker {
   appointment: { what: string; now: string; doctor: string };

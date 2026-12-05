@@ -8,6 +8,7 @@ use Filament\Support\Contracts\HasLabel;
 enum ClinicalFileType: string implements HasLabel
 {
     case Xray = 'xray';
+    case Tomography = 'tomography';
     case Photo = 'photo';
     case Consent = 'consent';
     case Document = 'document';
@@ -17,6 +18,7 @@ enum ClinicalFileType: string implements HasLabel
     {
         return match ($this) {
             self::Xray => 'Radiografía',
+            self::Tomography => 'Tomografía',
             self::Photo => 'Foto clínica',
             self::Consent => 'Consentimiento',
             self::Document => 'Documento',

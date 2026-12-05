@@ -82,9 +82,15 @@
                 <p class="cb-meta">{{ $meta }}</p>
             @endif
             @if ($patient)
+                {{-- Las alertas abren sus antecedentes para corregirlos sin salir de la atención (si cambió un medicamento). --}}
                 <div class="cb-flags">
                     @foreach ($alerts as $alert)
-                        <span @class(['cb-flag', 'is-danger' => $alert['severe'], 'is-caution' => ! $alert['severe']])>{{ $alert['severe'] ? '⚠ ' : '' }}{{ $alert['text'] }}</span>
+                        @php($flag = ['cb-flag', 'is-danger' => $alert['severe'], 'is-caution' => ! $alert['severe']])
+                        @if ($canEditBackground)
+                            <button type="button" wire:click="mountAction('editBackground')" title="Ver o corregir sus antecedentes" @class($flag)>{{ $alert['severe'] ? '⚠ ' : '' }}{{ $alert['text'] }}</button>
+                        @else
+                            <span @class($flag)>{{ $alert['severe'] ? '⚠ ' : '' }}{{ $alert['text'] }}</span>
+                        @endif
                     @endforeach
                     @if (! $hasBackground)
                         <span class="cb-flag is-warning cb-flag-ask">
@@ -95,6 +101,8 @@
                                 <button type="button" wire:click="mountAction('nothingRelevant')" title="No tiene alergias ni enfermedades y no toma medicamentos">Nada relevante</button>
                             @endcan
                         </span>
+                    @elseif ($alerts === [] && $canEditBackground)
+                        <button type="button" wire:click="mountAction('editBackground')" title="Ver o corregir sus antecedentes" class="cb-flag is-ok">Sin alergias ni enfermedades</button>
                     @elseif ($alerts === [])
                         <span class="cb-flag is-ok">Sin alergias ni enfermedades</span>
                     @endif
@@ -112,6 +120,7 @@
                 <x-filament::button size="xs" color="gray" icon="heroicon-o-document-duplicate" tooltip="Usar plantilla" aria-label="Usar plantilla" wire:click="mountAction('template')"><span class="cb-tool-label">Plantilla</span></x-filament::button>
                 @if ($historyUrl)
                     <x-filament::button size="xs" color="gray" icon="heroicon-o-folder-open" tooltip="Historia clínica (se abre en otra pestaña)" tag="a" :href="$historyUrl" aria-label="Historia clínica" target="_blank"><span class="cb-tool-label">Historia</span></x-filament::button>
+                    <x-filament::button size="xs" color="gray" icon="heroicon-o-magnifying-glass" tooltip="Buscar en su historia: una pieza, un medicamento, un tratamiento" aria-label="Buscar en su historia" wire:click="mountAction('historySearch')"><span class="cb-tool-label">Buscar</span></x-filament::button>
                 @endif
                 @if ($presentUrl)
                     <x-filament::button size="xs" color="gray" icon="heroicon-o-tv" tooltip="Mostrar al paciente: su odontograma, fotos y plan, sin notas internas (se abre en otra pestaña)" tag="a" :href="$presentUrl" aria-label="Mostrar al paciente" target="_blank"><span class="cb-tool-label">Mostrar</span></x-filament::button>
@@ -126,9 +135,14 @@
                 <x-filament::dropdown.list>
                     <x-filament::dropdown.list.item icon="heroicon-o-arrow-down-tray" wire:click="save">Guardar ahora</x-filament::dropdown.list.item>
                     <x-filament::dropdown.list.item icon="heroicon-o-document-duplicate" wire:click="mountAction('template')">Usar plantilla</x-filament::dropdown.list.item>
+                    @if ($canEditBackground)
+                        <x-filament::dropdown.list.item icon="heroicon-o-heart" wire:click="mountAction('editBackground')">Antecedentes médicos</x-filament::dropdown.list.item>
+                    @endif
                     <x-filament::dropdown.list.item icon="heroicon-o-pencil" wire:click="mountAction('signConsent')">Firmar consentimiento</x-filament::dropdown.list.item>
+                    <x-filament::dropdown.list.item icon="heroicon-o-document-text" wire:click="mountAction('patientDocument')">Documento para el paciente</x-filament::dropdown.list.item>
                     @if ($historyUrl)
                         <x-filament::dropdown.list.item icon="heroicon-o-folder-open" tag="a" :href="$historyUrl" target="_blank">Historia clínica</x-filament::dropdown.list.item>
+                        <x-filament::dropdown.list.item icon="heroicon-o-magnifying-glass" wire:click="mountAction('historySearch')">Buscar en su historia</x-filament::dropdown.list.item>
                     @endif
                     @if ($presentUrl)
                         <x-filament::dropdown.list.item icon="heroicon-o-tv" tag="a" :href="$presentUrl" target="_blank">Mostrar al paciente</x-filament::dropdown.list.item>

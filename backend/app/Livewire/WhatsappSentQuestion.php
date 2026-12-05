@@ -3,14 +3,11 @@
 namespace App\Livewire;
 
 use App\Enums\MessageStatus;
-use App\Enums\MessageTemplateKey;
 use App\Filament\Actions\SendWhatsAppAction;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Support\WhatsAppQueue;
-use App\Models\Patient;
 use App\Models\WhatsappMessage;
 use App\Services\WhatsApp\WhatsAppOutbox;
-use App\Support\Phone;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -337,18 +334,12 @@ class WhatsappSentQuestion extends Component implements HasActions, HasSchemas
 
     private function recipient(WhatsappMessage $message): string
     {
-        /** @var Patient|null $patient */
-        $patient = $message->patient;
-
-        return $patient->full_name ?? Phone::display($message->phone);
+        return app(WhatsAppOutbox::class)->recipient($message);
     }
 
-    /** El nombre del aviso: "Recordatorio de la cita". */
+    /** El nombre del aviso: "Recordatorio de la cita", o "Recordatorio de la familia" si lleva las citas de varios. */
     private static function templateLabel(WhatsappMessage $message): string
     {
-        /** @var MessageTemplateKey $template */
-        $template = $message->template_key;
-
-        return $template->getLabel();
+        return app(WhatsAppOutbox::class)->label($message);
     }
 }

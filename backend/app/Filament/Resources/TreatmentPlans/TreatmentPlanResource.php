@@ -12,6 +12,7 @@ use App\Filament\Resources\TreatmentPlans\Pages\ViewTreatmentPlan;
 use App\Filament\Resources\TreatmentPlans\Schemas\TreatmentPlanInfolist;
 use App\Filament\Resources\TreatmentPlans\Tables\TreatmentPlansTable;
 use App\Models\Appointment;
+use App\Models\MagicLink;
 use App\Models\Patient;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
@@ -123,29 +124,37 @@ class TreatmentPlanResource extends Resource
     }
 
     /**
-     * Trae el total (sin lo cancelado), la próxima cita del paciente y el último WhatsApp sobre su plan,
-     * calculados en la base para poder ordenar y sumar.
+     * Trae el total (sin lo cancelado), la próxima cita del paciente, el último WhatsApp sobre su plan y el último
+     * enlace del presupuesto, calculados en la base para poder ordenar y sumar.
      */
     private static function withFollowUp(Builder $query): Builder
     {
         return $query
-            ->with(['patient.account', 'doctor', 'items.package', 'includedIn.patient'])
+            ->with(['patient.account', 'doctor', 'items.package', 'includedIn.patient', 'options'])
             ->whereHas('patient')
             ->addSelect([
                 'total_amount' => TreatmentPlanItem::query()
                     ->selectRaw('coalesce(sum(quantity * unit_price - discount), 0)')
                     ->whereColumn('treatment_plan_id', 'treatment_plans.id')
                     ->where('status', '!=', PlanItemStatus::Cancelled),
+                // La que todavía viene: la de hoy que ya se atendió (o en la que está ahora) no es la próxima.
                 'next_appointment_at' => Appointment::query()
                     ->selectRaw('min(starts_at)')
                     ->whereColumn('patient_id', 'treatment_plans.patient_id')
                     ->where('starts_at', '>=', today())
-                    ->whereIn('status', AppointmentStatus::occupying()),
+                    ->whereIn('status', AppointmentStatus::changeable()),
                 'last_contacted_at' => WhatsappMessage::query()
                     ->selectRaw('max(sent_at)')
                     ->whereColumn('patient_id', 'treatment_plans.patient_id')
                     ->where('status', MessageStatus::Sent)
                     ->whereIn('template_key', self::CONTACT_TEMPLATES),
+                // Cuándo salió el último enlace de este presupuesto (o de otra de sus opciones): si no lo abrió, se dice.
+                'plan_link_sent_at' => MagicLink::query()
+                    ->selectRaw('max(magic_links.created_at)')
+                    ->join('treatment_plans as linked_plans', 'linked_plans.id', '=', 'magic_links.treatment_plan_id')
+                    ->where(fn (Builder $same) => $same
+                        ->whereColumn('linked_plans.id', 'treatment_plans.id')
+                        ->orWhereColumn('linked_plans.option_group', 'treatment_plans.option_group')),
             ]);
     }
 

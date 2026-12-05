@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Patients\Pages;
 
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Patients\PatientResource;
+use App\Models\Patient;
 use App\Services\Patients\PatientRegistrar;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
@@ -61,6 +62,15 @@ class CreatePatient extends CreateRecord
         } finally {
             $this->bookAfterCreating = false;
         }
+    }
+
+    /** A quién se registró, no un "Creado" a secas; si sigue a la cita nueva, lo que falta ahí. */
+    protected function getCreatedNotificationTitle(): ?string
+    {
+        /** @var Patient $patient */
+        $patient = $this->getRecord();
+
+        return 'Se registró a '.$patient->full_name.($this->bookAfterCreating ? ': ahora elige su horario' : '');
     }
 
     protected function getRedirectUrl(): string

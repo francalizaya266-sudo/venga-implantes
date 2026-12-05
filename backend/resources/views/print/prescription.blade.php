@@ -6,7 +6,7 @@
         li strong { display: block; font-size: 1rem; }
         .indications { margin-top: 18px; }
         .indications p { margin: 0; white-space: pre-line; }
-        .indications h2 { font-size: .8rem; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+        .indications h2 { font-size: .8rem; font-weight: 600; color: var(--muted); margin: 0 0 4px; }
         .diagnosis { margin: 0 0 14px; }
         .diagnosis span { font-size: .75rem; color: var(--muted); display: block; }
         .slogan { margin-top: 18px; padding-top: 8px; border-top: 2px solid var(--brand); text-align: center; font-style: italic; color: var(--brand); }

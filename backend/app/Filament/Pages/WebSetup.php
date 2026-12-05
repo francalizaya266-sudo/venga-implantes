@@ -2,8 +2,10 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\AppointmentOrigin;
 use App\Filament\Forms\WebPhotoUpload;
 use App\Filament\Pages\Concerns\EditsSettings;
+use App\Filament\Support\CopyLink;
 use App\Services\Web\ClinicInfo;
 use App\Services\Web\OpeningHours;
 use App\Services\Web\PublicImages;
@@ -13,15 +15,18 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 
 /**
- * Lo que la página web dice del consultorio: el inicio, el logo, las estrellas de Google y los enlaces.
- * Va en el grupo Página web, junto a campañas, casos y opiniones: la web se edita desde un solo lugar.
+ * Lo que la página web dice del consultorio: el inicio, el logo, las estrellas de Google, el botón para reservar desde
+ * Google y los enlaces. Va en el grupo Página web, junto a campañas, casos y opiniones: la web se edita desde un solo lugar.
  *
  * @property-read Schema $form
  */
@@ -29,7 +34,10 @@ class WebSetup extends Page
 {
     use EditsSettings;
 
-    protected static ?string $title = 'Puesta a punto';
+    /** Hay dos puestas a punto (la del consultorio y esta): el título dice cuál es; en el menú, su grupo ya lo dice. */
+    protected static ?string $title = 'Puesta a punto de la web';
+
+    protected static ?string $navigationLabel = 'Puesta a punto';
 
     protected static ?string $slug = 'pagina-web';
 
@@ -73,6 +81,7 @@ class WebSetup extends Page
             'web.logo' => 'string',
             'clinic.maps_url' => 'string',
             'clinic.reviews_url' => 'string',
+            SetupChecklist::GOOGLE_BOOKING => 'bool',
             'clinic.google_rating' => 'rating',
             'clinic.google_reviews_count' => 'optional_int',
             'clinic.instagram' => 'string',
@@ -85,6 +94,15 @@ class WebSetup extends Page
     protected function savedMessage(): string
     {
         return 'Página web guardada';
+    }
+
+    /**
+     * El enlace que va en el botón «Reserva» del perfil de Google: la reserva de la web, marcada para que esas citas
+     * salgan como llegadas por Google en Reportes y a ese paciente no se le pregunte cómo nos encontró.
+     */
+    public static function googleBookingLink(): string
+    {
+        return route('site.booking', ['origen' => AppointmentOrigin::Google->value]);
     }
 
     /** El horario que la web ya muestra, en una línea, para que la nota solo agregue lo que falta. */
@@ -181,6 +199,51 @@ class WebSetup extends Page
                             ->integer()
                             ->minValue(1)
                             ->suffix('opiniones'),
+                    ]),
+                // El botón se pone en Google y no por sistema (Google no deja hacerlo así): aquí va el enlace listo
+                // para copiar, los pasos y la marca de que ya está, para que salga de la lista de lo que falta.
+                Section::make('Reservar desde Google')
+                    ->id('reservar-desde-google')
+                    ->description('Quien busca el consultorio en Google o en Google Maps ve el botón «Reservar» y llega directo a la reserva de la web. Se pone una sola vez, en el perfil del consultorio en Google.')
+                    ->schema([
+                        TextEntry::make('google_booking_link')
+                            ->label('El enlace para el botón')
+                            ->state(fn () => self::googleBookingLink())
+                            ->copyable()
+                            ->copyMessage('Enlace copiado')
+                            ->helperText('Las citas que lleguen por ese botón salen como «Google» en Reportes, en «Origen de las citas».'),
+                        TextEntry::make('google_booking_only_here')
+                            ->label('Solo funciona en esta computadora')
+                            ->hiddenLabel()
+                            ->state('Este enlace es de esta computadora y Google no puede abrirlo. Abre el panel con su dirección de internet y copia el enlace de ahí.')
+                            ->color('warning')
+                            ->visible(fn () => CopyLink::isOnlyOnThisComputer(self::googleBookingLink())),
+                        TextEntry::make('google_booking_steps')
+                            ->label('Cómo ponerlo')
+                            ->state([
+                                'Entra a business.google.com con la cuenta de Google que administra el perfil del consultorio.',
+                                'Toca «Reserva». Si lo haces desde Google Maps, toca «Editar perfil» y después «Reserva».',
+                                'Toca «Agregar vínculo», pega el enlace y toca «Guardar».',
+                                'Si ya había otro enlace para reservar, toca «Establecer vínculo preferido» y elige este.',
+                            ])
+                            ->listWithLineBreaks()
+                            ->bulleted()
+                            ->extraAttributes(['class' => 'is-steps']),
+                        Actions::make([
+                            Action::make('copyGoogleBookingLink')
+                                ->label('Copiar el enlace')
+                                ->icon(Heroicon::OutlinedClipboardDocument)
+                                ->alpineClickHandler(fn () => CopyLink::js(self::googleBookingLink())),
+                            Action::make('openGoogleBusiness')
+                                ->label('Abrir mi perfil de Google')
+                                ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
+                                ->color('gray')
+                                ->url('https://business.google.com/')
+                                ->openUrlInNewTab(),
+                        ])->key('googleBookingActions'),
+                        Toggle::make(SetupChecklist::GOOGLE_BOOKING)
+                            ->label('Ya lo puse en Google')
+                            ->helperText('El sistema no puede ver tu perfil de Google: márcalo tú y deja de salir en la lista de lo que falta.'),
                     ]),
                 Section::make('Cómo llegar y redes')
                     ->id('como-llegar')

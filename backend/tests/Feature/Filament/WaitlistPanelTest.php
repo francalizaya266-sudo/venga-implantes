@@ -443,7 +443,7 @@ class WaitlistPanelTest extends TestCase
             ->assertSchemaStateSet(['date' => '2026-11-02', 'slot' => '09:00'])
             // Solo los días de su plazo (hasta el jueves), cada uno con cuántos horarios le sirven, y hasta cuándo se
             // aparta (la de las 9:00 es en una hora: hasta media hora antes, para que alcance a llegar).
-            ->assertMountedActionModalSee(['Hoy', 'Mañana', 'Sin lugar', 'Mié 4', 'Jue 5', '30 libres', 'Al abrir WhatsApp queda apartado para Rosa hasta las 08:30 mientras responde'])
+            ->assertMountedActionModalSee(['Hoy', 'Mañana', 'No atiende', 'Mié 4', 'Jue 5', '30 libres', 'Al abrir WhatsApp queda apartado para Rosa hasta las 08:30 mientras responde'])
             ->assertMountedActionModalDontSee('Vie 6')
             // El martes el doctor no atiende: se dice cuál es el siguiente y se llega con un toque.
             ->setTableActionData(['date' => '2026-11-03'])
@@ -486,7 +486,7 @@ class WaitlistPanelTest extends TestCase
         $this->actingAs(User::factory()->reception()->create());
 
         $list = Livewire::test(ManageWaitlistEntries::class)
-            ->assertSee(['Buscar paciente, DNI o celular', 'Filtros', 'Acciones', 'Quien se anotó primero'])
+            ->assertSee(['Buscar paciente, DNI o celular', 'Filtros', 'Acciones', 'Orden de llegada'])
             ->assertSeeHtml(['<span class="waitlist-alert">Vence mañana</span>', '<span class="waitlist-alert">Vence hoy</span>'])
             ->assertTableColumnFormattedStateSet('status', 'En espera', $dueTomorrow)
             ->assertTableColumnFormattedStateSet('status', 'Avisado', $holding)

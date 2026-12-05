@@ -385,10 +385,11 @@ class PatientInsights
         }
 
         $sessions = max(1, (int) $item->sessions_planned);
+        $session = $this->plans->sessionToBook($item) ?? min($item->sessions_done + 1, $sessions);
 
         return [
             'item' => $item,
-            'label' => $item->label(withTooth: $withTooth).($sessions > 1 ? ' · sesión '.min($item->sessions_done + 1, $sessions).' de '.$sessions : ''),
+            'label' => $item->label(withTooth: $withTooth).($sessions > 1 ? ' · sesión '.$session.' de '.$sessions : ''),
             'on' => $on,
             'why' => self::after($days).($usual ? ' · '.mb_strtolower(mb_substr($usual['label'], 0, 1)).mb_substr($usual['label'], 1) : ''),
         ];

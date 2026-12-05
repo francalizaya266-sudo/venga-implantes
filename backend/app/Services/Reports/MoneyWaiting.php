@@ -25,7 +25,8 @@ final class MoneyWaiting
     ) {}
 
     /**
-     * Presupuestos presentados que siguen sin respuesta, el de más plata primero.
+     * Presupuestos presentados que siguen sin respuesta, el de más plata primero. Uno con opciones cuenta una vez,
+     * con la primera: el paciente va a elegir una sola.
      *
      * @return Collection<int, array{plan: TreatmentPlan, total: float, waiting_days: int, expired: bool}>
      */
@@ -34,6 +35,7 @@ final class MoneyWaiting
         return TreatmentPlan::query()
             ->where('status', TreatmentPlanStatus::Proposed)
             ->whereNull('included_in_plan_id')
+            ->firstOfItsOptions()
             ->whereHas('patient')
             ->when($this->doctorId, fn (Builder $plans, int $id) => $plans->where('doctor_id', $id))
             ->with(['patient', 'doctor', 'items'])
@@ -90,7 +92,8 @@ final class MoneyWaiting
 
     /**
      * De los presupuestos presentados en el período, cuántos se aceptaron (hasta hoy) y por cuánto. Uno que se
-     * firmó en el momento, sin pasar por "presentado", cuenta como presentado y aceptado ese día.
+     * firmó en el momento, sin pasar por "presentado", cuenta como presentado y aceptado ese día. Uno con opciones
+     * cuenta una vez: con la que eligió o, si no eligió, con la primera.
      *
      * @return array{presented: int, accepted: int, rate: float|null, presented_amount: float, accepted_amount: float}
      */
@@ -105,6 +108,7 @@ final class MoneyWaiting
             ->when($this->doctorId, fn (Builder $plans, int $id) => $plans->where('doctor_id', $id))
             ->with('items')
             ->get();
+        $plans = TreatmentPlan::onePerChoice($plans);
         $accepted = $plans->filter(fn (TreatmentPlan $plan) => $plan->accepted_at !== null);
 
         return [

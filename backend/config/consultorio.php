@@ -45,6 +45,9 @@ return [
             'about' => null,
             // Foto real del consultorio o del equipo, arriba del inicio.
             'hero_image' => null,
+            // Ya pusieron el enlace de la reserva en el botón «Reserva» de su perfil de Google (Página web › Puesta a
+            // punto): lo marcan a mano, porque el sistema no ve el perfil de Google.
+            'google_booking' => false,
             // El encabezado y la franja de cierre de cada página (Página web › Textos de las páginas). En el título,
             // la última palabra sale en azul; para elegir otra parte se encierra entre asteriscos. La frase corta sobre
             // el título (kicker) viene vacía: el título ya dice qué hay y un lema encima solo suma ruido.
@@ -159,6 +162,12 @@ return [
             'max_reschedule_options' => 3,
         ],
 
+        // La encuesta de una pregunta al día siguiente de la atención. Viene encendida cuando los avisos salen solos: a
+        // mano, recepción tendría que enviarla una por una (se puede encender igual en Ajustes › Avisos).
+        'surveys' => [
+            'enabled' => env('WHATSAPP_DRIVER', 'click_to_chat') === 'cloud_api',
+        ],
+
         // Las horas de los avisos. Se cambian en Ajustes › Avisos; lo del .env es solo el valor con que nacen.
         'reminders' => [
             // Desde qué hora del día anterior (el último en que se atiende antes de la cita) queda listo el recordatorio.
@@ -210,12 +219,23 @@ return [
         'links' => [
             'appointment_link_days_after' => 2,
             'access_link_hours' => 72,
+            // El enlace del presupuesto: más que lo que vale su precio, para que al abrirlo tarde diga que venció.
+            'plan_link_days' => 60,
         ],
 
         'security' => [
             // La doble verificación del panel: además de la contraseña, el código del celular. El administrador la
             // apaga para todo el equipo en Ajustes › Seguridad, o para una sola persona en Usuarios.
             'double_check_required' => true,
+        ],
+
+        // El enlace de cada video del manual (YouTube, Google Drive o un archivo .mp4) que sale al tocar "?" arriba.
+        // Los videos pesan demasiado para ir dentro del sistema: se suben aparte y se pegan en Ajustes › Ayuda.
+        'help' => [
+            'video_reception' => null,
+            'video_doctor' => null,
+            'video_admin' => null,
+            'video_patient' => null,
         ],
     ],
 

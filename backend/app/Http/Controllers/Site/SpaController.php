@@ -39,6 +39,7 @@ class SpaController extends Controller
         'site.account.health' => ['api.v1.account.patients.health'],
         'patient.link' => ['api.v1.links.show'],
         'patient.link.change' => ['api.v1.links.change'],
+        'patient.survey' => ['api.v1.surveys.show'],
     ];
 
     /**
@@ -66,6 +67,7 @@ class SpaController extends Controller
         'site.account.health' => 'src/pages/account/HealthPage.tsx',
         'patient.link' => 'src/pages/link/LinkPage.tsx',
         'patient.link.change' => 'src/pages/change/ChangePage.tsx',
+        'patient.survey' => 'src/pages/survey/SurveyPage.tsx',
     ];
 
     public function __invoke(Request $request, SpaDocument $document, Vite $vite): Response

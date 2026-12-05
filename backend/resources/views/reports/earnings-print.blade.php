@@ -8,7 +8,7 @@
         .totals strong { font-size: 1.05rem; }
         .tables { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; align-items: start; }
         .tables section.wide { grid-column: 1 / -1; }
-        h2 { font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--brand); margin: 0 0 4px; }
+        h2 { font-family: var(--display); font-size: .95rem; font-weight: 700; letter-spacing: -.005em; color: var(--brand-ink); margin: 0 0 4px; }
         .report-table td, .report-table th { padding: 4px 6px; font-variant-numeric: tabular-nums; }
         .report-table tfoot td { font-weight: 800; border-bottom: 0; border-top: 2px solid var(--ink); }
         .report-table .empty { color: var(--muted); text-align: center; }

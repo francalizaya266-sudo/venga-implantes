@@ -7,17 +7,21 @@ use App\Models\Account;
 use App\Models\Appointment;
 use App\Models\MagicLink;
 use App\Models\Setting;
+use App\Models\TreatmentPlan;
 use App\Models\User;
 use Illuminate\Support\Str;
 
 /**
  * Enlaces personales que viajan en los mensajes de WhatsApp.
- * Tocar el enlace verifica el celular y recuerda el dispositivo (sin códigos OTP).
+ * Tocar un botón del enlace verifica el celular y recuerda el dispositivo (sin códigos OTP).
  */
 class MagicLinkService
 {
-    /** Devuelve la URL completa; el token en claro no se guarda en ningún lado. */
-    public function issue(Account $account, MagicLinkPurpose $purpose, ?Appointment $appointment = null, ?User $by = null): string
+    /**
+     * Devuelve la URL completa; el token en claro no se guarda en ningún lado. Con $toChangeTime, el enlace de la cita
+     * abre directo "Cambiar el horario" (cuando el consultorio le pide elegir otro).
+     */
+    public function issue(Account $account, MagicLinkPurpose $purpose, ?Appointment $appointment = null, ?User $by = null, bool $toChangeTime = false): string
     {
         $token = Str::random(32);
 
@@ -32,6 +36,25 @@ class MagicLinkService
             'purpose' => $purpose,
             'token_hash' => self::hash($token),
             'expires_at' => $expiresAt,
+            'created_by_user_id' => $by?->getKey(),
+        ]);
+
+        return route($toChangeTime ? 'patient.link.change' : 'patient.link', ['token' => $token]);
+    }
+
+    /**
+     * El enlace de un presupuesto: abre esa hoja (con sus opciones, si tiene) en el celular. Vale más días que el
+     * precio, para que quien lo abra tarde lea que venció en vez de un enlace muerto. Devuelve la URL completa.
+     */
+    public function issueForPlan(Account $account, TreatmentPlan $plan, ?User $by = null): string
+    {
+        $token = Str::random(32);
+
+        $account->magicLinks()->create([
+            'treatment_plan_id' => $plan->getKey(),
+            'purpose' => MagicLinkPurpose::Plan,
+            'token_hash' => self::hash($token),
+            'expires_at' => now()->addDays((int) Setting::get('links.plan_link_days', 60)),
             'created_by_user_id' => $by?->getKey(),
         ]);
 

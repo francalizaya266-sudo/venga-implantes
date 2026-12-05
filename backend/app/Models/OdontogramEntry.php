@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Marca en una pieza o superficie: rojo = por tratar, azul = tratado. */
+/**
+ * Marca en una pieza o superficie: rojo = por tratar, azul = tratado.
+ *
+ * @property ToothState $state
+ */
 #[Fillable(['odontogram_id', 'tooth', 'surface', 'odontogram_condition_id', 'state', 'abbreviation', 'to_tooth', 'notes'])]
 class OdontogramEntry extends Model
 {
@@ -28,6 +32,7 @@ class OdontogramEntry extends Model
         return $this->belongsTo(Odontogram::class);
     }
 
+    /** @return BelongsTo<OdontogramCondition, $this> */
     public function condition(): BelongsTo
     {
         return $this->belongsTo(OdontogramCondition::class, 'odontogram_condition_id');

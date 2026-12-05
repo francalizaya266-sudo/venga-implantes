@@ -18,6 +18,7 @@ use App\Filament\Resources\TreatmentPlans\Pages\ListTreatmentPlans;
 use App\Filament\Support\VisitCloseOut;
 use App\Livewire\OdontogramChart;
 use App\Models\Appointment;
+use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\Icd10Code;
 use App\Models\OdontogramCondition;
@@ -271,11 +272,14 @@ class TreatmentPlanPanelTest extends TestCase
         Livewire::test(EditConsultation::class, ['record' => $consultation->getRouteKey()])
             ->assertSeeHtml('href="'.e($url).'"');
 
-        // Su odontograma con lo que hay que tratar, sus radiografías y su plan con precios; nada de lo interno.
+        // Su odontograma, lo que encontramos y el paso a paso en sus palabras, sus radiografías y su plan con
+        // precios; nada de lo interno ni de siglas.
         $this->get($url)
             ->assertOk()
             ->assertSee('class="odv-svg', false)
-            ->assertSeeInOrder([$patient->short_name, 'Su boca hoy', '1', 'pieza por tratar', 'Lo que hay que tratar', '36', 'Caries', 'Primer molar inferior izquierdo'])
+            ->assertSeeInOrder([$patient->short_name, 'Su boca hoy', '1', 'pieza por tratar'])
+            ->assertSeeInOrder(['Lo que encontramos', '36', 'Muela de abajo, lado izquierdo', 'Una caries en este diente.', 'Si no se trata', 'Avanza hacia adentro', 'Qué haremos', 'Limpiamos la caries'])
+            ->assertSeeInOrder(['Su tratamiento, paso a paso', 'Curación con resina', 'Pieza 36: muela de abajo, lado izquierdo', 'Paso 1 de 3', 'Lo que sigue', 'Retirar la caries', 'Rellenar', 'Pulir'])
             ->assertSeeInOrder(['Radiografías y fotos', 'Aleta de mordida'])
             ->assertSeeInOrder(['Su plan de tratamiento', 'Curación con resina', 'S/ 150.00', 'Total', 'S/ 150.00'])
             ->assertSee(ConsultationResource::getUrl('edit', ['record' => $consultation]), false)
@@ -288,6 +292,38 @@ class TreatmentPlanPanelTest extends TestCase
         // Solo quien ve la historia: recepción y otro doctor no.
         $this->actingAs(User::factory()->reception()->create())->get($url)->assertForbidden();
         $this->actingAs($this->doctorOffering(Treatment::factory()->create())->user)->get($url)->assertForbidden();
+    }
+
+    public function test_the_patient_sees_the_implant_step_by_step_and_which_step_is_done_today(): void
+    {
+        $implant = Treatment::factory()->create(['name' => 'Implante']);
+        $doctor = $this->doctorOffering($implant);
+        $patient = Patient::factory()->create();
+        $surgery = Consultation::factory()->for($doctor)->for($patient)->create(['attended_at' => '2026-08-03 09:00', 'closed_at' => '2026-08-03 10:30']);
+        $plan = TreatmentPlan::create(['patient_id' => $patient->id, 'doctor_id' => $doctor->id, 'consultation_id' => $surgery->id, 'title' => 'Implante en la pieza 36', 'status' => TreatmentPlanStatus::Accepted, 'accepted_at' => '2026-08-03 09:00']);
+        $item = $plan->items()->create(['treatment_id' => $implant->id, 'description' => 'Implante', 'tooth' => '36', 'unit_price' => 3600, 'sessions_planned' => 3, 'accepted_at' => '2026-08-03 09:00']);
+        $surgery->planItems()->attach($item);
+        app(TreatmentPlanService::class)->syncItems([$item]);
+        $booked = Appointment::factory()->for($doctor)->for($implant)->for($patient)->at('2026-11-02 10:00')->confirmed()->create(['treatment_plan_item_id' => $item->id]);
+        $today = app(ConsultationService::class)->startFromAppointment($booked, $doctor->user);
+        $url = ConsultationResource::presentUrl($today);
+        $this->actingAs($doctor->user);
+
+        // Ya se colocó el implante y el hueso lo abrazó: hoy toca el pilar.
+        $this->get($url)
+            ->assertOk()
+            ->assertSeeInOrder(['Su tratamiento, paso a paso', 'Implante', 'Pieza 36: muela de abajo, lado izquierdo', 'Paso 4 de 6'])
+            ->assertSeeInOrder(['Evaluación', 'Colocación del implante', 'El hueso lo abraza', 'Hoy', 'Pilar', 'Corona', 'Controles'])
+            ->assertSee('aria-current="step"', false);
+
+        // Terminada la atención, el pilar queda hecho y lo que sigue es la corona.
+        $today->update(['closed_at' => now()]);
+        app(TreatmentPlanService::class)->syncItems([$item->fresh()]);
+
+        $this->get($url)
+            ->assertOk()
+            ->assertSeeInOrder(['Paso 5 de 6', 'Pilar', 'Lo que sigue', 'Corona', 'Controles'])
+            ->assertDontSee('Hoy');
     }
 
     public function test_what_the_patient_gets_leaves_out_the_empty_abbreviation_boxes_and_the_printed_history_keeps_them(): void
@@ -328,15 +364,15 @@ class TreatmentPlanPanelTest extends TestCase
             ->assertSeeInOrder(['Curación con resina', 'Por: Caries de la dentina', 'Primer molar inferior izquierdo · cara oclusal', 'Limpieza dental', 'Endodoncia', '2 sesiones', 'Primer molar inferior derecho'])
             ->assertSee('Presupuesto referencial, válido hasta el 2 de diciembre de 2026.');
 
-        // El WhatsApp dice lo mismo, en el mismo orden.
-        $body = app(WhatsAppOutbox::class)->draft(app(TreatmentPlanService::class)->whatsappDraft($plan->fresh()));
-        $this->assertStringContainsString(implode("\n", [
+        // El WhatsApp lleva el total y hasta cuándo vale, con el enlace; lo que incluye dice lo mismo, en el mismo orden
+        // (en la página del enlace y en {plan}, para quien prefiera el presupuesto entero en el mensaje).
+        $message = app(TreatmentPlanService::class)->whatsappDraft($plan->fresh());
+        $this->assertStringContainsString("Total: S/ 880.00 (vale hasta el 2 de diciembre)\n\nMíralo completo aquí, con lo que incluye y las formas de pago:\n{enlace}", app(WhatsAppOutbox::class)->draft($message));
+        $this->assertSame(implode("\n", [
             '1. Curación con resina en el primer molar inferior izquierdo (pieza 36), cara oclusal, por caries de la dentina: S/ 150.00',
             '2. Limpieza dental: S/ 80.00',
             '3. Endodoncia en el primer molar inferior derecho (pieza 46) · 2 sesiones: S/ 650.00',
-            '',
-            'Total: S/ 880.00 (vale hasta el 2 de diciembre)',
-        ]), $body);
+        ]), $message->params['plan']);
     }
 
     public function test_marking_a_planned_finding_treated_marks_it_worked_today(): void

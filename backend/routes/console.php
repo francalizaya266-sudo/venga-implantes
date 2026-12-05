@@ -59,6 +59,13 @@ Schedule::command('campana:limpiar')
     ->everyFifteenMinutes()
     ->withoutOverlapping();
 
+// La encuesta de una pregunta de lo atendido hasta ayer, a la misma hora que los recordatorios (si está encendida en
+// Ajustes › Avisos). Cada pasada prepara solo lo que falta: una por celular y no más de una cada 90 días.
+Schedule::command('encuestas:preparar')
+    ->everyFifteenMinutes()
+    ->when(fn () => now()->gte(today()->setTimeFromTimeString((string) Setting::get('reminders.day_before_at', '09:00'))))
+    ->withoutOverlapping();
+
 Schedule::command('whatsapp:enviar')
     ->everyFiveMinutes()
     ->withoutOverlapping();

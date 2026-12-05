@@ -10,9 +10,11 @@ use App\Enums\PaymentMethod;
 use App\Enums\SnippetStatus;
 use App\Enums\UserRole;
 use App\Filament\Pages\Agenda;
+use App\Filament\Pages\ClinicSetup;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Settings;
 use App\Filament\Pages\WebSetup;
+use App\Filament\Resources\Accounts\AccountResource;
 use App\Filament\Resources\Accounts\Pages\ViewAccount;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\Doctors\Pages\CreateDoctor;
@@ -44,6 +46,7 @@ use App\Models\Treatment;
 use App\Models\User;
 use App\Models\WhatsappMessage;
 use App\Services\Web\PublicImages;
+use App\Services\Web\SetupChecklist;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Radio;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -105,6 +108,18 @@ class PatientsAndSetupPanelTest extends TestCase
             ->callAction('unblock');
 
         $this->assertFalse($account->fresh()->isBlocked());
+    }
+
+    public function test_a_phone_page_is_titled_with_the_number(): void
+    {
+        $account = Account::factory()->create(['phone' => '+51912345670']);
+        $this->actingAs(User::factory()->reception()->create());
+
+        $page = Livewire::test(ViewAccount::class, ['record' => $account->getKey()])
+            ->assertSee('912 345 670');
+
+        $this->assertSame('912 345 670', $page->instance()->getTitle());
+        $this->assertSame([AccountResource::getUrl('index') => 'Celulares y familias', '912 345 670'], $page->instance()->getBreadcrumbs());
     }
 
     public function test_reception_closes_my_account_on_the_phones_of_a_patient_who_lost_theirs(): void
@@ -354,6 +369,14 @@ class PatientsAndSetupPanelTest extends TestCase
         $this->assertSame(['+51912345678', 'Sonríe sin miedo'], [Setting::get('clinic.whatsapp'), Setting::get('clinic.slogan')]);
     }
 
+    public function test_the_two_setups_say_which_one_they_are(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->get(WebSetup::getUrl())->assertOk()->assertSee('Puesta a punto de la web');
+        $this->get(ClinicSetup::getUrl())->assertOk()->assertSee('Puesta a punto del consultorio');
+    }
+
     public function test_the_admin_uploads_and_removes_the_logo_in_the_web_setup(): void
     {
         Storage::fake(PublicImages::DISK);
@@ -515,15 +538,16 @@ class PatientsAndSetupPanelTest extends TestCase
         $whitening = Treatment::factory()->create(['name' => 'Blanqueamiento', 'online_bookable' => true]);
         $whitening->doctors()->attach(Doctor::factory()->create(['accepts_online_booking' => false, 'is_public' => false]));
 
-        $this->assertSame('5', WebSetup::getNavigationBadge());
+        $this->assertSame('6', WebSetup::getNavigationBadge());
 
         Livewire::test(WebSetup::class)
             ->assertSeeInOrder([
-                'Lo que falta para que la web dé confianza', '1 de 6 listos',
+                'Lo que falta para que la web dé confianza', '1 de 7 listos',
                 'La foto de cada doctor', 'Falta la de Dra. Ana Torres.', 'Subir su foto',
                 'Una foto del consultorio en el inicio', 'Subir la foto',
                 'Quién atiende cada tratamiento de la reserva', 'Blanqueamiento no aparece en la reserva', 'Ver tratamientos',
                 'El enlace a sus opiniones en Google', 'Pegar el enlace',
+                'El botón para reservar desde Google', 'Ver cómo',
                 'Un caso de antes y después', 'Agregar un caso',
                 // Lo listo va al final, sin enlace.
                 'La ubicación en Google Maps',
@@ -536,10 +560,47 @@ class PatientsAndSetupPanelTest extends TestCase
         $whitening->doctors()->attach($ana);
         Setting::set('web.hero_image', 'inicio/consultorio.jpg');
         Setting::set('clinic.reviews_url', 'https://g.page/r/consultorio/review');
+        Setting::set(SetupChecklist::GOOGLE_BOOKING, true);
         SmileCase::factory()->create();
 
         $this->assertNull(WebSetup::getNavigationBadge());
         Livewire::test(WebSetup::class)->assertDontSee('Lo que falta para que la web dé confianza');
+    }
+
+    public function test_the_web_setup_gives_the_link_and_the_steps_to_book_from_google_and_the_admin_marks_it_once_done(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->app['url']->forceRootUrl('https://vengaimplantes.pe');
+        $this->app['url']->forceScheme('https');
+
+        Livewire::test(WebSetup::class)
+            ->assertSeeInOrder([
+                'El botón para reservar desde Google', WebSetup::getUrl().'#reservar-desde-google',
+                'Reservar desde Google', 'El enlace para el botón', 'https://vengaimplantes.pe/reservar?origen=google',
+                'Origen de las citas',
+                'Cómo ponerlo', 'business.google.com', '«Reserva»', '«Agregar vínculo»', '«Establecer vínculo preferido»',
+                'Copiar el enlace', 'Abrir mi perfil de Google', 'Ya lo puse en Google',
+            ], false)
+            ->assertDontSee('Este enlace es de esta computadora')
+            ->fillForm(['web' => ['google_booking' => true]])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue(Setting::get(SetupChecklist::GOOGLE_BOOKING));
+        $this->assertTrue(collect(app(SetupChecklist::class)->items())->firstWhere('key', 'google_booking')['done']);
+
+        // Quien reserva por ese botón queda como llegado por Google, sin que se le pregunte cómo nos encontró.
+        parse_str((string) parse_url(WebSetup::googleBookingLink(), PHP_URL_QUERY), $query);
+        $this->getJson(route('api.v1.booking.options', $query))->assertJsonPath('data.origin', AppointmentOrigin::Google->value);
+    }
+
+    public function test_the_link_to_book_from_google_warns_when_the_panel_is_open_on_this_computer_only(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+        $this->app['url']->forceRootUrl('http://localhost:8000');
+
+        Livewire::test(WebSetup::class)
+            ->assertSee('Este enlace es de esta computadora y Google no puede abrirlo.');
     }
 
     public function test_the_doctor_schedule_is_edited_on_the_doctor_page(): void
@@ -787,7 +848,7 @@ class PatientsAndSetupPanelTest extends TestCase
         $this->actingAs($reception);
 
         // Una sola actividad, con su filtro: ya no hay pestañas de Citas y Pagos que la repitan, y el saldo va
-        // en la etiqueta bajo el nombre. A su lado, la pestaña con su cuenta y los cargos.
+        // en su tarjeta, arriba. A su lado, la pestaña con su cuenta y los cargos.
         $this->get(PatientResource::getUrl('view', ['record' => $patient]))
             ->assertOk()
             ->assertSee(['María Quispe', 'Actividad', 'Cuenta y cargos', 'Limpieza dental · Pendiente', 'Pagó S/ 80.00 · Yape', 'Constancia'])
@@ -816,7 +877,7 @@ class PatientsAndSetupPanelTest extends TestCase
             ->assertDontSee(['Pagó S/ 80.00', 'Cuenta y cargos']);
     }
 
-    public function test_the_patient_file_sums_up_what_matters_in_chips_under_the_name(): void
+    public function test_the_patient_file_sums_up_what_matters_in_cards_and_chips(): void
     {
         $this->freezeMonday();
         $treatment = Treatment::factory()->create(['name' => 'Limpieza dental']);
@@ -833,7 +894,7 @@ class PatientsAndSetupPanelTest extends TestCase
 
         $this->get(PatientResource::getUrl('view', ['record' => $patient]))
             ->assertOk()
-            ->assertSee(['36 años', 'San Isidro', 'Debe S/ 40.00', 'Próxima cita:', '10:00', 'Hoy cumple 36 años', 'Falta: ¿cómo nos encontró?'])
+            ->assertSee(['36 años', 'San Isidro', 'Debe S/ 40.00', 'Próxima cita', '10:00', 'Hoy cumple 36 años', 'Falta: ¿cómo nos encontró?'])
             ->assertSee('https://wa.me/51987654321')
             ->assertSee(PatientResource::getUrl('edit', ['record' => $patient]));
 
@@ -844,7 +905,7 @@ class PatientsAndSetupPanelTest extends TestCase
 
         $this->get(PatientResource::getUrl('view', ['record' => $patient]))
             ->assertOk()
-            ->assertSeeInOrder(['Siguiente paso', 'Le toca su control y limpieza', 'Última visita hace 7 meses', 'Agendar', 'Última visita hace 7 meses', 'Origen: Instagram'])
+            ->assertSeeInOrder(['Siguiente paso', 'Le toca su control y limpieza', 'Última visita hace 7 meses', 'Agendar', 'Última atención', 'Limpieza dental · hace 7 meses', 'Origen: Instagram'])
             ->assertDontSee(['Debe S/ 40.00', 'Falta: ¿cómo nos encontró?']);
     }
 

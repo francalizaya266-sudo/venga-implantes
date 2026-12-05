@@ -4,12 +4,14 @@ namespace App\Services\Billing;
 
 use App\Enums\PaymentMethod;
 use App\Models\Appointment;
+use App\Models\Charge;
 use App\Models\DailyClosing;
 use App\Models\Expense;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\Reports\EarningsTables;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -121,9 +123,10 @@ final class CashClosing
     }
 
     /**
-     * Quienes tuvieron algo cargado ese día y todavía no lo pagan, con el más grande primero. Solo cuenta lo de
-     * ese día: los pagos cubren primero lo más antiguo, así que lo que falta de ese día es lo que debe ahora
-     * menos lo que se le cargó después, hasta lo que se le cargó ese día. Una deuda vieja no infla el cierre.
+     * Quienes tuvieron algo cargado ese día y todavía no lo pagan, con el más grande primero y lo que les falta
+     * pagar (no todo lo del día). Solo cuenta lo de ese día: los pagos cubren primero lo más antiguo, así que lo que
+     * falta de ese día es lo que debe ahora menos lo que se le cargó después, hasta lo que se le cargó ese día. Una
+     * deuda vieja no infla el cierre.
      *
      * @return Collection<int, array{patient: Patient, due: float, concepts: string}>
      */
@@ -135,21 +138,51 @@ final class CashClosing
             ->owing()
             ->withBalance()
             ->whereHas('charges', fn (Builder $charges) => $charges->valid()->whereBetween('charged_at', $day))
-            ->with(['charges' => fn ($charges) => $charges->valid()->where('charged_at', '>=', $day[0])->orderBy('charged_at')])
+            ->with(['charges' => fn ($charges) => $charges->valid()->where('charged_at', '>=', $day[0])->orderBy('charged_at')->orderBy('id')])
             ->get()
             ->map(function (Patient $patient) use ($day) {
                 [$thatDay, $after] = $patient->charges->partition(fn ($charge) => $charge->charged_at->lte($day[1]));
                 $later = $after->sum(fn ($charge) => $charge->net());
+                $due = round(min($thatDay->sum(fn ($charge) => $charge->net()), max(0, (float) $patient->balance_due - $later)), 2);
 
                 return [
                     'patient' => $patient,
-                    'due' => round(min($thatDay->sum(fn ($charge) => $charge->net()), max(0, (float) $patient->balance_due - $later)), 2),
-                    'concepts' => $thatDay->pluck('description')->implode(' · '),
+                    'due' => $due,
+                    'concepts' => self::unpaid($thatDay, $due),
                 ];
             })
             ->filter(fn (array $line) => $line['due'] > 0)
             ->sortByDesc('due')
             ->values();
+    }
+
+    /**
+     * Lo que sigue sin pagar de lo cargado ese día. Los pagos cubren primero lo más antiguo, así que lo que falta es lo
+     * último que se cargó: lo ya pagado no se nombra. El cargo que quedó a medias dice cuánto le falta.
+     *
+     * @param  Collection<int, Charge>  $charges  los de ese día, del más antiguo al más nuevo
+     */
+    private static function unpaid(Collection $charges, float $due): string
+    {
+        $lines = [];
+        $left = $due;
+
+        foreach ($charges->reverse() as $charge) {
+            if ($left <= 0) {
+                break;
+            }
+
+            $net = max(0.0, $charge->net());
+
+            if ($net <= 0) {
+                continue;
+            }
+
+            $lines[] = $net > $left ? $charge->description.' (falta '.Money::format($left).')' : $charge->description;
+            $left = round($left - $net, 2);
+        }
+
+        return implode(' · ', array_reverse($lines));
     }
 
     public function pendingTotal(): float

@@ -29,6 +29,7 @@ use App\Support\Signatures;
 use App\Support\Teeth;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -469,7 +470,10 @@ final class TreatmentPlanService
             ->where('doctor_id', $consultation->doctor_id)
             ->whereIn('status', $statuses)
             ->whereNull('included_in_plan_id')
+            ->with('options')
             ->get()
+            // Mientras elige entre opciones (implante o puente), lo nuevo no va en una sola de ellas: va aparte.
+            ->filter(fn (TreatmentPlan $plan) => $plan->pendingOptions()->isEmpty())
             ->sortByDesc(fn (TreatmentPlan $plan) => [$plan->status === TreatmentPlanStatus::Draft, $plan->getKey()])
             ->first();
     }
@@ -511,12 +515,59 @@ final class TreatmentPlanService
         });
     }
 
-    /** Se entregó al paciente (impreso o por WhatsApp): el borrador pasa a "presentado". */
+    /**
+     * Se entregó al paciente (impreso o por WhatsApp): el borrador pasa a "presentado". Las opciones de un
+     * presupuesto se entregan juntas, en una hoja o en un mensaje: pasan todas.
+     */
     public function markProposed(TreatmentPlan $plan): void
     {
-        if ($plan->status === TreatmentPlanStatus::Draft) {
-            $plan->update(['status' => TreatmentPlanStatus::Proposed]);
+        $others = $plan->freshOptions()->pendingOptions()->reject(fn (TreatmentPlan $option) => $option->is($plan));
+
+        foreach ([$plan, ...$others] as $option) {
+            if ($option->hasStatus(TreatmentPlanStatus::Draft)) {
+                $option->update(['status' => TreatmentPlanStatus::Proposed]);
+            }
         }
+    }
+
+    /** El grupo de opciones del presupuesto, para sumarle otra: si todavía no tiene, se le crea. */
+    public function optionGroup(TreatmentPlan $plan): string
+    {
+        if ($plan->option_group === null) {
+            $plan->update(['option_group' => (string) Str::uuid()]);
+        }
+
+        return (string) $plan->option_group;
+    }
+
+    /**
+     * El paciente eligió esta opción (la firmó, la aceptó o se empezó a trabajar): las otras del presupuesto no se
+     * borran, quedan canceladas con la que eligió.
+     */
+    public function closeOtherOptions(TreatmentPlan $chosen): void
+    {
+        if ($chosen->option_group === null || $chosen->hasStatus(TreatmentPlanStatus::Cancelled)) {
+            return;
+        }
+
+        $number = $chosen->freshOptions()->optionNumber();
+        $why = 'el paciente eligió '.($number ? 'la opción '.$number.($chosen->title ? ' ('.$chosen->title.')' : '') : 'otra opción');
+
+        $chosen->options
+            ->reject(fn (TreatmentPlan $other) => $other->is($chosen))
+            ->filter(fn (TreatmentPlan $other) => $other->hasStatus(...TreatmentPlan::CHOOSABLE_STATUSES))
+            ->each(fn (TreatmentPlan $other) => $this->cancel($other, $why));
+    }
+
+    /** El paciente dijo que no al presupuesto: se cierra y, si tenía opciones para elegir, se cierran todas. */
+    public function decline(TreatmentPlan $plan, string $why): void
+    {
+        $others = $plan->freshOptions()->pendingOptions()->reject(fn (TreatmentPlan $option) => $option->is($plan));
+
+        DB::transaction(function () use ($plan, $others, $why) {
+            $this->cancel($plan, $why);
+            $others->each(fn (TreatmentPlan $option) => $this->cancel($option, $why));
+        });
     }
 
     /**
@@ -665,6 +716,7 @@ final class TreatmentPlanService
         DB::transaction(function () use ($plan) {
             $plan->update(['status' => TreatmentPlanStatus::Accepted, 'accepted_at' => now(), 'payment_mode' => $plan->payment_mode ?? PlanPaymentMode::PerSession]);
             $this->lockItems($plan, $plan->items()->whereNull('accepted_at')->whereNot('status', PlanItemStatus::Cancelled)->get(), false);
+            $this->closeOtherOptions($plan);
         });
     }
 
@@ -719,6 +771,9 @@ final class TreatmentPlanService
 
                 // En un 2x1, la otra persona queda aceptada con la firma de quien paga.
                 $plan->companionPlans()->get()->each(fn (TreatmentPlan $companionPlan) => $this->accept($companionPlan));
+
+                // Firmó una de las opciones del presupuesto: las otras quedan guardadas, como no elegidas.
+                $this->closeOtherOptions($plan);
             }
 
             $this->lockItems($plan, $scheduled, true);
@@ -929,6 +984,21 @@ final class TreatmentPlanService
      */
     public function text(TreatmentPlan $plan): string
     {
+        return $this->patientLines($plan)
+            ->map(fn (array $line, int $i) => ($i + 1).'. '.$line['label'].': '.Money::format($line['price'])
+                .($line['includes'] !== [] ? '. Incluye:'."\n".collect($line['includes'])->map(fn (string $included) => '   - '.$included)->implode("\n") : ''))
+            ->implode("\n");
+    }
+
+    /**
+     * Lo que incluye el presupuesto como se le cuenta al paciente (en WhatsApp y en la página de su enlace): un
+     * renglón por procedimiento con la pieza por su nombre, el diagnóstico que lo justifica y las sesiones; un
+     * paquete, en un renglón con su precio y lo que trae.
+     *
+     * @return Collection<int, array{label: string, price: float, includes: list<string>}>
+     */
+    public function patientLines(TreatmentPlan $plan): Collection
+    {
         $diagnoses = $plan->diagnosesByTooth();
         $describe = function (TreatmentPlanItem $item, int $quantity) use ($diagnoses): string {
             $name = Teeth::nameOf($item->tooth);
@@ -946,16 +1016,22 @@ final class TreatmentPlanService
         };
 
         return TreatmentPlan::lines($plan->items->reject(fn (TreatmentPlanItem $item) => $item->status === PlanItemStatus::Cancelled)->values())
-            ->map(fn (array $line, int $i) => ($i + 1).'. '.($line['package']
-                ? $line['label'].': '.Money::format($line['price']).'. Incluye:'."\n".$line['items']
-                    ->groupBy(fn (TreatmentPlanItem $item) => $describe($item, 1))
-                    ->map(fn (Collection $same) => '   - '.$describe($same->first(), (int) $same->sum('quantity')))
-                    ->implode("\n")
-                : $describe($line['items']->first(), (int) $line['items']->first()->quantity).': '.Money::format($line['price'])))
-            ->implode("\n");
+            ->map(fn (array $line) => [
+                'label' => $line['package'] ? $line['label'] : $describe($line['items']->first(), (int) $line['items']->first()->quantity),
+                'price' => $line['price'],
+                'includes' => $line['package']
+                    ? array_values($line['items']
+                        ->groupBy(fn (TreatmentPlanItem $item) => $describe($item, 1))
+                        ->map(fn (Collection $same) => $describe($same->first(), (int) $same->sum('quantity')))
+                        ->all())
+                    : [],
+            ]);
     }
 
-    /** Presupuesto para el celular del paciente (o del titular). Null si no tiene celular. */
+    /**
+     * Presupuesto para el celular del paciente (o del titular). Null si no tiene celular. Si tiene opciones para
+     * elegir (implante, puente o prótesis), van todas en el mismo mensaje y en la página de su enlace.
+     */
     public function whatsappDraft(TreatmentPlan $plan): ?WhatsappMessage
     {
         $plan->loadMissing('patient.account', 'doctor', 'items');
@@ -965,14 +1041,44 @@ final class TreatmentPlanService
             return null;
         }
 
+        $options = $plan->optionsToChooseFrom();
+
+        // El aviso sabe de qué presupuesto habla: su {enlace} abre esta hoja, con todas sus opciones.
         return $this->outbox->draftForAccount($account, MessageTemplateKey::TreatmentPlan, [
             'nombre' => $plan->patient->first_name,
             'paciente' => $plan->patient->full_name,
             'doctor' => $plan->doctor->name,
-            'plan' => $this->text($plan).(($options = $this->paymentOptions($plan)) !== [] ? "\n\nFormas de pago:\n".collect($options)->map(fn (string $option) => '• '.$option)->implode("\n") : ''),
-            'total' => Money::format($plan->total()),
+            'plan' => $options->isNotEmpty()
+                ? $this->optionsText($options)
+                : $this->text($plan).(($payment = $this->paymentOptions($plan)) !== [] ? "\n\nFormas de pago:\n".collect($payment)->map(fn (string $option) => '• '.$option)->implode("\n") : ''),
+            // "S/ 4,700.00 con la opción 1 o S/ 2,400.00 con la opción 2".
+            'total' => $options->isNotEmpty()
+                ? Arr::join($options->map(fn (TreatmentPlan $option) => Money::format($option->total()).' con la opción '.$option->optionNumber())->all(), ', ', ' o ')
+                : Money::format($plan->total()),
             'vigencia' => ($until = $plan->validUntil()) ? ' (vale hasta el '.$until->translatedFormat('j \d\e F').')' : '',
-        ], $plan->patient_id);
+        ], $plan->patient_id)->fill(['treatment_plan_id' => $plan->getKey()]);
+    }
+
+    /**
+     * Las opciones del presupuesto para WhatsApp, una debajo de otra: su nombre y su precio, cuánto dura y sus
+     * sesiones, lo que incluye y cómo se puede pagar.
+     *
+     * @param  Collection<int, TreatmentPlan>  $options
+     */
+    public function optionsText(Collection $options): string
+    {
+        EloquentCollection::make($options->all())->loadMissing(['options', 'items.package']);
+
+        return $options
+            ->map(function (TreatmentPlan $option): string {
+                $sessions = $option->sessionsCount();
+                $facts = collect([$option->duration, $sessions === 1 ? '1 sesión' : $sessions.' sesiones'])->filter()->implode(', ');
+                $payment = $this->paymentOptions($option);
+
+                return $option->optionName().': '.Money::format($option->total())." ({$facts})\n".$this->text($option)
+                    .($payment !== [] ? "\nFormas de pago: ".implode(' ', $payment) : '');
+            })
+            ->implode("\n\n");
     }
 
     /**
@@ -1052,11 +1158,13 @@ final class TreatmentPlanService
 
     /**
      * Lo siguiente por agendar de lo que el paciente aceptó: el primer procedimiento pendiente que todavía no tiene cita.
+     * La cita de hoy en sala o en atención ya cubre su sesión: mientras está aquí, lo que toca agendar es la sesión
+     * siguiente o, si era la última, el procedimiento que viene.
      * Con $evenIfNotAccepted cuenta también el presupuesto que aún no acepta (para ofrecerle su primera sesión).
      */
     public function nextToSchedule(Patient $patient, bool $evenIfNotAccepted = false): ?TreatmentPlanItem
     {
-        return TreatmentPlanItem::query()
+        $items = TreatmentPlanItem::query()
             ->with('plan')
             ->whereHas('plan', fn ($query) => $query
                 ->whereIn('status', $evenIfNotAccepted ? TreatmentPlan::OPEN_STATUSES : TreatmentPlan::ACCEPTED_STATUSES)
@@ -1065,13 +1173,26 @@ final class TreatmentPlanService
             ->whereDoesntHave('appointments', fn ($query) => $query->where('starts_at', '>=', now())->whereIn('status', AppointmentStatus::changeable()))
             ->orderBy('treatment_plan_id')
             ->orderBy('sort_order')
-            ->first();
+            ->get();
+        $booked = $this->bookedSessions($items->modelKeys());
+
+        return $items->first(fn (TreatmentPlanItem $item) => self::nextSessionToBook($item, $booked[$item->getKey()] ?? 0) !== null);
     }
 
-    /** Recalcula el avance de los procedimientos de la atención (al terminarla o reabrirla). */
-    public function syncConsultation(Consultation $consultation): void
+    /** La sesión del procedimiento que toca agendar, contando las que ya tienen cita (la de hoy en curso también). */
+    public function sessionToBook(TreatmentPlanItem $item): ?int
     {
-        $this->syncItems($consultation->planItems()->with('plan')->get());
+        return self::nextSessionToBook($item, $this->bookedSessions([$item->getKey()])[$item->getKey()] ?? 0);
+    }
+
+    /**
+     * Recalcula el avance de los procedimientos de la atención (al terminarla o reabrirla).
+     *
+     * @return list<array{appointment: Appointment, to: TreatmentPlanItem|null}> Las citas que quedaban para lo que se terminó hoy.
+     */
+    public function syncConsultation(Consultation $consultation): array
+    {
+        return $this->syncItems($consultation->planItems()->with('plan')->get());
     }
 
     /**
@@ -1091,17 +1212,22 @@ final class TreatmentPlanService
     /**
      * Sesiones hechas = atenciones terminadas en que se trabajó el procedimiento, más las citas de esa sesión
      * que recepción cerró sin atención escrita ("Atendido"): ahí lo programado se da por hecho y se cobra.
-     * El estado del procedimiento y del plan se deducen de ahí.
+     * El estado del procedimiento y del plan se deducen de ahí. Lo que con eso queda terminado suelta las citas que
+     * todavía tenía agendadas (ver moveVisitsOf).
      *
      * @param  iterable<TreatmentPlanItem>  $items
+     * @return list<array{appointment: Appointment, to: TreatmentPlanItem|null}> Las citas que quedaban para lo que se terminó.
      */
-    public function syncItems(iterable $items): void
+    public function syncItems(iterable $items): array
     {
         $plans = collect();
+        $finished = collect();
 
         foreach ($items as $item) {
             $done = $item->consultations()->whereNotNull('closed_at')->count()
                 + $item->appointments()->where('status', AppointmentStatus::Completed)->whereDoesntHave('consultation')->count();
+            /** @var PlanItemStatus $before */
+            $before = $item->status;
 
             $item->sessions_done = min($done, 255);
 
@@ -1115,12 +1241,76 @@ final class TreatmentPlanService
 
             $item->save();
             $plans->put($item->treatment_plan_id, $item->loadMissing('plan')->plan);
+
+            /** @var PlanItemStatus $after */
+            $after = $item->status;
+
+            if ($before !== PlanItemStatus::Done && $after === PlanItemStatus::Done) {
+                $finished->push($item);
+            }
         }
 
         $plans->each(fn (TreatmentPlan $plan) => $this->syncPlan($plan));
+
+        return $this->moveVisitsOf($finished);
+    }
+
+    /**
+     * Lo que se terminó antes de su cita (la curación de la 16 se adelantó en otra visita): la cita que le quedaba
+     * pasa al siguiente procedimiento por hacer del mismo tratamiento que todavía no tiene cita y, si no hay, se
+     * queda sin procedimiento del plan. Así la cita no dice que viene a algo ya hecho, y la atención de ese día no
+     * llega vacía: llega con lo que de verdad le toca. La cita, su hora y sus avisos no cambian.
+     *
+     * @param  Collection<int, TreatmentPlanItem>  $finished
+     * @return list<array{appointment: Appointment, to: TreatmentPlanItem|null}>
+     */
+    private function moveVisitsOf(Collection $finished): array
+    {
+        if ($finished->isEmpty()) {
+            return [];
+        }
+
+        $visits = Appointment::query()
+            ->whereIn('treatment_plan_item_id', $finished->map->getKey()->all())
+            ->where('starts_at', '>', now())
+            ->whereIn('status', AppointmentStatus::changeable())
+            ->orderBy('starts_at')
+            ->get();
+
+        return $visits->map(function (Appointment $visit): array {
+            $to = $this->nextOfSameTreatment($visit);
+            $visit->update(['treatment_plan_item_id' => $to?->getKey()]);
+
+            return ['appointment' => $visit, 'to' => $to];
+        })->values()->all();
+    }
+
+    /** El primer procedimiento por hacer de los planes vigentes del paciente con el tratamiento de la cita y una sesión sin agendar. */
+    private function nextOfSameTreatment(Appointment $visit): ?TreatmentPlanItem
+    {
+        $candidates = TreatmentPlanItem::query()
+            ->whereIn('treatment_plan_id', TreatmentPlan::query()->open()->where('patient_id', $visit->patient_id)->select('id'))
+            ->where('treatment_id', $visit->treatment_id)
+            ->whereIn('status', TreatmentPlanItem::OPEN_STATUSES)
+            ->orderBy('treatment_plan_id')
+            ->orderBy('sort_order')
+            ->get();
+        $booked = $this->bookedSessions($candidates->modelKeys());
+
+        return $candidates->first(fn (TreatmentPlanItem $item) => self::nextSessionToBook($item, $booked[$item->getKey()] ?? 0) !== null);
     }
 
     private function syncPlan(TreatmentPlan $plan): void
+    {
+        $this->syncPlanStatus($plan);
+
+        // Si se empezó una de las opciones del presupuesto, el paciente eligió esa: las otras se cierran.
+        if ($plan->isChosen()) {
+            $this->closeOtherOptions($plan);
+        }
+    }
+
+    private function syncPlanStatus(TreatmentPlan $plan): void
     {
         if ($plan->status === TreatmentPlanStatus::Cancelled) {
             return;

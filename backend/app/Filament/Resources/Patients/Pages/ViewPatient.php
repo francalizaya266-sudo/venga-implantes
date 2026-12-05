@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Patients\Pages;
 
+use App\Filament\Actions\HistorySearchAction;
 use App\Filament\Actions\RegisterPaymentAction;
 use App\Filament\Concerns\HasPatientSummaryActions;
 use App\Filament\Resources\Appointments\AppointmentResource;
@@ -91,6 +92,8 @@ class ViewPatient extends ViewRecord
             EditAction::make()
                 ->color('gray'),
             ActionGroup::make([
+                HistorySearchAction::make(fn () => $this->summaryPatient())
+                    ->label('Buscar en su historia'),
                 RegisterPaymentAction::make(fn () => $this->getRecord())
                     ->name('registerAdvance')
                     ->label('Registrar un adelanto')

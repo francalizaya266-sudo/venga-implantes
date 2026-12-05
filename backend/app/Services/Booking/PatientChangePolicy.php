@@ -8,11 +8,16 @@ use App\Models\Setting;
 /** Reglas de lo que el paciente puede cambiar por su cuenta (plazos que define el consultorio). */
 class PatientChangePolicy
 {
+    /**
+     * Se cambia sola con el mismo doctor y tratamiento, con tiempo y sin fecha fija. Si su horario quedó dentro de un
+     * bloqueo (ese día no se atiende), el plazo no cuenta: es el consultorio el que le pide elegir otro.
+     */
     public function rescheduleMode(Appointment $appointment, ?int $doctorId = null, ?int $treatmentId = null): RescheduleMode
     {
         $sameDoctor = $doctorId === null || $doctorId === $appointment->doctor_id;
         $sameTreatment = $treatmentId === null || $treatmentId === $appointment->treatment_id;
-        $enoughTime = $appointment->hoursUntilStart() > (int) Setting::get('booking.self_reschedule_min_hours', 24);
+        $enoughTime = $appointment->hoursUntilStart() > (int) Setting::get('booking.self_reschedule_min_hours', 24)
+            || $appointment->isInsideABlock();
 
         return $sameDoctor && $sameTreatment && $enoughTime && ! $appointment->fixed_date
             ? RescheduleMode::Automatic

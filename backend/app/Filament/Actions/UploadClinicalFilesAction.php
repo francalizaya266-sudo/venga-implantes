@@ -53,6 +53,7 @@ final class UploadClinicalFilesAction
                     ->label('Tipo')
                     ->options([
                         ClinicalFileType::Xray->value => ClinicalFileType::Xray->getLabel(),
+                        ClinicalFileType::Tomography->value => ClinicalFileType::Tomography->getLabel(),
                         ClinicalFileType::Photo->value => ClinicalFileType::Photo->getLabel(),
                         ClinicalFileType::Document->value => ClinicalFileType::Document->getLabel(),
                     ])

@@ -39,7 +39,7 @@ class WaitlistEntriesTable
             ->splitSearchTerms(false)
             ->defaultSort('created_at')
             // En el celular "Ordenar por" lo dice, en vez de un guion.
-            ->defaultSortOptionLabel('Quien se anotó primero')
+            ->defaultSortOptionLabel('Orden de llegada')
             ->columns([
                 TextColumn::make('patient')
                     ->label('Paciente')

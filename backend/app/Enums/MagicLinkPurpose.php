@@ -10,6 +10,7 @@ enum MagicLinkPurpose: string implements HasLabel
     case Appointment = 'appointment';
     case Access = 'access';
     case Verify = 'verify';
+    case Plan = 'plan';
 
     public function getLabel(): string
     {
@@ -17,6 +18,7 @@ enum MagicLinkPurpose: string implements HasLabel
             self::Appointment => 'Enlace de la cita',
             self::Access => 'Acceso a Mi cuenta',
             self::Verify => 'Verificación de identidad',
+            self::Plan => 'Enlace del presupuesto',
         };
     }
 }

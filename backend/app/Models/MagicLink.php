@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/** Enlace personal enviado por WhatsApp. Solo se guarda el hash del token. */
-#[Fillable(['account_id', 'appointment_id', 'purpose', 'token_hash', 'expires_at', 'first_used_at', 'last_used_at', 'use_count', 'revoked_at', 'created_by_user_id'])]
+/** Enlace personal enviado por WhatsApp: de una cita, de un presupuesto o para entrar a Mi cuenta. Solo se guarda el hash del token. */
+#[Fillable(['account_id', 'appointment_id', 'treatment_plan_id', 'purpose', 'token_hash', 'expires_at', 'first_used_at', 'last_used_at', 'use_count', 'revoked_at', 'created_by_user_id'])]
 #[Hidden(['token_hash'])]
 class MagicLink extends Model
 {
@@ -36,6 +36,16 @@ class MagicLink extends Model
     public function appointment(): BelongsTo
     {
         return $this->belongsTo(Appointment::class);
+    }
+
+    /**
+     * El presupuesto que abre el enlace, con sus opciones si las tiene.
+     *
+     * @return BelongsTo<TreatmentPlan, $this>
+     */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(TreatmentPlan::class, 'treatment_plan_id');
     }
 
     public function createdBy(): BelongsTo

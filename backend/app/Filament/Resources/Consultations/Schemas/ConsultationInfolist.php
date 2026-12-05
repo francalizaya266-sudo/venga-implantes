@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Consultations\Schemas;
 
+use App\Filament\Resources\Consultations\Pages\ViewConsultation;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Support\ClinicalAlerts;
 use App\Filament\Support\PageLayout;
@@ -13,6 +14,7 @@ use App\Models\PrescriptionItem;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
+use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Services\Inventory\InventoryService;
@@ -45,13 +47,27 @@ class ConsultationInfolist
                     ->columnSpan(PageLayout::MAIN)
                     ->columns(2)
                     ->schema([
-                        TextEntry::make('chief_complaint')->label('Motivo de consulta')->hidden(fn ($state) => blank($state)),
-                        TextEntry::make('current_illness')->label('Enfermedad actual')->hidden(fn ($state) => blank($state)),
+                        // Si solo hay uno de los dos, ocupa todo el ancho: el motivo no se parte a media página.
+                        TextEntry::make('chief_complaint')
+                            ->label('Motivo de consulta')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->current_illness) ? 'full' : 1),
+                        TextEntry::make('current_illness')
+                            ->label('Enfermedad actual')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->chief_complaint) ? 'full' : 1),
                         TextEntry::make('clinical_exam')->label('Examen clínico')->hidden(fn ($state) => blank($state))->columnSpanFull(),
                         TextEntry::make('vitals')
                             ->label('Signos vitales')
                             ->state(fn (Consultation $record) => $record->vitalsSummary())
                             ->hidden(fn ($state) => blank($state))
+                            ->columnSpanFull(),
+                        // En la cirugía del implante: lo que se revisó antes de empezar.
+                        TextEntry::make('surgery_checklist')
+                            ->label('Lista de la cirugía')
+                            ->state(fn (Consultation $record) => self::surgeryChecks($record))
+                            ->listWithLineBreaks()
+                            ->visible(fn ($livewire) => $livewire instanceof ViewConsultation && $livewire->isImplantSurgery())
                             ->columnSpanFull(),
                         RepeatableEntry::make('diagnoses')
                             ->label('Diagnóstico')
@@ -92,8 +108,15 @@ class ConsultationInfolist
                             ->bulleted()
                             ->hidden(fn ($state) => blank($state))
                             ->columnSpanFull(),
-                        TextEntry::make('indications')->label('Indicaciones')->hidden(fn ($state) => blank($state)),
-                        TextEntry::make('next_steps')->label('Próximos pasos')->hidden(fn ($state) => blank($state)),
+                        // Igual que el motivo: las indicaciones solas usan todo el ancho.
+                        TextEntry::make('indications')
+                            ->label('Indicaciones')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->next_steps) ? 'full' : 1),
+                        TextEntry::make('next_steps')
+                            ->label('Próximos pasos')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->indications) ? 'full' : 1),
                         TextEntry::make('prescription')
                             ->label('Receta')
                             ->state(fn (Consultation $record) => $record->prescription?->items->map(fn (PrescriptionItem $item) => $item->medication.(($instructions = app(PrescriptionService::class)->instructionsOf($item)) ? ': '.$instructions : ''))->all() ?? [])
@@ -155,6 +178,19 @@ class ConsultationInfolist
      *
      * @return Collection<int, TreatmentPlan>
      */
+    /**
+     * La lista de la cirugía en renglones: "✓ Medicación previa. La tomó.", "✗ Tomografía revisada. No se marcó.".
+     *
+     * @return list<string>
+     */
+    private static function surgeryChecks(Consultation $consultation): array
+    {
+        return array_map(
+            fn (array $check) => trim(($check['done'] ? '✓ ' : '✗ ').$check['label'].'. '.($check['detail'] ?? ($check['done'] ? '' : 'No se marcó.'))),
+            ImplantSurgery::checklist($consultation),
+        );
+    }
+
     public static function plans(Consultation $consultation): Collection
     {
         return TreatmentPlan::query()

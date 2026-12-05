@@ -3,14 +3,19 @@
 namespace App\Filament\Resources\Patients\Pages;
 
 use App\Enums\Sex;
+use App\Filament\Actions\HistorySearchAction;
 use App\Filament\Resources\Consultations\Pages\ListConsultations;
 use App\Filament\Resources\Patients\PatientResource;
+use App\Filament\Resources\Patients\RelationManagers\AppointmentsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ClinicalFilesRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ConsentsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\ConsultationsRelationManager;
 use App\Filament\Resources\Patients\RelationManagers\TreatmentPlansRelationManager;
 use App\Filament\Resources\Patients\Schemas\ClinicalRecordInfolist;
+use App\Models\Odontogram;
 use App\Models\Patient;
+use App\Services\Clinical\ImplantCard;
+use App\Services\Clinical\Mouth3d;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Pages\ViewRecord;
@@ -22,6 +27,12 @@ use Illuminate\Contracts\Support\Htmlable;
 class ViewClinicalRecord extends ViewRecord
 {
     protected static string $resource = PatientResource::class;
+
+    /** Si tiene implantes colocados (y entonces su carné): se averigua una vez por pedido. */
+    private ?bool $hasImplants = null;
+
+    /** Si ya tiene odontograma (y entonces su boca en 3D): se averigua una vez por pedido. */
+    private ?bool $hasOdontogram = null;
 
     /**
      * Baja hasta las pestañas y se queda ahí mientras termina de cargar lo de arriba (el odontograma llega
@@ -100,7 +111,8 @@ class ViewClinicalRecord extends ViewRecord
 
     protected function getAllRelationManagers(): array
     {
-        return [ConsultationsRelationManager::class, TreatmentPlansRelationManager::class, ClinicalFilesRelationManager::class, ConsentsRelationManager::class];
+        // Citas después de los planes: los enlaces "Ver en su historia" abren la pestaña de planes por su número (1).
+        return [ConsultationsRelationManager::class, TreatmentPlansRelationManager::class, AppointmentsRelationManager::class, ClinicalFilesRelationManager::class, ConsentsRelationManager::class];
     }
 
     /** "Nueva atención" arriba, en azul: antes había que bajar hasta la pestaña Atenciones para encontrarla. */
@@ -111,11 +123,28 @@ class ViewClinicalRecord extends ViewRecord
 
         return [
             ListConsultations::withoutAppointmentAction($patient),
+            HistorySearchAction::make(fn () => $patient),
             Action::make('print')
                 ->label('Imprimir (PDF)')
                 ->icon(Heroicon::OutlinedPrinter)
                 ->color('gray')
                 ->url(fn () => Filament::getPanel('admin')->route('print.history', ['patient' => $this->getRecord()]))
+                ->openUrlInNewTab(),
+            // Su boca en 3D para girarla y mostrársela: cada pieza con lo que tiene y, si le toca, su implante paso a paso.
+            Action::make('mouth3d')
+                ->label('Ver en 3D')
+                ->icon(Heroicon::OutlinedCube)
+                ->color('gray')
+                ->visible(fn () => $this->hasOdontogram ??= Odontogram::query()->where('patient_id', $patient->getKey())->exists())
+                ->url(fn () => Mouth3d::url($patient))
+                ->openUrlInNewTab(),
+            // Con implantes colocados: su carné, para imprimir con el carné para la billetera o enviarlo por WhatsApp.
+            Action::make('implantCard')
+                ->label('Carné de implantes')
+                ->icon(Heroicon::OutlinedIdentification)
+                ->color('gray')
+                ->visible(fn () => $this->hasImplants ??= app(ImplantCard::class)->implants($patient) !== [])
+                ->url(fn () => ImplantCard::printUrl($patient))
                 ->openUrlInNewTab(),
             Action::make('patient')
                 ->label('Ficha del paciente')

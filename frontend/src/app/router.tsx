@@ -109,6 +109,7 @@ const PrivacyPage = onDemand('PrivacyPage', () => import('@/pages/PrivacyPage'))
 const PromotionPage = onDemand('PromotionPage', () => import('@/pages/PromotionPage'));
 const PromotionsPage = onDemand('PromotionsPage', () => import('@/pages/PromotionsPage'));
 const ReviewsPage = onDemand('ReviewsPage', () => import('@/pages/ReviewsPage'));
+const SurveyPage = onDemand('SurveyPage', () => import('@/pages/survey/SurveyPage'));
 const TeamPage = onDemand('TeamPage', () => import('@/pages/TeamPage'));
 const TreatmentPage = onDemand('TreatmentPage', () => import('@/pages/TreatmentPage'));
 const TreatmentsPage = onDemand('TreatmentsPage', () => import('@/pages/TreatmentsPage'));
@@ -136,6 +137,7 @@ export const pages: RouteObject[] = [
   { path: '/mi-cuenta/pacientes/:id/salud', element: <HealthPage /> },
   { path: '/c/:token', element: <LinkPage /> },
   { path: '/c/:token/cambiar', element: <LinkChangePage /> },
+  { path: '/e/:token', element: <SurveyPage /> },
   { path: '*', element: <ErrorPage status={404} /> },
 ];
 

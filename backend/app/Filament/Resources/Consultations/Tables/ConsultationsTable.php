@@ -28,6 +28,7 @@ class ConsultationsTable
             ->splitSearchTerms(false)
             ->columns(self::columns($showPatient))
             ->defaultSort('attended_at', 'desc')
+            ->defaultSortOptionLabel('Más recientes')
             ->recordUrl(fn (Consultation $record) => ConsultationResource::urlFor($record))
             ->filters([
                 Filter::make('mine')

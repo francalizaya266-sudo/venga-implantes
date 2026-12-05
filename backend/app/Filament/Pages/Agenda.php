@@ -26,6 +26,7 @@ use App\Models\DoctorSchedule;
 use App\Models\Patient;
 use App\Models\ScheduleBlock;
 use App\Models\Treatment;
+use App\Models\TreatmentPlanItem;
 use App\Models\User;
 use App\Models\WaitlistEntry;
 use App\Services\Agenda\AvailabilityService;
@@ -36,6 +37,7 @@ use App\Services\Clinical\ConsentService;
 use App\Support\Dates;
 use App\Support\Money;
 use App\Support\Phone;
+use App\Support\PlanBar;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -69,6 +71,12 @@ class Agenda extends Page
 {
     /** Píxeles por minuto en la grilla. */
     public const SCALE = 1.4;
+
+    /**
+     * En la semana las columnas son angostas y el nombre del paciente va en dos líneas en vez de cortarse: cada hora es
+     * más alta, para que en una cita de media hora entren el nombre entero, la hora y el tratamiento.
+     */
+    public const WEEK_SCALE = 1.9;
 
     protected string $view = 'filament.pages.agenda';
 
@@ -731,7 +739,7 @@ class Agenda extends Page
             'columns' => $columns,
             'from' => $from,
             'to' => $to,
-            'scale' => self::SCALE,
+            'scale' => $this->mode === 'week' ? self::WEEK_SCALE : self::SCALE,
             'hours' => range(intdiv($from, 60), intdiv($to - 1, 60)),
             'doctors' => $this->managesAll() ? $this->doctors()->mapWithKeys(fn (Doctor $doctor) => [$doctor->getKey() => $doctor->name.($doctor->is_active ? '' : ' (ya no atiende)')]) : collect(),
             'wholeClinic' => $this->wholeClinic(),
@@ -1781,10 +1789,27 @@ class Agenda extends Page
             'patientUrl' => PatientResource::getUrl('view', ['record' => $appointment->patient]),
             'appointmentUrl' => AppointmentResource::getUrl('view', ['record' => $appointment]),
             'series' => $appointment->seriesPosition(),
+            // Si es una sesión de su plan: la barra de sus sesiones y el paso que toca.
+            'sessions' => self::sessionsOf($appointment),
             'block' => $appointment->status->isChangeable() && ! $appointment->ends_at->isPast()
                 ? self::blockOver($appointment, ScheduleBlock::query()->affecting($appointment->doctor, $appointment->starts_at, $appointment->ends_at)->get())
                 : null,
         ];
+    }
+
+    /**
+     * La barra de las sesiones del procedimiento del plan que es esta cita: las hechas, esta y las que faltan.
+     *
+     * @return array{segments: list<'done'|'current'|'todo'>, label: string, step: string|null}|null
+     */
+    private static function sessionsOf(Appointment $appointment): ?array
+    {
+        /** @var TreatmentPlanItem|null $item */
+        $item = $appointment->planItem;
+        /** @var AppointmentStatus $status */
+        $status = $appointment->status;
+
+        return in_array($status, AppointmentStatus::missed(), true) ? null : PlanBar::forVisit($item, attended: $status === AppointmentStatus::Completed);
     }
 
     /**

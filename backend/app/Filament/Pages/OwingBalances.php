@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Actions\ExportBalancesAction;
 use App\Filament\Actions\RegisterPaymentAction;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Models\Charge;
@@ -44,6 +45,14 @@ class OwingBalances extends Page implements HasTable
         return auth()->user()?->can('viewAny', Charge::class) ?? false;
     }
 
+    /** La lista en Excel, para organizar la cobranza (solo quien administra). */
+    protected function getHeaderActions(): array
+    {
+        return [
+            ExportBalancesAction::make(),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -77,6 +86,7 @@ class OwingBalances extends Page implements HasTable
             ])
             // Primero quien más debe.
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('balance_due'))
+            ->defaultSortOptionLabel('Mayor deuda')
             ->recordUrl(fn (Patient $record) => PatientResource::getUrl('view', ['record' => $record]))
             ->recordActions([
                 RegisterPaymentAction::make(fn (Patient $record) => $record)

@@ -20,42 +20,70 @@
     <meta name="robots" content="noindex">
     <title>{{ $title }}{{ $patient ? ' · '.$patient->full_name : '' }}</title>
     <style>
+        /*
+         * La hoja de la clínica: el membrete con la marca (el logo subido o el diente de la web) y el nombre en la
+         * Poppins de la página web; el resto en Inter, que se lee bien chico y en tablas. Los colores son el azul del
+         * recetario y su tinta; los títulos y las etiquetas van sin mayúsculas sostenidas, como en el panel.
+         */
+        @font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("{{ asset('fonts/inter-latin.woff2') }}") format("woff2"); }
+        @font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("{{ asset('fonts/poppins-latin-400.woff2') }}") format("woff2"); }
+        @font-face { font-family: "Poppins"; font-style: normal; font-weight: 700; font-display: swap; src: url("{{ asset('fonts/poppins-latin-700.woff2') }}") format("woff2"); }
         @page { size: {{ $size }}; margin: 12mm; }
-        :root { --brand: #1e4f91; --ink: #0f172a; --muted: #475569; --line: #cbd5e1; --gray-600: #4b5563; --primary-100: #dbe6f4; }
+        :root { --brand: #1e4f91; --brand-ink: #10294f; --ink: #0f172a; --muted: #4f5f78; --line: #d5dde8; --hairline: #e6ebf2; --tint: #f4f7fb; --gray-600: #4b5563; --primary-100: #dbe6f4; --display: "Poppins", "Inter", system-ui, sans-serif; }
         * { box-sizing: border-box; }
         /* Que salgan los colores (puntos rojo / azul, fondos) también al imprimir. */
         html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #e2e8f0; }
-        .sheet { background: #fff; margin: 24px auto; padding: 14mm; max-width: {{ $size === 'A5' ? '148mm' : '210mm' }}; min-height: {{ $size === 'A5' ? '210mm' : '297mm' }}; box-shadow: 0 4px 24px rgb(15 23 42 / .12); display: flex; flex-direction: column; }
-        header { display: flex; justify-content: space-between; gap: 16px; border-bottom: 2px solid var(--brand); padding-bottom: 10px; margin-bottom: 14px; }
-        .clinic { font-size: 1.25rem; font-weight: 800; color: var(--brand); }
-        .clinic-block { display: flex; align-items: center; gap: 12px; }
+        body { margin: 0; font: 14px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: #e8edf4; }
+        .sheet { background: #fff; margin: 28px auto; padding: 14mm; max-width: {{ $size === 'A5' ? '148mm' : '210mm' }}; min-height: {{ $size === 'A5' ? '210mm' : '297mm' }}; border-radius: 4px; box-shadow: 0 0 0 1px rgb(16 41 79 / .06), 0 18px 48px -18px rgb(16 41 79 / .35); display: flex; flex-direction: column; }
+        header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 2px solid var(--brand); padding-bottom: 12px; margin-bottom: 18px; }
+        .clinic { font-family: var(--display); font-size: 1.3rem; line-height: 1.2; font-weight: 700; letter-spacing: -.015em; color: var(--brand-ink); text-wrap: balance; }
+        .clinic-block { display: flex; align-items: center; gap: 12px; flex: 1 1 auto; min-width: 0; }
         .clinic-logo { max-height: 56px; max-width: 140px; object-fit: contain; }
+        /* Sin logo subido: el diente de la página web en su cuadrito azul, como en el panel. */
+        .clinic-mark { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 11px; background: linear-gradient(150deg, #2a64ad, var(--brand) 60%, var(--brand-ink)); color: #fff; }
+        .clinic-mark svg { width: 25px; height: 25px; stroke-width: 1.8; }
+        /*
+         * En A5 (receta, constancia, certificados) el membrete va centrado, como en un recetario: la marca y el nombre
+         * de la clínica, su dirección y, debajo, el doctor en una línea. Lado a lado no entraban sin partir los nombres.
+         */
+        .sheet.is-a5 header { flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+        .sheet.is-a5 .clinic-block { flex: none; flex-direction: column; gap: 6px; }
+        .sheet.is-a5 .clinic-block > div { display: grid; justify-items: center; }
+        .sheet.is-a5 .clinic { font-size: 1.2rem; }
+        .sheet.is-a5 .clinic-mark { width: 34px; height: 34px; border-radius: 10px; }
+        .sheet.is-a5 .clinic-mark svg { width: 20px; height: 20px; }
+        .sheet.is-a5 .doctor { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 .3em; max-width: none; margin-top: 6px; text-align: center; }
+        .sheet.is-a5 .doctor > strong { flex-basis: 100%; }
+        .sheet.is-a5 .doctor > .muted + .muted::before { content: "·"; margin-inline-end: .3em; }
         .muted { color: var(--muted); font-size: .85rem; }
         .nowrap { white-space: nowrap; }
-        .doctor { text-align: right; }
-        .doctor strong { display: block; }
-        h1 { font-size: 1.1rem; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .04em; }
-        .patient { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 4px 16px; padding: 8px 10px; background: #f1f5f9; border-radius: 6px; margin-bottom: 16px; }
-        .patient span { display: block; font-size: .75rem; color: var(--muted); }
+        /* El nombre del doctor entero en una línea si entra (en A5 se partía en dos aunque sobraba lugar a la izquierda). */
+        .doctor { flex: 0 0 auto; max-width: 52%; text-align: right; font-size: .9rem; line-height: 1.4; text-wrap: balance; }
+        .doctor strong { display: block; color: var(--brand-ink); }
+        .doctor .muted { font-size: .8rem; }
+        h1 { font-family: var(--display); font-size: 1.3rem; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; color: var(--brand-ink); margin: 0 0 12px; }
+        .patient { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px 16px; padding: 10px 12px; background: var(--tint); border: 1px solid var(--hairline); border-radius: 8px; margin-bottom: 18px; font-weight: 500; }
+        .patient span { display: block; font-size: .72rem; font-weight: 400; color: var(--muted); }
         main { flex: 1; }
         footer { margin-top: 24px; }
         .signatures { display: flex; justify-content: space-around; gap: 24px; margin-top: 48px; }
-        .signature { min-width: 180px; text-align: center; border-top: 1px solid var(--ink); padding-top: 4px; font-size: .85rem; }
-        table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
-        th { font-size: .75rem; text-transform: uppercase; color: var(--muted); }
+        .signature { min-width: 180px; text-align: center; border-top: 1px solid #94a3b8; padding-top: 6px; font-size: .85rem; font-weight: 500; }
+        .signature .muted { font-weight: 400; font-size: .8rem; }
+        table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+        th, td { padding: 7px 8px; border-bottom: 1px solid var(--hairline); text-align: left; vertical-align: top; }
+        th { font-size: .75rem; font-weight: 600; color: var(--muted); border-bottom-color: var(--line); }
         td.num, th.num { text-align: right; white-space: nowrap; }
-        .toolbar { position: sticky; top: 0; display: flex; justify-content: center; gap: 12px; padding: 12px; background: #0f172a; }
-        .toolbar button { font: inherit; font-weight: 700; padding: 10px 18px; border-radius: 8px; border: 0; cursor: pointer; background: #1e4f91; color: #fff; }
-        .toolbar button.secondary { background: #334155; color: #fff; }
+        .toolbar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: center; gap: 10px; padding: 12px; background: #123361; box-shadow: 0 1px 0 rgb(255 255 255 / .08) inset, 0 6px 18px -10px rgb(11 31 58 / .6); }
+        .toolbar button { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 10px; border: 0; cursor: pointer; background: #fff; color: var(--brand-ink); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+        .toolbar button.secondary { background: rgb(255 255 255 / .1); color: #fff; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2); }
+        .toolbar button:focus-visible { outline: 2px solid #8fc7ff; outline-offset: 2px; }
         .toolbar form { margin: 0; }
         .toolbar .note { align-self: center; color: #cbd5e1; font-size: .9rem; }
         /* En el celular la hoja ocupa la pantalla: sin márgenes de papel, y una tabla ancha se desliza dentro de la hoja. */
         @media screen and (max-width: 640px) {
-            .sheet { margin: 0; padding: 16px; min-height: auto; box-shadow: none; }
+            .sheet { margin: 0; padding: 16px; min-height: auto; border-radius: 0; box-shadow: none; }
             header { flex-direction: column; gap: 6px; }
-            .doctor { text-align: left; }
+            .doctor { max-width: none; text-align: left; }
             .nowrap { white-space: normal; }
             main { overflow-x: auto; }
             th, td { padding: 6px 4px; }
@@ -70,7 +98,7 @@
         }
         @media print {
             body { background: #fff; }
-            .sheet { margin: 0; padding: 0; box-shadow: none; max-width: none; min-height: auto; }
+            .sheet { margin: 0; padding: 0; border-radius: 0; box-shadow: none; max-width: none; min-height: auto; }
             .toolbar { display: none; }
         }
     </style>
@@ -81,12 +109,14 @@
     {{ $actions ?? '' }}
     <button type="button" class="secondary" onclick="window.close()">Cerrar</button>
 </div>
-<div class="sheet">
+<div @class(['sheet', 'is-a5' => $size === 'A5'])>
     <header>
         {{-- El logo del consultorio (el de Página web) va junto al nombre; la razón social y el RUC, debajo. --}}
         <div class="clinic-block">
             @if ($logo)
                 <img class="clinic-logo" src="{{ $logo }}" alt="">
+            @else
+                <span class="clinic-mark">{{ \App\Support\TreatmentIcon::svg('tooth') }}</span>
             @endif
             <div>
                 <div class="clinic">{{ $clinic }}</div>
@@ -109,9 +139,10 @@
             @if ($doctor->specialty)
                 <div class="muted">{{ $doctor->specialty }}</div>
             @endif
-            <div class="muted">
-                {{ collect([$doctor->cop_number ? 'C.O.P. '.$doctor->cop_number : null, $doctor->rne_number ? 'R.N.E. '.$doctor->rne_number : null])->filter()->implode(' · ') }}
-            </div>
+            @php($registration = collect([$doctor->cop_number ? 'C.O.P. '.$doctor->cop_number : null, $doctor->rne_number ? 'R.N.E. '.$doctor->rne_number : null])->filter()->implode(' · '))
+            @if ($registration !== '')
+                <div class="muted">{{ $registration }}</div>
+            @endif
         </div>
         @endif
     </header>

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
 /**
@@ -10,6 +11,12 @@ use Illuminate\Support\Str;
  */
 final class Initials
 {
+    /** La inicial en un círculo, para ponerla delante del nombre en una lista: lo escrito se escapa. */
+    public static function avatar(string $name): HtmlString
+    {
+        return new HtmlString('<span class="pt-avatar" aria-hidden="true">'.e(self::of($name)).'</span>');
+    }
+
     public static function of(string $name): string
     {
         $words = Str::of($name)

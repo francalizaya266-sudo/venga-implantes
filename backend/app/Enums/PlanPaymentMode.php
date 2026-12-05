@@ -30,6 +30,16 @@ enum PlanPaymentMode: string implements HasDescription, HasLabel
         };
     }
 
+    /** Cómo se le explica al paciente en la página de su presupuesto: la elige al firmar. */
+    public function forPatient(): string
+    {
+        return match ($this) {
+            self::PerSession => 'Por sesión: pagas lo de cada sesión al terminarla.',
+            self::Upfront => 'Pago único: pagas todo al empezar y las sesiones ya quedan pagadas.',
+            self::Installments => 'En cuotas: una inicial y una cuota al mes, sin pagar cada sesión aparte.',
+        };
+    }
+
     /** Lo aceptado se paga con el cronograma, no sesión por sesión. */
     public function hasSchedule(): bool
     {

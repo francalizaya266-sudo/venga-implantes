@@ -58,6 +58,12 @@ Route::prefix('mi-cuenta')
         Route::get('pacientes/{patient}/salud', SpaController::class)->name('site.account.health');
     });
 
+// La encuesta de una pregunta que llega por WhatsApp al día siguiente de la atención.
+Route::get('e/{token}', SpaController::class)
+    ->where(['token' => '[A-Za-z0-9]{32}'])
+    ->middleware('throttle:patient-pages')
+    ->name('patient.survey');
+
 // Enlace personal que viaja por WhatsApp (de una cita o de acceso a Mi cuenta).
 Route::prefix('c/{token}')
     ->where(['token' => '[A-Za-z0-9]{32}'])

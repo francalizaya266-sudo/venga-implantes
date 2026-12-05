@@ -31,7 +31,10 @@ use App\Http\Controllers\Backup\BackupDownloadController;
 use App\Http\Controllers\Backup\BackupFilesDownloadController;
 use App\Http\Controllers\Billing\PaymentReceiptController;
 use App\Http\Controllers\Clinical\ClinicalFileController;
+use App\Http\Controllers\Clinical\ImplantCardController;
+use App\Http\Controllers\Clinical\Mouth3dController;
 use App\Http\Controllers\Clinical\PrintController;
+use App\Http\Controllers\Clinical\SurgeryReportController;
 use App\Http\Controllers\Reports\AgendaDayController;
 use App\Http\Controllers\Reports\CashClosingController;
 use App\Http\Controllers\Reports\EarningsExportController;
@@ -46,6 +49,7 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TimePicker;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -57,8 +61,11 @@ use Filament\PanelProvider;
 use Filament\Resources\Resource;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\View\TablesIconAlias;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -141,9 +148,17 @@ class AdminPanelProvider extends PanelProvider
      * Una ventana sin botón para guardar (el panel de la cita en la agenda, el detalle de un cambio, un cronograma)
      * no tiene nada que se pierda: salir de la página con ella abierta ya no pregunta "¿Quieres salir del sitio
      * web?". Las que tienen algo por guardar siguen preguntando.
+     *
+     * Una lista vacía muestra una bandeja vacía (la de fábrica era una equis, que se leía como un error o un botón
+     * para cerrar); las listas que tienen su propio dibujo lo siguen usando.
+     *
+     * Un aviso de validación nombra el campo como se lee en la pantalla: Completa el campo "Lo entregan el".
+     * Filament le bajaba la primera letra y salían "lo entregan el" o "rUC".
      */
     public function boot(): void
     {
+        FilamentIcon::register([TablesIconAlias::EMPTY_STATE => Heroicon::OutlinedInbox]);
+
         CreateAction::configureUsing(fn (CreateAction $action) => $action
             ->modalHeading(fn (CreateAction $action): string => (string) $action->getLabel())
             ->modalSubmitActionLabel('Guardar'));
@@ -155,6 +170,9 @@ class AdminPanelProvider extends PanelProvider
             ->native(false)
             ->displayFormat($picker instanceof TimePicker ? 'H:i' : 'd/m/Y H:i')
             ->firstDayOfWeek(1));
+
+        Field::configureUsing(fn (Field $field) => $field
+            ->validationAttribute(fn (Field $component): string => ($label = $component->getLabel()) instanceof Htmlable ? $component->getDefaultLabel() : (string) $label));
     }
 
     public function panel(Panel $panel): Panel
@@ -224,6 +242,12 @@ class AdminPanelProvider extends PanelProvider
                     ->visible(fn () => self::firstUrl(self::WEB) !== null),
             ])
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.panel-styles'))
+            // Las pantallas de entrada (entrar, olvidé mi contraseña) llevan la marca de la clínica a la izquierda.
+            ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => auth()->check() ? '' : view('filament.auth-aside'))
+            // «?» junto al buscador: la ayuda del puesto de cada uno (su video, respuestas rápidas y su primera semana).
+            // El botón va arriba; la ventana, al final de la página, para que el video no se corte con la barra.
+            ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn () => auth()->check() ? view('filament.help-button') : '')
+            ->renderHook(PanelsRenderHook::BODY_END, fn () => auth()->check() ? Blade::render('<livewire:panel-help />') : '')
             // Quién está conectado y con qué rol: junto a la foto y al abrir su menú.
             ->renderHook(PanelsRenderHook::USER_MENU_BEFORE, fn () => auth()->check() ? view('filament.user-badge', ['user' => auth()->user()]) : '')
             ->renderHook(PanelsRenderHook::USER_MENU_PROFILE_BEFORE, fn () => auth()->check() ? view('filament.user-menu-header', ['user' => auth()->user()]) : '')
@@ -259,11 +283,16 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->authenticatedRoutes(function () {
                 Route::get('imprimir/receta/{prescription}', [PrintController::class, 'prescription'])->name('print.prescription');
+                Route::get('imprimir/documento/{document}', [PrintController::class, 'document'])->name('print.document');
                 Route::get('imprimir/plan/{plan}', [PrintController::class, 'plan'])->name('print.plan');
                 Route::post('imprimir/plan/{plan}/entregado', [PrintController::class, 'planDelivered'])->name('print.plan.delivered');
                 Route::get('imprimir/consentimiento/{consent}', [PrintController::class, 'consent'])->name('print.consent');
                 Route::get('imprimir/historia/{patient}', [PrintController::class, 'history'])->name('print.history');
+                Route::get('imprimir/implantes/{patient}', [ImplantCardController::class, 'show'])->name('print.implants');
+                Route::post('imprimir/implantes/{patient}/whatsapp', [ImplantCardController::class, 'whatsapp'])->name('print.implants.whatsapp');
+                Route::get('imprimir/cirugia/{consultation}', [SurgeryReportController::class, 'show'])->name('print.surgery');
                 Route::get('mostrar/atencion/{consultation}', [PrintController::class, 'present'])->name('present.consultation');
+                Route::get('mostrar/boca/{patient}', [Mouth3dController::class, 'show'])->name('present.mouth');
                 Route::get('archivos/{file}', [ClinicalFileController::class, 'show'])->name('clinical-files.show');
                 Route::get('reportes/ingresos/imprimir', [EarningsExportController::class, 'print'])->name('reports.earnings.print');
                 Route::get('reportes/ingresos/excel', [EarningsExportController::class, 'excel'])->name('reports.earnings.excel');

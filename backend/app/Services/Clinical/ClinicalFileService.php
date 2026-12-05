@@ -71,9 +71,53 @@ final class ClinicalFileService
         ]);
     }
 
-    /** Miniatura de una imagen (o null si es un PDF u otro documento). */
+    /**
+     * El enlace de una tomografía: el centro de imágenes la guarda y da un enlace para verla. Queda en la historia, a un
+     * toque, sin ocupar espacio en el disco.
+     */
+    public function storeLink(
+        Patient $patient,
+        string $link,
+        User $by,
+        ?Consultation $consultation = null,
+        ?string $title = null,
+        ?CarbonInterface $takenAt = null,
+    ): ClinicalFile {
+        return ClinicalFile::create([
+            'patient_id' => $patient->getKey(),
+            'consultation_id' => $consultation?->getKey(),
+            'type' => ClinicalFileType::Tomography,
+            'title' => filled($title) ? $title : ClinicalFileType::Tomography->getLabel(),
+            'disk' => self::DISK,
+            'path' => null,
+            'link' => $link,
+            'size_bytes' => 0,
+            'taken_at' => $takenAt ?? now(),
+            'uploaded_by_user_id' => $by->getKey(),
+        ]);
+    }
+
+    /**
+     * La tomografía más reciente del paciente, con su enlace o subida (el informe del centro, en PDF), para abrirla de un
+     * toque (en la cirugía, por ejemplo).
+     */
+    public function latestTomography(int $patientId): ?ClinicalFile
+    {
+        return ClinicalFile::query()
+            ->where('patient_id', $patientId)
+            ->where('type', ClinicalFileType::Tomography)
+            ->orderByDesc('taken_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /** Miniatura de una imagen (o null si es un PDF, otro documento o un enlace). */
     public function thumbnailPath(ClinicalFile $file): ?string
     {
+        if ($file->path === null) {
+            return null;
+        }
+
         $thumbnail = $this->thumbnailPathFor($file->path);
 
         return Storage::disk($file->disk)->exists($thumbnail) ? $thumbnail : null;

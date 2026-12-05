@@ -31,7 +31,7 @@ class ToothDrawingTest extends TestCase
         return [
             'incisivo central superior' => [11, 1, false],
             'canino inferior' => [43, 1, false],
-            'primer premolar superior: dos raíces' => [14, 2, false],
+            'primer premolar superior: dos raíces, una palatina' => [14, 2, true],
             'primer molar superior: tres, una palatina' => [26, 3, true],
             'primer molar inferior: dos' => [36, 2, false],
             'molar de leche superior: tres' => [55, 3, true],

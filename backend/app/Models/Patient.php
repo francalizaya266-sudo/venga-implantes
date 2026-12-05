@@ -127,6 +127,7 @@ class Patient extends Model
         return $this->hasMany(Prescription::class);
     }
 
+    /** @return HasMany<Charge, $this> */
     public function charges(): HasMany
     {
         return $this->hasMany(Charge::class);
@@ -164,6 +165,12 @@ class Patient extends Model
     public function whatsappMessages(): HasMany
     {
         return $this->hasMany(WhatsappMessage::class);
+    }
+
+    /** Cada contacto de seguimiento y lo que pasó (agendó, más adelante, no contestó o no le interesa). */
+    public function followUpContacts(): HasMany
+    {
+        return $this->hasMany(FollowUpContact::class);
     }
 
     protected function fullName(): Attribute

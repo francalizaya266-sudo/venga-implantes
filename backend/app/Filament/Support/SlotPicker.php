@@ -11,6 +11,7 @@ use App\Models\Appointment;
 use App\Models\Doctor;
 use App\Models\LabOrder;
 use App\Models\Patient;
+use App\Models\ScheduleBlock;
 use App\Models\Treatment;
 use App\Models\User;
 use App\Services\Agenda\AvailabilityService;
@@ -297,7 +298,8 @@ final class SlotPicker
     }
 
     /**
-     * Bajo cada día, cuántos horarios libres tiene para el tratamiento y el doctor elegidos.
+     * Bajo cada día, cuántos horarios libres tiene para el tratamiento y el doctor elegidos. Un día sin horarios dice
+     * por qué: "No atiende" (no es su día, o un feriado o sus vacaciones lo toman entero) o "Sin lugar" (está lleno).
      *
      * @return array<string, string> "2026-11-19" => "12 libres"
      */
@@ -309,7 +311,7 @@ final class SlotPicker
 
         return collect(self::dayOptions($get('date')))
             ->map(fn (string $label, string $date) => match ($count = self::slotsOn($get, $moving, $date)->count()) {
-                0 => 'Sin lugar',
+                0 => self::isDayOff($get('doctor_id'), $date) ? 'No atiende' : 'Sin lugar',
                 1 => '1 libre',
                 default => "{$count} libres",
             })
@@ -756,6 +758,33 @@ final class SlotPicker
                 && WaitlistEntryActions::canAdd()
                 && self::canSearch($get, $moving)
                 && self::slotOptions($get, $moving) === []);
+    }
+
+    /**
+     * Ese día el doctor no atiende: no está en su horario, o un bloqueo (un feriado, sus vacaciones) toma todo su
+     * horario. Se averigua una vez por pedido: cada botón de día vuelve a pedir la lista entera al pintarse.
+     */
+    public static function isDayOff(mixed $doctorId, string $date): bool
+    {
+        $doctor = self::chosenDoctor($doctorId);
+
+        if ($doctor === null) {
+            return false;
+        }
+
+        $memo = 'slot-picker.day-off.'.$doctor->getKey().'|'.$date;
+
+        if (! request()->attributes->has($memo)) {
+            $ranges = app(AvailabilityService::class)->workingRanges($doctor, CarbonImmutable::parse($date));
+
+            request()->attributes->set($memo, $ranges->isEmpty() || ScheduleBlock::query()
+                ->affecting($doctor, $ranges->first()['start'], $ranges->last()['end'])
+                ->where('starts_at', '<=', $ranges->first()['start'])
+                ->where('ends_at', '>=', $ranges->last()['end'])
+                ->exists());
+        }
+
+        return (bool) request()->attributes->get($memo);
     }
 
     /** ¿Ya se eligió tratamiento, doctor y día? (entonces, si no hay horarios, es que el día está lleno). */

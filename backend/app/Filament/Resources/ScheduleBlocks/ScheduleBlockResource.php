@@ -253,6 +253,7 @@ class ScheduleBlockResource extends Resource
                     ->url(fn (?string $state) => $state ? ManageScheduleBlocks::appointmentsInsideUrl() : null),
             ])
             ->defaultSort('starts_at')
+            ->defaultSortOptionLabel('Más próximos')
             ->filters([
                 Filter::make('upcoming')
                     ->label('Solo vigentes y próximos')
@@ -271,6 +272,7 @@ class ScheduleBlockResource extends Resource
                     ->visible(fn () => auth()->user()->managesAllAgendas()),
             ])
             ->recordActions([
+                ScheduleBlockActions::notifyPatients(),
                 EditAction::make()
                     ->mutateRecordDataUsing(fn (array $data, ScheduleBlock $record) => self::formState($record) + $data)
                     ->mutateDataUsing(fn (array $data) => ManageScheduleBlocks::forOwnAgenda(self::toAttributes($data)))

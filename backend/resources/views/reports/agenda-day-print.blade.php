@@ -3,7 +3,7 @@
     <style>
         .period { font-size: 1rem; font-weight: 700; margin: -4px 0 14px; }
         .agenda-doctor { margin-bottom: 20px; }
-        .agenda-doctor h2 { font-size: .95rem; color: var(--brand); margin: 0; }
+        .agenda-doctor h2 { font-family: var(--display); font-size: 1rem; font-weight: 700; color: var(--brand-ink); margin: 0; }
         .agenda-doctor .muted { margin-bottom: 6px; }
         .agenda-table td, .agenda-table th { padding: 5px 6px; font-size: .85rem; }
         .agenda-table .time { white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 700; }

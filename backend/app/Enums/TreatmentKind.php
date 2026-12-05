@@ -52,6 +52,14 @@ enum TreatmentKind: string
         return self::fromName($treatment->name);
     }
 
+    /** El de la evolución de una visita: un control solo lleva los datos de la ortodoncia (en los demás no se trabaja). */
+    public static function forVisit(?Treatment $treatment, VisitType $visit): self
+    {
+        $kind = self::for($treatment);
+
+        return $visit === VisitType::Control && $kind !== self::Orthodontics ? self::Other : $kind;
+    }
+
     /** El tipo que sale del nombre cuando en la ficha no se eligió ninguno: "Profilaxis" es una limpieza. */
     public static function fromName(?string $name): self
     {
