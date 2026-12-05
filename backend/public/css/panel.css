@@ -3262,4 +3262,15 @@ a.ap-visit:hover { background: var(--gray-50); }
     .dark .patients-sheet .fi-ta-cell:first-child .fi-ta-text-item { color: #fff; }
     /* La inicial, más chica: la fila queda de la altura de una línea de texto. */
     .patients-sheet .pt-avatar { width: 1.625rem; height: 1.625rem; margin-inline-end: .5rem; }
+    /*
+     * Lo que no entra no se corta: un nombre muy largo pasa a dos líneas antes que esconder el saldo o el ⋮ detrás
+     * del borde (en una laptop de 1280 o con más columnas a la vista).
+     */
+    .patients-sheet .fi-ta-cell:first-child .fi-ta-text-item { white-space: normal; }
+}
+
+/* En una laptop (menos de 1440 de ancho), las celdas un poco más juntas para que la hoja entre sin correrla. */
+@media (min-width: 40rem) and (max-width: 89.99rem) {
+    .patients-sheet .fi-ta-row .fi-ta-text { padding-inline: .5rem; }
+    .patients-sheet .fi-ta-header-cell { padding-inline: .5rem; }
 }

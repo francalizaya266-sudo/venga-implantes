@@ -1821,11 +1821,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Resources/Patients/Tables/PatientsTable.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cannot call method getLabel() on string.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Resources/Patients/Tables/PatientsTable.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$full_name.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Resources/Payments/Tables/PaymentsTable.php',

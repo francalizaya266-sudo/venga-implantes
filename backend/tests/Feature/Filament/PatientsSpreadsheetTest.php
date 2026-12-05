@@ -53,6 +53,19 @@ class PatientsSpreadsheetTest extends TestCase
         );
     }
 
+    public function test_the_document_column_says_the_type_only_when_it_is_not_a_dni(): void
+    {
+        $dni = Patient::factory()->create(['document_type' => DocumentType::Dni, 'document_number' => '45678912']);
+        $foreigner = Patient::factory()->create(['document_type' => DocumentType::ForeignerCard, 'document_number' => '001234567']);
+        $passport = Patient::factory()->create(['document_type' => DocumentType::Passport, 'document_number' => 'AB123456']);
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ListPatients::class)
+            ->assertTableColumnFormattedStateSet('document_number', '45678912', $dni)
+            ->assertTableColumnFormattedStateSet('document_number', 'CE 001234567', $foreigner)
+            ->assertTableColumnFormattedStateSet('document_number', 'Pasaporte AB123456', $passport);
+    }
+
     public function test_the_list_filters_by_district_and_by_how_they_found_us(): void
     {
         $miraflores = Patient::factory()->create(['district' => 'Miraflores', 'origin' => AppointmentOrigin::Instagram]);

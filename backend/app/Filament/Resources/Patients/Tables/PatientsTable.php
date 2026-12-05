@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Patients\Tables;
 
 use App\Enums\AppointmentOrigin;
 use App\Enums\AppointmentStatus;
+use App\Enums\DocumentType;
 use App\Enums\MessageTemplateKey;
 use App\Enums\PatientRelationship;
 use App\Enums\Sex;
@@ -81,7 +82,8 @@ class PatientsTable
                     ->falseLabel('Solo los borrados')
                     ->visible(fn () => auth()->user()->isAdmin()),
             ])
-            ->filtersTriggerAction(fn (Action $action) => $action->button()->label('Filtros'))
+            // En el celular, "Filtros" y "Columnas" van solo con su ícono: el buscador queda con espacio para leerse.
+            ->filtersTriggerAction(fn (Action $action) => $action->button()->label('Filtros')->labeledFrom('sm'))
             ->recordActions(PatientRowActions::all())
             ->recordActionsColumnLabel('Acciones')
             ->emptyStateHeading(fn ($livewire) => self::emptyState($livewire)[0])
@@ -112,10 +114,20 @@ class PatientsTable
                 ->prefix(fn (Patient $record) => Initials::avatar($record->full_name))
                 ->searchable(query: fn (Builder $query, string $search) => $query->search($search))
                 ->sortable(['last_name', 'first_name']),
-            // En su propia columna, como en Excel: cada paciente en una sola línea.
+            // En su propia columna, como en Excel: cada paciente en una sola línea. El DNI va solo con su número (es
+            // el de casi todos); el carné de extranjería (CE) o el pasaporte dicen qué son.
             TextColumn::make('document_number')
                 ->label('Documento')
-                ->formatStateUsing(fn (Patient $record) => trim($record->document_type?->getLabel().' '.$record->document_number))
+                ->formatStateUsing(function (Patient $record): string {
+                    /** @var DocumentType|null $type */
+                    $type = $record->document_type;
+
+                    return trim(match ($type) {
+                        DocumentType::Dni, null => '',
+                        DocumentType::ForeignerCard => 'CE',
+                        default => $type->getLabel(),
+                    }.' '.$record->document_number);
+                })
                 ->placeholder('—')
                 ->toggleable(),
             TextColumn::make('account.phone')
