@@ -3242,8 +3242,7 @@ a.ap-visit:hover { background: var(--gray-50); }
  * paciente sigue siendo una tarjeta.
  */
 @media (min-width: 40rem) {
-    .patients-sheet { --sheet-line: var(--gray-200); --sheet-head: var(--gray-100); --sheet-row: #fff; --sheet-stripe: var(--gray-50); --sheet-hover: color-mix(in oklab, var(--primary-500) 7%, #fff); }
-    .dark .patients-sheet { --sheet-line: rgb(255 255 255 / .1); --sheet-head: var(--gray-800); --sheet-row: var(--gray-900); --sheet-stripe: color-mix(in oklab, #fff 4%, var(--gray-900)); --sheet-hover: color-mix(in oklab, var(--primary-400) 14%, var(--gray-900)); }
+    /* Los colores de la hoja (líneas, encabezado, rayado y fila bajo el puntero) son los de todas las listas: ver "Todas las listas como hoja". */
     .patients-sheet .fi-ta-table { border-collapse: separate; border-spacing: 0; }
     .patients-sheet .fi-ta-header-cell { padding-block: .5rem; background: var(--sheet-head); border-bottom: 1px solid var(--sheet-line); font-size: .75rem; font-weight: 600; color: var(--gray-700); white-space: nowrap; }
     .dark .patients-sheet .fi-ta-header-cell { color: var(--gray-300); }
@@ -3275,3 +3274,100 @@ a.ap-visit:hover { background: var(--gray-50); }
     .patients-sheet .fi-ta-row .fi-ta-text { padding-inline: .5rem; }
     .patients-sheet .fi-ta-header-cell { padding-inline: .5rem; }
 }
+
+/* ---------- Todas las listas como hoja, y un acabado más fino ---------- */
+
+/*
+ * Todas las listas del panel se leen como la de Pacientes: el encabezado sobre una banda de color, líneas finas entre
+ * columnas y entre filas, un renglón sí y otro no apenas teñido, y la fila bajo el puntero marcada en azul con un filo
+ * a la izquierda para no perder el renglón. Los colores salen de aquí (la hoja de Pacientes también los usa). En el
+ * celular cada fila sigue siendo una tarjeta.
+ */
+.fi-ta, .report-table {
+    --sheet-line: color-mix(in oklab, var(--primary-900) 9%, transparent);
+    --sheet-head: color-mix(in oklab, var(--primary-50) 75%, #fff);
+    --sheet-row: #fff;
+    --sheet-stripe: color-mix(in oklab, var(--primary-50) 38%, #fff);
+    --sheet-hover: color-mix(in oklab, var(--primary-100) 60%, #fff);
+}
+.dark :is(.fi-ta, .report-table) {
+    --sheet-line: rgb(255 255 255 / .08);
+    --sheet-head: color-mix(in oklab, #fff 5%, var(--gray-900));
+    --sheet-row: var(--gray-900);
+    --sheet-stripe: color-mix(in oklab, #fff 2.5%, var(--gray-900));
+    --sheet-hover: color-mix(in oklab, var(--primary-400) 13%, var(--gray-900));
+}
+@media (min-width: 40rem) {
+    .fi-ta-table { border-collapse: separate; border-spacing: 0; }
+    .fi-ta-table > thead > tr { background: var(--sheet-head); box-shadow: none; }
+    .fi-ta-table > thead > tr > th { padding-block: .625rem; border-bottom: 1px solid var(--sheet-line); font-size: .75rem; font-weight: 600; letter-spacing: .005em; color: var(--gray-600); white-space: nowrap; }
+    .dark .fi-ta-table > thead > tr > th { color: var(--gray-300); }
+    .fi-ta-table > :is(thead, tbody) > tr > :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--sheet-line); }
+    .fi-ta-table > tbody > tr > td { border-bottom: 1px solid var(--sheet-line); }
+    .fi-ta-table > tbody > tr:last-child > td { border-bottom: 0; }
+    .fi-ta-table > tbody > .fi-ta-row:nth-child(even of .fi-ta-row), .fi-ta-table > tbody > .fi-ta-row.fi-striped { background: var(--sheet-stripe); }
+}
+@media (min-width: 40rem) and (hover: hover) and (pointer: fine) {
+    .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover,
+    .dark .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover { background: var(--sheet-hover); }
+    .fi-ta { --sheet-hover-edge: var(--primary-500); }
+    .dark .fi-ta { --sheet-hover-edge: var(--primary-400); }
+    .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover > td:first-child { box-shadow: inset 2px 0 0 var(--sheet-hover-edge); }
+    /* En Pacientes el nombre queda fijo al correr la tabla: conserva su línea derecha también bajo el puntero. */
+    .patients-sheet .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover > td:first-child { box-shadow: inset 2px 0 0 var(--sheet-hover-edge), inset -1px 0 0 var(--sheet-line); }
+}
+/*
+ * Las tablas de Reportes, Ingresos y el cierre del día, con la misma hoja: encabezado con fondo y esquinas redondas,
+ * líneas entre columnas y renglones alternos. Los totales de abajo siguen en negrita sobre su línea.
+ */
+@media (min-width: 40rem) {
+    .report-table { border-collapse: separate; border-spacing: 0; }
+    .report-table thead th, .earnings-period thead th { background: var(--sheet-head); border-bottom: 1px solid var(--sheet-line); }
+    .report-table thead th:first-child { border-start-start-radius: .6rem; border-end-start-radius: .6rem; }
+    .report-table thead th:last-child { border-start-end-radius: .6rem; border-end-end-radius: .6rem; }
+    .report-table :is(th, td):first-child { padding-left: .75rem; }
+    .report-table :is(th, td):last-child { padding-right: .75rem; }
+    .report-table td { border-bottom-color: var(--sheet-line); }
+    .report-table > :is(thead, tbody) > tr > :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--sheet-line); }
+    .report-table > tbody > tr:nth-child(even) > td { background: var(--sheet-stripe); }
+}
+/* En Pacientes la línea entre el nombre fijo y el documento ya la pone el nombre: sin la segunda, no se ve doble. */
+@media (min-width: 40rem) {
+    .patients-sheet .fi-ta-table > :is(thead, tbody) > tr > :is(th, td):nth-child(2) { border-inline-start: 0; }
+}
+
+/*
+ * El estado de cada fila (Confirmada, En sala, Pendiente, Alerta médica…) lleva un punto de su color delante, como
+ * una luz de estado: se distingue de un vistazo de las pastillas grises, que solo dicen un dato (Efectivo, Yape).
+ */
+:is(.fi-ta-cell, .fi-in-entry) .fi-badge.fi-color:not(:has(.fi-icon))::before { content: ""; flex: none; width: .375rem; height: .375rem; border-radius: 999px; background: currentColor; box-shadow: 0 0 0 2px color-mix(in oklab, currentColor 18%, transparent); }
+
+/* En las listas y reportes cada cifra ocupa el mismo ancho: los montos, fechas y horas quedan alineados en columna. */
+.fi-ta-cell, .report-table td, .report-table th { font-variant-numeric: tabular-nums; }
+
+/*
+ * Los números de cada tarjeta (Hoy, la ficha del paciente, Reportes) en la Poppins de los títulos, y su ícono en un
+ * cuadrito del azul de la marca, como el de los títulos de las tarjetas. Las tarjetas toman un velo azul muy claro
+ * de arriba abajo: siguen blancas, pero con cuerpo.
+ */
+.dash-kpi-value, .fi-wi-stats-overview-stat-value { font-family: var(--display); font-weight: 700; letter-spacing: -.02em; color: var(--app-ink); }
+.dark .dash-kpi-value, .dark .fi-wi-stats-overview-stat-value { color: #fff; }
+.dash-kpi-icon, .pt-card-icon, .fi-wi-stats-overview-stat-label-ctn > .fi-icon { box-sizing: content-box; width: .875rem; height: .875rem; padding: .3rem; border-radius: .5rem; background: var(--primary-50); color: var(--primary-600); }
+.dark :is(.dash-kpi-icon, .pt-card-icon, .fi-wi-stats-overview-stat-label-ctn > .fi-icon) { background: color-mix(in oklab, var(--primary-400) 16%, transparent); color: var(--primary-300); }
+:root:not(.dark) :is(.dash-kpi, .pt-card, .fi-wi-stats-overview-stat) { background: linear-gradient(180deg, #fff 40%, color-mix(in oklab, var(--primary-50) 45%, #fff)); }
+
+/*
+ * El fondo de cada pantalla, con una luz azul muy suave arriba, como la de un consultorio: da profundidad sin
+ * quitarle contraste a nada (todo lo que se lee va sobre las tarjetas blancas).
+ */
+@media (min-width: 64rem) {
+    :root:not(.dark) .fi-body-has-navigation.fi-body-has-topbar .fi-main-ctn { background: radial-gradient(64rem 20rem at 22% -4rem, color-mix(in oklab, var(--primary-200) 34%, transparent), transparent 72%), radial-gradient(40rem 16rem at 92% -6rem, color-mix(in oklab, var(--menu-accent) 22%, transparent), transparent 70%), var(--app-bg); }
+    .dark .fi-body-has-navigation.fi-body-has-topbar .fi-main-ctn { background: radial-gradient(64rem 20rem at 22% -4rem, color-mix(in oklab, var(--primary-500) 12%, transparent), transparent 72%), var(--app-bg); }
+}
+
+/* El verde de cobrar, con el mismo brillo y la misma sombra que el azul de cada pantalla. */
+.fi-btn.fi-color-success:not(.fi-outlined) { background-image: linear-gradient(180deg, rgb(255 255 255 / .12), transparent); box-shadow: 0 1px 2px rgb(15 23 42 / .15), 0 4px 10px -4px color-mix(in oklab, var(--success-600) 60%, transparent); }
+
+/* Al escribir en un campo, un halo del azul de la marca alrededor del borde: se ve dónde está el cursor. */
+.fi-main .fi-input-wrp:focus-within { outline: 3px solid color-mix(in oklab, var(--primary-500) 18%, transparent); outline-offset: 0; }
+.dark .fi-main .fi-input-wrp:focus-within { outline-color: color-mix(in oklab, var(--primary-400) 28%, transparent); }
