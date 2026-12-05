@@ -1071,6 +1071,8 @@ class DashboardPanelTest extends TestCase
             // Y debajo, el detalle de cada día al tocarlo; abre en el primero que tiene huecos.
             ->assertSeeInOrder(['Hoy', '7'.self::NBSP.'h 20'.self::NBSP.'min libres', '09:40–13:00 · 15:00–19:00', 'Abrir la agenda de ese día', 'Mañana', 'Sin huecos', 'Miércoles 4', '8'.self::NBSP.'h libres'])
             ->assertSeeHtml('x-data="{ day: 0 }"')
+            // La fila dice cuántos días trae (de lunes a sábado): con el dedo, si no entran a 44 px de ancho, van en dos filas.
+            ->assertSeeHtml('data-days="6"')
             // El domingo no se atiende.
             ->assertDontSee('Domingo');
 
