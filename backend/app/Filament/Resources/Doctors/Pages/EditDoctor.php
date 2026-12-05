@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Doctors\Pages;
 
+use App\Filament\Concerns\KeepsSaveInView;
 use App\Filament\Pages\Agenda;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\Doctors\RelationManagers\TreatmentsRelationManager;
@@ -19,10 +20,9 @@ use Livewire\Attributes\On;
 
 class EditDoctor extends EditRecord
 {
-    protected static string $resource = DoctorResource::class;
+    use KeepsSaveInView;
 
-    /** "Guardar cambios" queda a la vista al pie de la pantalla: la ficha es larga y el botón se perdía al medio. */
-    public static bool $formActionsAreSticky = true;
+    protected static string $resource = DoctorResource::class;
 
     /** @var list<int> */
     protected array $alreadyOutsideSchedule = [];

@@ -14,7 +14,6 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
-use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
@@ -123,9 +122,7 @@ class WaitlistEntriesTable
                     EditAction::make()
                         ->modalHeading('Editar lo que espera')
                         ->modalWidth(Width::FiveExtraLarge)
-                        ->extraModalWindowAttributes(['class' => 'appointment-window'])
-                        ->stickyModalFooter()
-                        ->modalFooterActionsAlignment(Alignment::End),
+                        ->extraModalWindowAttributes(['class' => 'appointment-window']),
                     WaitlistEntryActions::release(),
                     WaitlistEntryActions::remove(),
                 ]),

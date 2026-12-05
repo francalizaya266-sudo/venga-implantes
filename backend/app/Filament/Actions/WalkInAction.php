@@ -31,7 +31,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
-use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Size;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -57,8 +56,6 @@ final class WalkInAction
             // Como "Nueva cita": a la izquierda quién y qué; a la derecha lo que conviene ver antes de pasarlo.
             ->modalWidth(Width::FiveExtraLarge)
             ->extraModalWindowAttributes(['class' => 'appointment-window'])
-            ->stickyModalFooter()
-            ->modalFooterActionsAlignment(Alignment::End)
             ->modalSubmitActionLabel('Pasar a sala')
             // Si ya está en sala o lo atienden, el botón dice que abre otra atención; sin hueco hoy, no se ofrece.
             ->modalSubmitAction(fn (Action $action, array $mountedActions) => $action

@@ -96,6 +96,9 @@ enum MessageTemplateKey: string implements HasLabel
     /** Los datos de la cita que cualquiera de esos avisos puede llevar, aunque su texto original no los use. */
     private const APPOINTMENT_DATA = ['tratamiento', 'cuando', 'fecha', 'hora', 'doctor', 'donde', 'precio', 'indicaciones', 'consultorio', 'paciente'];
 
+    /** Donde empiezan los enlaces de ejemplo. En la vista previa se cambia por la dirección de la página web. */
+    public const EXAMPLE_SITE = 'https://tu-pagina-web';
+
     /** @var array<string, string> Qué pone cada dato entre llaves. Donde un aviso lo usa para otra cosa, lo dice ownPlaceholderHelp(). */
     private const PLACEHOLDER_HELP = [
         'nombre' => 'el nombre de quien recibe el aviso',
@@ -143,6 +146,58 @@ enum MessageTemplateKey: string implements HasLabel
         'sin_confirmar' => 'cuántas citas de ese día siguen sin confirmar',
         'implantes' => 'cada implante con su pieza, marca, medida, lote, serie, fecha y quién lo colocó',
         'encuesta' => 'el enlace donde responde la pregunta con un toque',
+    ];
+
+    /**
+     * Un valor de ejemplo por dato, escrito como sale de verdad en el aviso: con eso se arma la vista previa al editar
+     * un texto. El nombre y la dirección del consultorio no van aquí: son los de Ajustes (WhatsAppOutbox::example()).
+     *
+     * @var array<string, string>
+     */
+    private const PLACEHOLDER_EXAMPLES = [
+        'nombre' => 'María',
+        'paciente' => 'María Quispe Mamani',
+        'tratamiento' => 'limpieza dental',
+        'fecha' => 'lunes 16 de noviembre',
+        'hora' => "4:00\u{00A0}p.\u{00A0}m.",
+        'cuando' => 'de mañana lunes 16 de noviembre',
+        'doctor' => 'Dra. Ana Torres',
+        'precio' => 'Precio: desde S/ 120. Pagas en el consultorio con Yape, Plin, tarjeta o efectivo.',
+        'indicaciones' => 'Antes de venir: ven con los dientes cepillados.',
+        'cuidados' => "- Hoy no comas ni tomes nada con colorante.\n- Si sientes sensibilidad, usa pasta para dientes sensibles.",
+        'enlace' => self::EXAMPLE_SITE.'/c/k3x9…',
+        'pacientes' => 'María, Rosa y Mateo',
+        'citas' => "• María: limpieza dental a las 4:00\u{00A0}p.\u{00A0}m.\n• Rosa: control de ortodoncia a las 4:30\u{00A0}p.\u{00A0}m.\n• Mateo: evaluación a las 5:00\u{00A0}p.\u{00A0}m.\nTodas con Dra. Ana Torres.",
+        'receta' => "• Ibuprofeno 400 mg: 1 tableta cada 8 horas por 3 días\n• Clorhexidina 0.12 %: enjuague 2 veces al día por 7 días",
+        'plan' => "• Limpieza dental: S/ 120.00\n• 2 resinas: S/ 300.00\nTotal: S/ 420.00",
+        'total' => 'S/ 420.00',
+        'vigencia' => ' (vale hasta el 30 de noviembre)',
+        'hasta' => 'lunes 30 de noviembre',
+        'cuota' => 'cuota 2 de 6',
+        'monto' => 'S/ 250.00',
+        'pendiente' => '2 resinas y 1 control',
+        'control' => 'control y limpieza',
+        'medio' => 'yape',
+        'numero' => 'N.º 000128',
+        'detalle' => '• Limpieza dental: S/ 120.00',
+        'saldo' => 'Al día',
+        'opinion' => 'https://g.page/r/tu-consultorio/review',
+        'promocion' => 'Blanqueamiento de verano: 20 % de descuento.',
+        'pagina' => self::EXAMPLE_SITE.'/promociones/blanqueamiento-de-verano',
+        'que_paso' => 'No pudimos verte en tu cita de limpieza dental del lunes 16 de noviembre.',
+        'motivo' => 'La Dra. Ana Torres no podrá atender el lunes 16 de noviembre.',
+        'cobrado' => 'S/ 1,240.00 (Efectivo S/ 540.00 · Yape S/ 700.00)',
+        'arqueo' => 'cuadra',
+        'cerro' => 'Rosa Mamani',
+        'atendidos' => '9',
+        'faltas' => '1',
+        'sin_cerrar' => '0',
+        'descuentos' => 'ninguno',
+        'precios' => 'ninguno',
+        'siguiente' => 'martes 17',
+        'sin_confirmar' => '2',
+        'implantes' => '• Pieza 36: Neodent, 4.3 × 10 mm. Lote 2291, serie A1552. Colocado el 16/11/2026 por Dra. Ana Torres.',
+        'encuesta' => self::EXAMPLE_SITE.'/e/k3x9…',
     ];
 
     /** Su {enlace} abre Mi cuenta, aunque el aviso sea de una cita: así entra directo a su cuenta y la maneja desde ahí. */
@@ -231,6 +286,52 @@ enum MessageTemplateKey: string implements HasLabel
             self::CampaignAnnouncement => ['hasta' => 'el último día de la promoción'],
             self::MissedVisit => ['tratamiento' => 'el tratamiento de la cita que perdió', 'fecha' => 'el día de esa cita'],
             self::DaySummary => ['fecha' => 'el día del resumen'],
+            default => [],
+        };
+    }
+
+    /**
+     * Las palabras entre llaves de un texto que este aviso no sabe llenar (casi siempre, una mal escrita): saldrían
+     * tal cual en el mensaje. Se avisa al editar el texto.
+     *
+     * @return list<string> Como están escritas: "{nonbre}".
+     */
+    public function unknownPlaceholders(string $body): array
+    {
+        preg_match_all('/\{\w+\}/', $body, $written);
+        // La dirección sola: no se ofrece (para eso está {donde}), pero los avisos de una cita la siguen llenando.
+        $known = [...array_keys($this->placeholders()), ...(in_array($this, self::ABOUT_AN_APPOINTMENT, true) ? ['{direccion}'] : [])];
+
+        return array_values(array_unique(array_diff($written[0], $known)));
+    }
+
+    /**
+     * Un ejemplo de cada dato que este aviso sabe llenar, para la vista previa de su texto: los mismos datos que
+     * placeholders(), con un valor como el que recibe el paciente.
+     *
+     * @return array<string, string> "{dato}" => ejemplo.
+     */
+    public function examples(): array
+    {
+        $examples = [...self::PLACEHOLDER_EXAMPLES, ...$this->ownPlaceholderExamples()];
+
+        return collect(array_keys($this->placeholders()))
+            ->mapWithKeys(fn (string $placeholder) => [$placeholder => $examples[trim($placeholder, '{}')] ?? ''])
+            ->all();
+    }
+
+    /**
+     * El ejemplo de un dato que en este aviso pone otra cosa que en los demás (como en ownPlaceholderHelp()).
+     *
+     * @return array<string, string>
+     */
+    private function ownPlaceholderExamples(): array
+    {
+        return match ($this) {
+            self::FamilyReminder => ['indicaciones' => "Antes de venir:\n• María y Mateo: ven con los dientes cepillados."],
+            self::WaitlistOffer => ['hasta' => "6:00\u{00A0}p.\u{00A0}m."],
+            self::InstallmentReminder, self::InstallmentOverdue => ['plan' => 'ortodoncia completa'],
+            self::PaymentReceipt => ['fecha' => '16/11/2026', 'monto' => 'S/ 120.00'],
             default => [],
         };
     }

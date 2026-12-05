@@ -101,7 +101,7 @@ class SystemHealth extends Widget
         if ($failed > 0) {
             $issues[] = [
                 'heading' => $failed === 1 ? '1 aviso de WhatsApp no se pudo enviar esta semana' : "{$failed} avisos de WhatsApp no se pudieron enviar esta semana",
-                'description' => 'La API de WhatsApp los rechazó. Revisa el motivo en cada aviso y envíalos a mano si hace falta.',
+                'description' => 'WhatsApp no los aceptó. Revisa el motivo en cada aviso y envíalos a mano si hace falta.',
                 'url' => WhatsappMessageResource::getUrl('index', ['tab' => 'failed']),
                 'link' => 'Ver avisos',
             ];

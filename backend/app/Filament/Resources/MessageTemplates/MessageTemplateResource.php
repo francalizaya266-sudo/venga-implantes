@@ -2,10 +2,13 @@
 
 namespace App\Filament\Resources\MessageTemplates;
 
+use App\Enums\MessageChannel;
 use App\Enums\MessageTemplateKey;
 use App\Filament\Concerns\HasSpanishLabels;
 use App\Filament\Resources\MessageTemplates\Pages\ManageMessageTemplates;
+use App\Filament\Support\InsertAtCursor;
 use App\Models\MessageTemplate;
+use App\Services\WhatsApp\WhatsAppOutbox;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -14,13 +17,20 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Size;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 /** Textos de los avisos de WhatsApp. Las palabras entre llaves se reemplazan solas. */
 class MessageTemplateResource extends Resource
@@ -44,19 +54,31 @@ class MessageTemplateResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(['default' => 1, 'lg' => 2])
             ->components([
+                // A la izquierda se escribe; a la derecha se ve cómo llega, con datos de ejemplo.
                 Textarea::make('body')
                     ->label('Texto')
-                    ->rows(8)
+                    ->rows(12)
                     ->required()
+                    // El cursor empieza en el texto, no en el primer botón de arriba.
+                    ->autofocus()
+                    ->live(debounce: 500)
+                    ->aboveContent(fn (?MessageTemplate $record) => self::insertButtons($record))
                     ->helperText(fn (?MessageTemplate $record) => self::placeholdersHelp($record)),
+                View::make('filament.forms.message-preview')
+                    ->viewData(fn (Get $get, ?MessageTemplate $record) => self::preview($record, (string) $get('body'))),
                 Toggle::make('is_active')
                     ->label('Usar este texto')
-                    ->helperText('Si lo desactivas, se usa el texto original del sistema.'),
-                Section::make('API oficial de WhatsApp (etapa 2)')
-                    ->description('Solo cuando el consultorio active la API de Meta.')
+                    ->helperText('Si lo desactivas, se usa el texto original del sistema.')
+                    ->columnSpanFull(),
+                // Solo le sirve a quien instaló el envío automático: sin esa conexión, ni se muestra.
+                Section::make('Conexión oficial de WhatsApp')
+                    ->description('Para el técnico que instaló el envío automático: el nombre con que WhatsApp aprobó este texto.')
                     ->collapsed()
                     ->columns(2)
+                    ->columnSpanFull()
+                    ->visible(fn () => app(WhatsAppOutbox::class)->channel() === MessageChannel::CloudApi)
                     ->schema([
                         TextInput::make('api_template_name')
                             ->label('Nombre de la plantilla aprobada'),
@@ -65,6 +87,54 @@ class MessageTemplateResource extends Resource
                             ->default('es'),
                     ]),
             ]);
+    }
+
+    /**
+     * Un botón por cada dato que ese aviso sabe llenar: al tocarlo, lo escribe en el texto donde está el cursor. Así
+     * no hay que escribir las llaves a mano ni acordarse de cómo se llama cada dato.
+     *
+     * @return list<Component|Action>
+     */
+    private static function insertButtons(?MessageTemplate $record): array
+    {
+        if ($record === null) {
+            return [];
+        }
+
+        /** @var MessageTemplateKey $key */
+        $key = $record->key;
+
+        return [
+            Text::make('Agregar un dato:'),
+            ...collect($key->placeholders())
+                ->map(fn (string $help, string $placeholder): Action => Action::make('insert_'.trim($placeholder, '{}'))
+                    ->label($placeholder)
+                    ->tooltip(Str::ucfirst($help))
+                    ->button()
+                    ->outlined()
+                    ->color('gray')
+                    ->size(Size::ExtraSmall)
+                    ->alpineClickHandler(InsertAtCursor::js($placeholder)))
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * Lo que muestra la vista previa: el texto con datos de ejemplo y las palabras entre llaves que este aviso no
+     * sabe llenar.
+     *
+     * @return array{text: string, unknown: list<string>}
+     */
+    private static function preview(?MessageTemplate $record, string $body): array
+    {
+        /** @var MessageTemplateKey|null $key */
+        $key = $record?->key;
+
+        return [
+            'text' => $key === null ? $body : app(WhatsAppOutbox::class)->example($key, $body),
+            'unknown' => $key?->unknownPlaceholders($body) ?? [],
+        ];
     }
 
     /**
@@ -103,7 +173,8 @@ class MessageTemplateResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
-                    ->modalHeading(fn (MessageTemplate $record) => $record->key->getLabel()),
+                    ->modalHeading(fn (MessageTemplate $record) => $record->key->getLabel())
+                    ->modalWidth(Width::FiveExtraLarge),
                 Action::make('reset')
                     ->label('Texto original')
                     ->icon(Heroicon::OutlinedArrowUturnLeft)

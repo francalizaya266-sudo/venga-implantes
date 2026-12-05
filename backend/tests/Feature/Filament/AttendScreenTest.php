@@ -19,6 +19,7 @@ use App\Services\Clinical\ConsultationService;
 use Database\Seeders\CatalogSeeder;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesAgenda;
 use Tests\TestCase;
@@ -233,6 +234,33 @@ class AttendScreenTest extends TestCase
         $old->delete();
         Consent::query()->update(['revoked_at' => now()]);
         $this->assertFalse(ConsultationForm::consentStatus($consultation));
+    }
+
+    public function test_the_bar_shrinks_when_going_down_the_page_and_keeps_the_alerts_and_the_finish_button(): void
+    {
+        [$doctor, $consultation] = $this->consultation();
+        $this->actingAs($doctor->user);
+
+        // La barra sabe si está encogida y guarda como margen el alto que suelta, para que lo de abajo no salte. Cada
+        // paso lleva su nombre aparte de su número: encogida, solo el actual lo muestra.
+        Livewire::test(EditConsultation::class, ['record' => $consultation->getRouteKey()])
+            ->assertSeeHtml([
+                'x-bind:class="{ \'is-compact\': compact }"',
+                'x-bind:style="{ marginBottom: compact && slack ? slack + \'px\' : null }"',
+                '<span class="cb-step-label">Antes de empezar</span>',
+                '<span class="cb-step-label">Para el paciente</span>',
+            ]);
+
+        $css = (string) file_get_contents(public_path('css/panel.css'));
+        $hidden = explode(', ', Str::betweenFirst($css, '.consultation-bar.is-compact :is(', ') { display: none; }'));
+
+        // Encogida esconde lo que se puede leer arriba: la edad y el tratamiento, lo que está en orden, la hora y los
+        // nombres de las herramientas. El nombre, las alertas, lo que falta, los pasos y los botones no se esconden.
+        $this->assertSame([], array_values(array_diff(['.cb-meta', '.cb-flag.is-ok', '.cb-clock', '.cb-tool-label'], $hidden)));
+        $this->assertSame([], array_values(array_intersect(['.cb-name', '.cb-flags', '.cb-flag', '.cb-flag.is-danger', '.cb-flag.is-caution', '.cb-flag.is-warning', '.cb-sections', '.cb-actions', '.cb-finish', '.cb-unsaved'], $hidden)));
+
+        // Por el hueco que queda debajo de la barra encogida se puede tocar lo que pasa por ahí.
+        $this->assertStringContainsString('.fi-grid-col:has(> .fi-sc-component > .consultation-bar.is-compact) { pointer-events: none; }', $css);
     }
 
     public function test_the_bar_marks_the_sections_that_already_have_something(): void

@@ -842,9 +842,9 @@ class AppointmentForm
     }
 
     /**
-     * Datos mínimos del paciente nuevo, en la misma ventana de la cita.
+     * Datos mínimos del paciente nuevo, en la misma ventana de la cita: los campos y la fila que junta el documento.
      *
-     * @return list<Field>
+     * @return list<Component>
      */
     public static function newPatientFields(): array
     {

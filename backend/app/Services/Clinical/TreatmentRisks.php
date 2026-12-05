@@ -13,6 +13,9 @@ use App\Models\Patient;
  */
 final class TreatmentRisks
 {
+    /** Desde qué edad se pregunta si fuma: la misma con que la ficha de salud de la web deja de tratarlo como niño. */
+    private const ASKED_ABOUT_SMOKING_FROM = 12;
+
     /**
      * @param  bool  $hasConsent  El tratamiento tiene su consentimiento para firmar.
      * @return list<string>
@@ -24,6 +27,7 @@ final class TreatmentRisks
         $age = $patient->age;
         $pregnant = (bool) $background?->is_pregnant;
         $weeks = $background?->pregnancy_weeks;
+        $smokes = $background?->smoker;
         $works = $kind->usesAnesthesia() || $kind === TreatmentKind::Cleaning;
 
         $heart = array_filter([
@@ -42,8 +46,11 @@ final class TreatmentRisks
                 ? 'Anticoagulantes o coagulación: que no los deje sin hablar con su médico. Con warfarina, pide su INR reciente: con 3.5 o menos, por lo general se puede. Ten hemostático y sutura a mano.' : null,
             MedicationCheck::takesBoneDrugs($patient) && $kind->isSurgical()
                 ? 'Bifosfonatos: el hueso puede no sanar (osteonecrosis). Explícaselo: su consentimiento ya lo dice.' : null,
-            $background?->smoker && $kind->isSurgical()
+            $smokes && $kind->isSurgical()
                 ? 'Fuma: '.($kind === TreatmentKind::Implant ? 'más riesgo de que el implante falle' : 'más riesgo de alveolitis').'. Pídele que no fume al menos 72 horas.' : null,
+            // Con antecedentes registrados pero sin esa respuesta, no se da por hecho que no fuma: se pregunta.
+            $background !== null && $smokes === null && $kind->isSurgical() && ! self::isChild($age)
+                ? 'No se le preguntó si fuma: pregúntale antes de empezar. Si fuma, hay '.($kind === TreatmentKind::Implant ? 'más riesgo de que el implante falle' : 'más riesgo de alveolitis').'.' : null,
             $kind === TreatmentKind::Whitening && ($pregnant || $background?->is_breastfeeding)
                 ? 'Embarazo o lactancia: posterga el blanqueamiento.' : null,
             $kind === TreatmentKind::Whitening && $age !== null && $age < 18
@@ -61,6 +68,12 @@ final class TreatmentRisks
             $hasConsent && $age !== null && $age < 18
                 ? 'Es menor de edad: el consentimiento lo firma su apoderado.' : null,
         ]));
+    }
+
+    /** A un niño no se le pregunta si fuma (tampoco en su ficha de salud de la web). Sin edad, se pregunta. */
+    private static function isChild(?int $age): bool
+    {
+        return $age !== null && $age < self::ASKED_ABOUT_SMOKING_FROM;
     }
 
     /**

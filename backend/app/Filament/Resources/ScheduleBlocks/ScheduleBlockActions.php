@@ -113,10 +113,11 @@ final class ScheduleBlockActions
                     ->visible(fn (Get $get) => app(BlockScheduler::class)->pendingHolidays((int) $get('year')) !== []),
                 Text::make(fn (Get $get) => 'Los feriados que quedan de '.$get('year').' ya están bloqueados.')
                     ->visible(fn (Get $get) => app(BlockScheduler::class)->pendingHolidays((int) $get('year')) === []),
-                // De dónde sale la lista: con Nager.Date al día, o solo la del sistema si no respondió.
+                // De dónde sale la lista, sin el nombre del servicio (Nager.Date): al día por internet, o solo la del
+                // sistema si la consulta no respondió.
                 Text::make(fn (Get $get) => app(HolidayCalendar::class)->includesNagerDate((int) $get('year'))
-                    ? 'Lista de feriados nacionales al día, consultada en Nager.Date (date.nager.at).'
-                    : 'Nager.Date no respondió: es la lista de feriados que trae el sistema. Revisa si se agregó alguno por ley.'),
+                    ? 'Lista de feriados nacionales al día: se acaba de consultar por internet.'
+                    : 'No se pudo consultar la lista por internet: estos son los feriados que el sistema ya conoce. Revisa si este año se agregó alguno por ley.'),
             ])
             ->action(function (array $data): void {
                 /** @var User $user */

@@ -34,7 +34,6 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
-use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Size;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -68,8 +67,6 @@ final class WaitlistEntryActions
             ->modalDescription('Para quien quiere un horario antes o un día que hoy está lleno.')
             ->modalWidth(Width::FiveExtraLarge)
             ->extraModalWindowAttributes(['class' => 'appointment-window'])
-            ->stickyModalFooter()
-            ->modalFooterActionsAlignment(Alignment::End)
             ->modalSubmitActionLabel('Anotar')
             ->modalSubmitAction(fn (Action $action) => $action->size(Size::Large))
             ->schema(fn (Schema $schema) => WaitlistEntryResource::form($schema))
@@ -169,8 +166,6 @@ final class WaitlistEntryActions
             ->modalDescription('Elige el día y el horario. Se abrirá WhatsApp con el mensaje listo: solo presiona Enviar.')
             ->modalWidth(Width::SixExtraLarge)
             ->extraModalWindowAttributes(['class' => 'appointment-window'])
-            ->stickyModalFooter()
-            ->modalFooterActionsAlignment(Alignment::End)
             ->modalSubmitActionLabel('Abrir WhatsApp')
             // Como "Enviar por WhatsApp": la pestaña se abre en el mismo toque, para que el navegador no la bloquee.
             ->modalSubmitAction(fn (Action $action) => $action->size(Size::Large)->extraAttributes(SendWhatsAppAction::OPENS_TAB_ON_CLICK))

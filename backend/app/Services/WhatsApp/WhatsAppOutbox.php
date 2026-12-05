@@ -233,12 +233,39 @@ class WhatsAppOutbox
 
         $replacements = collect($params)->mapWithKeys(fn ($v, $k) => ['{'.$k.'}' => (string) $v])->all();
 
-        // Un dato vacío (como {precio} si el tratamiento no muestra su precio) no deja líneas en blanco de más.
-        $body = preg_replace("/\n{3,}/", "\n\n", strtr($body, $replacements));
-        // "a las {hora}." no deja "a. m..": la hora ya termina en punto.
-        $body = str_replace(["a.\u{00A0}m..", "p.\u{00A0}m.."], ["a.\u{00A0}m.", "p.\u{00A0}m."], $body);
+        return ['body' => self::fill($body, $replacements), 'params' => $params];
+    }
 
-        return ['body' => $body, 'params' => $params];
+    /**
+     * Cómo queda un texto con datos de ejemplo, para verlo mientras se escribe: María, su limpieza del lunes 16… El
+     * nombre y la dirección del consultorio son los de Ajustes, y los enlaces empiezan con la dirección de la página
+     * web. Un dato que este aviso no sabe llenar se queda entre llaves, igual que al enviarlo.
+     */
+    public function example(MessageTemplateKey $key, string $body): string
+    {
+        $examples = array_map(fn (string $example): string => str_replace(MessageTemplateKey::EXAMPLE_SITE, rtrim(url('/'), '/'), $example), $key->examples());
+        $replacements = [
+            ...$examples,
+            '{consultorio}' => (string) Setting::get('clinic.name'),
+            '{donde}' => self::whereWeAre(),
+            '{direccion}' => (string) Setting::get('clinic.address'),
+        ];
+
+        return trim(self::fill($body, array_diff_key($replacements, array_flip($key->unknownPlaceholders($body)))));
+    }
+
+    /**
+     * Pone cada dato en su lugar y limpia lo que deja un dato vacío.
+     *
+     * @param  array<string, string>  $replacements  "{dato}" => lo que pone.
+     */
+    private static function fill(string $body, array $replacements): string
+    {
+        // Un dato vacío (como {precio} si el tratamiento no muestra su precio) no deja líneas en blanco de más.
+        $body = (string) preg_replace("/\n{3,}/", "\n\n", strtr($body, $replacements));
+
+        // "a las {hora}." no deja "a. m..": la hora ya termina en punto.
+        return str_replace(["a.\u{00A0}m..", "p.\u{00A0}m.."], ["a.\u{00A0}m.", "p.\u{00A0}m."], $body);
     }
 
     /** "Te esperamos en" y la dirección del consultorio con su distrito, o nada si en Ajustes no hay dirección. */

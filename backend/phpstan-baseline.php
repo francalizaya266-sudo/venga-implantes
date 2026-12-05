@@ -671,11 +671,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Resources/Appointments/Schemas/AppointmentForm.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Method App\\Filament\\Resources\\Appointments\\Schemas\\AppointmentForm::newPatientFields() should return list<Filament\\Forms\\Components\\Field> but returns array{Filament\\Forms\\Components\\TextInput, Filament\\Forms\\Components\\TextInput, Filament\\Forms\\Components\\TextInput, Filament\\Forms\\Components\\Select, Filament\\Forms\\Components\\DatePicker, Filament\\Schemas\\Components\\Grid, Filament\\Forms\\Components\\Radio}.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Resources/Appointments/Schemas/AppointmentForm.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Parameter #1 $plan of static method App\\Services\\Clinical\\TreatmentPlanService::paymentModes() expects App\\Models\\TreatmentPlan, Illuminate\\Database\\Eloquent\\Model given.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Resources/Appointments/Schemas/AppointmentForm.php',

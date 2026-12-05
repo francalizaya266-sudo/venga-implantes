@@ -30,6 +30,10 @@ class WeeklySchedule extends Repeater
             fn (WeeklySchedule $component): Action => $component->getAddRangeAction(),
             fn (WeeklySchedule $component): Action => $component->getSeasonAction(),
         ]);
+
+        // La papelera de cada tramo va en gris, como el calendario de al lado: doce papeleras rojas hacían ver el
+        // horario como una lista de errores. El rojo queda para lo urgente.
+        $this->deleteAction(fn (Action $action): Action => $action->label('Quitar tramo')->tooltip('Quitar tramo')->icon(Heroicon::OutlinedTrash)->color('gray'));
     }
 
     /**

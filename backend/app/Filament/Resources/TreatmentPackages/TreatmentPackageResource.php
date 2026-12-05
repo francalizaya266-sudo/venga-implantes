@@ -162,8 +162,12 @@ class TreatmentPackageResource extends Resource
                     ->label('2x1')
                     ->helperText('Con el mismo pago se atiende otra persona: un familiar o alguien que trae el paciente.')
                     ->default(false),
+                // Plegado y con su resumen a la vista ("Pago único de S/ 4,600.00."): así la ventana muestra primero qué
+                // incluye el paquete y cuánto cuesta, y esto se abre solo para cambiarlo.
                 Section::make('Cómo se puede pagar')
                     ->compact()
+                    ->description(fn (Get $get) => self::paymentSummary($get))
+                    ->collapsed()
                     ->schema([
                         Grid::make(['default' => 1, 'md' => 3])->schema([
                             Toggle::make('allows_upfront')
@@ -203,8 +207,6 @@ class TreatmentPackageResource extends Resource
                                 $set('allows_installments', false);
                             })
                             ->dehydrated(false),
-                        Text::make(fn (Get $get) => self::paymentSummary($get))
-                            ->weight(FontWeight::Bold),
                     ]),
                 Textarea::make('description')
                     ->label('Condiciones para el paciente')

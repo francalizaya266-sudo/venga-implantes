@@ -44,7 +44,7 @@ class PatientsRelationManager extends RelationManager
                         ->default(PatientRelationship::Child->value)
                         ->required(),
                     PatientForm::birthDateInput(),
-                    TextInput::make('document_number')->label('DNI')->maxLength(20),
+                    TextInput::make('document_number')->label('DNI')->inputMode('numeric')->maxLength(20),
                 ]),
             ]);
     }

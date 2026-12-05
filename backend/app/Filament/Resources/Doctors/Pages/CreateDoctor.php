@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Doctors\Pages;
 
+use App\Filament\Concerns\KeepsSaveInView;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\Doctors\Schemas\DoctorForm;
 use App\Models\Doctor;
@@ -11,6 +12,8 @@ use Filament\Resources\Pages\CreateRecord;
 
 class CreateDoctor extends CreateRecord
 {
+    use KeepsSaveInView;
+
     protected static string $resource = DoctorResource::class;
 
     protected static ?string $title = 'Nuevo doctor';
@@ -18,8 +21,6 @@ class CreateDoctor extends CreateRecord
     protected static ?string $breadcrumb = 'Nuevo';
 
     protected static bool $canCreateAnother = false;
-
-    public static bool $formActionsAreSticky = true;
 
     /** "Guardar", como en todas las ventanas de alta: aquí decía "Crear". */
     protected function getCreateFormAction(): Action

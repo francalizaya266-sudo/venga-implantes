@@ -100,6 +100,28 @@ class PatientSafetyChecksTest extends TestCase
         $this->assertSame('Pieza 36 · Caras MO · Color A2 · Con anestesia', TreatmentKind::Filling->summary(['tooth' => '36', 'surfaces' => 'MO', 'shade' => 'A2', 'anesthesia' => true, 'pulp_protection' => false]));
     }
 
+    public function test_before_a_surgery_it_asks_about_smoking_when_nobody_asked(): void
+    {
+        $notAsked = $this->patient(40, ['conditions' => []]);
+
+        $this->assertSame(
+            ['No se le preguntó si fuma: pregúntale antes de empezar. Si fuma, hay más riesgo de alveolitis.'],
+            TreatmentRisks::for($notAsked, TreatmentKind::Extraction),
+        );
+        $this->assertSame(
+            ['No se le preguntó si fuma: pregúntale antes de empezar. Si fuma, hay más riesgo de que el implante falle.'],
+            TreatmentRisks::for($notAsked, TreatmentKind::Implant),
+        );
+        // Una resina no es cirugía: no hace falta saberlo hoy.
+        $this->assertSame([], TreatmentRisks::for($notAsked, TreatmentKind::Filling));
+
+        // Quien dijo que no fuma no lleva aviso; a un niño no se le pregunta.
+        $this->assertSame([], TreatmentRisks::for($this->patient(40, ['smoker' => false]), TreatmentKind::Extraction));
+        $this->assertSame([], TreatmentRisks::for($this->patient(9, ['conditions' => []]), TreatmentKind::Extraction));
+        // Sin antecedentes registrados lo que falta son los antecedentes enteros: eso lo dice su propio aviso.
+        $this->assertSame([], TreatmentRisks::for($this->patient(40), TreatmentKind::Extraction));
+    }
+
     /** @param  array<string, mixed>  $background */
     private function patient(int $age, array $background = []): Patient
     {

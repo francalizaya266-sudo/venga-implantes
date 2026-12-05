@@ -6,7 +6,6 @@ use App\Enums\Sex;
 use App\Filament\Actions\EditMedicalBackgroundAction;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Support\ClinicalAlerts;
-use App\Filament\Support\PageLayout;
 use App\Livewire\OdontogramChart;
 use App\Models\MedicalBackground;
 use App\Models\Patient;
@@ -25,9 +24,10 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * La historia clínica en dos columnas: a la izquierda los antecedentes (y los implantes colocados), a la derecha
- * el odontograma, ancho. Arriba, solo si hay algo que cuidar, la alerta médica. Debajo, en pestañas, las
- * atenciones, los presupuestos, las radiografías y los consentimientos. En el celular, una debajo de la otra.
+ * La historia clínica, de arriba abajo: la alerta médica (o el aviso de que faltan los antecedentes), el odontograma a
+ * todo el ancho y, debajo, lado a lado, los antecedentes, el plan vigente y los implantes colocados. Al final, en
+ * pestañas, las atenciones, los presupuestos, las radiografías y los consentimientos. En el celular, una debajo de
+ * la otra.
  */
 class ClinicalRecordInfolist
 {
@@ -37,23 +37,31 @@ class ClinicalRecordInfolist
     public static function configure(Schema $schema): Schema
     {
         return $schema
-            ->columns(PageLayout::PROFILE_COLUMNS)
+            ->columns(1)
             ->components([
-                // Un solo aviso: arriba va solo lo que hay que cuidar; que falten, lo dice su recuadro.
-                Group::make(fn (Patient $record) => array_filter([ClinicalAlerts::callout($record, withLink: false)]))
-                    ->visible(fn (Patient $record) => ClinicalAlerts::for($record) !== [])
-                    ->columnSpanFull(),
-                Group::make([self::background(), self::plan(), self::implants()])
-                    ->columnSpan(PageLayout::NARROW),
+                // Arriba, lo que hay que cuidar. Si nunca se registraron los antecedentes también se dice aquí, con su
+                // botón: su recuadro ya no está en la primera pantalla, que ahora ocupa el odontograma.
+                Group::make(fn (Patient $record) => array_filter([ClinicalAlerts::callout($record, withLink: false, canComplete: true)]))
+                    ->key('clinicalAlert')
+                    ->visible(fn (Patient $record) => ClinicalAlerts::for($record) !== [] || $record->medicalBackground === null),
+                // A todo el ancho: al lado de los antecedentes cada pieza medía 41 px y sus siglas (CE, TC) se dibujaban a 9.
                 Section::make('Odontograma')
                     ->icon(Heroicon::OutlinedSquares2x2)
                     ->description('El más reciente. Elige una fecha para ver cómo estaba antes.')
                     ->collapsible()
                     ->schema([
                         Livewire::make(OdontogramChart::class)->key('odontogram'),
-                    ])
-                    ->columnSpan(PageLayout::WIDE),
+                    ]),
+                // Tantas columnas como recuadros haya: solo, el de antecedentes ocupa la fila entera.
+                Group::make([self::background(), self::plan(), self::implants()])
+                    ->columns(fn (Patient $record) => ['default' => 1, '@3xl' => min(2, self::cardsInTheRow($record)), '@6xl' => self::cardsInTheRow($record), '!@lg' => min(2, self::cardsInTheRow($record))]),
             ]);
+    }
+
+    /** Cuántos recuadros van debajo del odontograma: los antecedentes siempre; el plan y los implantes, si tiene. */
+    private static function cardsInTheRow(Patient $patient): int
+    {
+        return 1 + (int) self::openPlans($patient)->isNotEmpty() + (int) app(InventoryService::class)->implantsOf($patient)->isNotEmpty();
     }
 
     /**
@@ -104,11 +112,12 @@ class ClinicalRecordInfolist
                     TextEntry::make('medicalBackground.smoker')
                         ->label('Fuma')
                         ->formatStateUsing(fn (?bool $state) => $state ? 'Sí' : 'No')
-                        ->placeholder('No registrado'),
+                        ->placeholder('No se preguntó'),
                     TextEntry::make('medicalBackground.surgeries')->label('Operaciones')->placeholder('—'),
                     TextEntry::make('medicalBackground.notes')->label('Otras notas')->placeholder('—'),
                 ])
-                    ->columns(2)
+                    // Con la fila para él solo, sus datos van en cuatro columnas y el recuadro queda bajo.
+                    ->columns(fn (Patient $record) => self::cardsInTheRow($record) === 1 ? ['default' => 2, '@3xl' => 4, '!@lg' => 4] : 2)
                     ->columnSpanFull()
                     ->visible(fn (Patient $record) => $record->medicalBackground !== null),
             ]);

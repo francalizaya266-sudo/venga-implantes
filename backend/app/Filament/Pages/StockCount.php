@@ -22,6 +22,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Collection;
@@ -107,7 +108,7 @@ class StockCount extends Page
                         Actions::make([
                             Action::make('save')->label('Guardar conteo')->submit('save'),
                             Action::make('back')->label('Volver al inventario')->color('gray')->url(SupplyResource::getUrl('index')),
-                        ]),
+                        ])->alignment(Alignment::End),
                     ]),
             ]);
     }

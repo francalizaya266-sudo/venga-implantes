@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Illuminate\Support\Arr;
 
 /**
@@ -52,6 +53,7 @@ trait EditsSettings
         $this->rememberData();
     }
 
+    /** "Guardar" va en la barra fija de abajo, a la derecha, como en los demás formularios de página. */
     public function content(Schema $schema): Schema
     {
         return $schema
@@ -62,7 +64,7 @@ trait EditsSettings
                     ->footer([
                         Actions::make([
                             Action::make('save')->label('Guardar')->submit('save'),
-                        ]),
+                        ])->alignment(Alignment::End)->sticky(),
                     ]),
             ]);
     }

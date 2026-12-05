@@ -23,6 +23,8 @@
         } catch (error) {}
     };
     const coarse = () => window.matchMedia('(pointer: coarse)').matches;
+    // Una tablet: se toca con el dedo y el dibujo entra entero, pero achicado (de 42 a 48 px por pieza).
+    const onTablet = () => coarse() && window.matchMedia('(min-width: 40rem) and (min-height: 40rem)').matches;
     const typing = (el) => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
     const ZONES = ['top', 'right', 'bottom', 'left', 'center'];
     // La boca en 3D de cada odontograma de la página: fuera de Alpine, para que no la vuelva reactiva.
@@ -58,6 +60,7 @@
         restOpen: false,
         filter: null,
         expanded: false,
+        enlargedItself: false,
 
         // El buscador: un hallazgo por nombre, o lo escrito o dictado («36 MO caries»).
         query: '',
@@ -291,6 +294,10 @@
             this.spanStart = null;
             this.paint();
 
+            if (condition) {
+                this.enlargeOnTablet();
+            }
+
             // Al aparecer o irse el pincel, el dibujo se mueve: que la pieza abierta siga a la vista.
             if (this.focus !== null) {
                 this.$nextTick(() => this.reveal(this.focus));
@@ -328,6 +335,16 @@
             const tooth = Number(group.dataset.toothGroup);
             const surface = face?.dataset.surface ?? null;
             const appliesTo = this.current?.appliesTo;
+
+            // En tablet, el primer toque amplía el dibujo y abre la ficha de esa pieza. Con un pincel de toda la pieza ya
+            // elegido solo amplía: la marca se pone en el toque siguiente, con la pieza en grande.
+            if (this.enlargeOnTablet()) {
+                if (! this.editable || ! this.current || appliesTo === 'surface') {
+                    this.openTooth(tooth);
+                }
+
+                return;
+            }
 
             // Sin pincel, o sin poder cambiar: el toque abre la ficha de la pieza (o la cierra).
             if (! this.editable || ! this.current) {
@@ -565,12 +582,12 @@
                 page.scrollBy({ top: box.bottom - bottom });
             } else if (box.top < top) {
                 page.scrollBy({ top: box.top - top });
-            } else if (card && ! floating && ! this.expanded) {
+            } else if (card && ! floating && card.getBoundingClientRect().top >= box.bottom) {
                 // La ficha va debajo del dibujo: se sube lo justo para verla, sin perder de vista la pieza.
                 const below = card.getBoundingClientRect().bottom - (window.innerHeight - 12);
 
                 if (below > 0) {
-                    window.scrollBy({ top: Math.min(below, box.top - top) });
+                    page.scrollBy({ top: Math.min(below, box.top - top) });
                 }
             }
         },
@@ -795,6 +812,19 @@
 
         setFilter(filter) {
             this.filter = this.filter === filter ? null : filter;
+        },
+
+        // En tablet las piezas miden entre 34 y 48 px y sus caras, menos: la primera vez que se usa el dibujo (se toca una
+        // pieza o se elige un hallazgo) se amplía solo. Si después se vuelve al tamaño normal, no se amplía solo otra vez.
+        enlargeOnTablet() {
+            if (! onTablet() || this.expanded || this.enlargedItself) {
+                return false;
+            }
+
+            this.enlargedItself = true;
+            this.toggleExpanded();
+
+            return true;
         },
 
         toggleExpanded() {

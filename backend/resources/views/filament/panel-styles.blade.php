@@ -34,6 +34,8 @@
 <script src="{{ asset('js/validation-messages.js') }}?v={{ @filemtime(public_path('js/validation-messages.js')) }}" defer></script>
 {{-- En las listas, lo que no entra en una celda y termina en "…" se lee entero al pasar el mouse. --}}
 <script src="{{ asset('js/list-cells.js') }}?v={{ @filemtime(public_path('js/list-cells.js')) }}" defer></script>
+{{-- Un enlace a una parte que está dentro de una pestaña ("…?tab=google#opiniones") baja hasta ella cuando ya se ve. --}}
+<script src="{{ asset('js/anchors.js') }}?v={{ @filemtime(public_path('js/anchors.js')) }}" defer></script>
 {{-- Safari del iPhone solo muestra el estado "tocado" (:active) si la página escucha los toques. --}}
 <script>document.addEventListener('touchstart', function () {}, { passive: true });</script>
 {{--

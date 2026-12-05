@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Filament\Pages\Backups;
 use App\Filament\Pages\Settings;
 use App\Filament\Resources\Doctors\DoctorResource;
+use App\Filament\Resources\Doctors\Schemas\DoctorForm;
 use App\Filament\Resources\Treatments\TreatmentResource;
 use App\Filament\Resources\Users\UserResource;
 use App\Models\Doctor;
@@ -51,7 +52,7 @@ final class ClinicSetupChecklist
                     default => 'Falta el de '.self::joinNames($withoutSchedule->pluck('name')).'. Sin horario no se le pueden dar citas, ni aquí ni en la web.',
                 },
                 'done' => $hasDoctors && $withoutSchedule->isEmpty(),
-                'url' => $withoutSchedule->count() === 1 ? DoctorResource::getUrl('edit', ['record' => $withoutSchedule->first()]) : DoctorResource::getUrl('index'),
+                'url' => $withoutSchedule->count() === 1 ? DoctorResource::getUrl('edit', ['record' => $withoutSchedule->first(), 'tab' => DoctorForm::SCHEDULE_TAB]) : DoctorResource::getUrl('index'),
                 'link' => $withoutSchedule->count() === 1 ? 'Poner su horario' : 'Ver doctores',
             ],
             [
