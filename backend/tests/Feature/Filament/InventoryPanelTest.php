@@ -216,6 +216,17 @@ class InventoryPanelTest extends TestCase
         $this->assertSame(12.0, $acid->fresh()->suggestedOrder());
     }
 
+    public function test_a_material_page_is_named_as_in_the_menu_and_says_its_unit_as_it_is_said(): void
+    {
+        $gloves = Supply::factory()->create(['name' => 'Guantes de nitrilo', 'unit' => 'par']);
+        $this->actingAs(User::factory()->reception()->create());
+
+        $page = Livewire::test(ViewSupply::class, ['record' => $gloves->getKey()])
+            ->assertSee('se cuenta en pares');
+
+        $this->assertSame([SupplyResource::getUrl('index') => 'Inventario', 'Guantes de nitrilo'], $page->instance()->getBreadcrumbs());
+    }
+
     public function test_an_entry_of_something_that_was_ordered_receives_the_order(): void
     {
         $supplier = Supplier::factory()->create(['name' => 'Dental Sur']);

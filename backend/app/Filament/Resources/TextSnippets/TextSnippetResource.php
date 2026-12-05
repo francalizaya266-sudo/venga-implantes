@@ -141,6 +141,7 @@ class TextSnippetResource extends Resource
                     ->sortable(),
             ])
             ->defaultSort('label')
+            ->defaultSortOptionLabel('Opción (A a Z)')
             ->filters([
                 SelectFilter::make('field')
                     ->label('Dónde aparece')

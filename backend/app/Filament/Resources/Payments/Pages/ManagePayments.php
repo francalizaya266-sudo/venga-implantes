@@ -13,11 +13,14 @@ class ManagePayments extends ManageRecords
     /** El mismo nombre que en el menú. */
     protected static ?string $title = 'Caja';
 
-    /** El mismo cobro de la ficha y de "Hoy": se elige al paciente y se ve lo que debe. */
+    /**
+     * El mismo cobro de la ficha y de "Hoy": se elige al paciente y se ve lo que debe. Aquí es lo principal de la
+     * pantalla, así que va en verde, como el "Cobrar" del cierre del día.
+     */
     protected function getHeaderActions(): array
     {
         return [
-            RegisterPaymentAction::make(),
+            RegisterPaymentAction::make()->color('success'),
         ];
     }
 }

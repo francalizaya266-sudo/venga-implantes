@@ -77,6 +77,7 @@ class OwingBalances extends Page implements HasTable
             ])
             // Primero quien más debe.
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('balance_due'))
+            ->defaultSortOptionLabel('Quien más debe primero')
             ->recordUrl(fn (Patient $record) => PatientResource::getUrl('view', ['record' => $record]))
             ->recordActions([
                 RegisterPaymentAction::make(fn (Patient $record) => $record)

@@ -34,7 +34,10 @@ class WebSetup extends Page
 {
     use EditsSettings;
 
-    protected static ?string $title = 'Puesta a punto';
+    /** Hay dos puestas a punto (la del consultorio y esta): el título dice cuál es; en el menú, su grupo ya lo dice. */
+    protected static ?string $title = 'Puesta a punto de la web';
+
+    protected static ?string $navigationLabel = 'Puesta a punto';
 
     protected static ?string $slug = 'pagina-web';
 

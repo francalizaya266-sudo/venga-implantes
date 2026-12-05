@@ -321,9 +321,11 @@ class BillingPanelTest extends TestCase
         $this->actingAs(User::factory()->reception()->create());
 
         // La tarjeta compacta del celular sale de la clase de la lista (ver .pay-list en panel.css); el año, solo si no es este.
+        // En el celular, "Ordenar por" dice el orden de la lista en vez de un guion.
         Livewire::test(ManagePayments::class)
             ->removeTableFilter('paid_at')
             ->assertSeeHtml('pay-list')
+            ->assertSee('Lo más reciente primero')
             ->assertTableColumnFormattedStateSet('paid_at', '02/11 10:40', $thisYear)
             ->assertTableColumnFormattedStateSet('paid_at', '30/12/2025 17:15', $lastYear);
     }
@@ -344,7 +346,7 @@ class BillingPanelTest extends TestCase
         Livewire::test(OwingBalances::class)
             ->assertCanSeeTableRecords([$owesMore, $owes], inOrder: true)
             ->assertCanNotSeeTableRecords([$settled])
-            ->assertSee(['S/ 150.00', 'Por cobrar: S/ 550.00 entre 2 pacientes'])
+            ->assertSee(['S/ 150.00', 'Por cobrar: S/ 550.00 entre 2 pacientes', 'Quien más debe primero'])
             ->callAction(TestAction::make('collect')->table($owes), ['method' => PaymentMethod::Cash->value])
             ->assertHasNoErrors()
             ->assertNotified('Pago registrado')

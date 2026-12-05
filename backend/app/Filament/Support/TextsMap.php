@@ -16,7 +16,7 @@ final class TextsMap
 {
     /** @var array<string, array{0: string, 1: class-string}> */
     private const PLACES = [
-        'messages' => ['Mensajes de WhatsApp', MessageTemplateResource::class],
+        'messages' => ['Textos de los avisos', MessageTemplateResource::class],
         'snippets' => ['Opciones rápidas de la historia', TextSnippetResource::class],
         'consents' => ['Textos de consentimiento', ConsentTemplateResource::class],
         'treatments' => ['Indicaciones antes y después de cada tratamiento', TreatmentResource::class],

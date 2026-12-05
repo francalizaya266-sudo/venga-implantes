@@ -7,6 +7,7 @@ use App\Models\Account;
 use App\Support\Phone;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\ViewAction;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -35,6 +36,9 @@ class AccountsTable
                 IconColumn::make('phone_verified_at')
                     ->label('Verificado')
                     ->boolean()
+                    // Sin verificar es lo normal hasta que abre su enlace: un reloj gris, no una equis roja de error.
+                    ->falseIcon(Heroicon::OutlinedClock)
+                    ->falseColor('gray')
                     ->state(fn (Account $record) => $record->isVerified())
                     ->tooltip(fn (Account $record) => $record->isVerified() ? 'Abrió su enlace personal' : 'Aún no abre su enlace'),
                 TextColumn::make('blocked_at')
@@ -50,6 +54,7 @@ class AccountsTable
                     ->sortable(),
             ])
             ->defaultSort('created_at', 'desc')
+            ->defaultSortOptionLabel('Lo más reciente primero')
             ->filters([
                 Filter::make('blocked')
                     ->label('Solo bloqueados')

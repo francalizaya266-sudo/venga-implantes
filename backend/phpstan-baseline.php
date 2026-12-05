@@ -326,11 +326,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Actions/RegisterPaymentAction.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Cannot call method format() on string.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Actions/RegisterPaymentAction.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Cannot call method translatedFormat() on string.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Actions/RegisterPaymentAction.php',
@@ -4166,11 +4161,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Models/Patient.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany::valid().',
-    'count' => 1,
-    'path' => __DIR__.'/app/Models/Patient.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Cannot access property $age on string.',
     'count' => 1,
     'path' => __DIR__.'/app/Models/Patient.php',
@@ -4861,11 +4851,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Services/Billing/BillingService.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany::valid().',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Billing/BillingService.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Cannot call method copy() on string.',
     'count' => 1,
     'path' => __DIR__.'/app/Services/Billing/BillingService.php',
@@ -4961,11 +4946,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$charged_at.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$full_name.',
     'count' => 2,
     'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
@@ -4973,21 +4953,6 @@ $ignoreErrors[] = [
 $ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$name.',
     'count' => 5,
-    'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Builder<Illuminate\\Database\\Eloquent\\Model>::valid().',
-    'count' => 1,
-    'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Model::net().',
-    'count' => 2,
-    'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Call to an undefined method Illuminate\\Database\\Eloquent\\Relations\\HasMany::valid().',
-    'count' => 1,
     'path' => __DIR__.'/app/Services/Billing/CashClosing.php',
 ];
 $ignoreErrors[] = [

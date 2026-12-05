@@ -130,6 +130,7 @@ class ExpenseResource extends Resource
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->defaultSort('spent_at', 'desc')
+            ->defaultSortOptionLabel('Lo más reciente primero')
             ->filters([
                 Filter::make('spent_at')
                     ->label('Fecha')

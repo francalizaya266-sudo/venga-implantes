@@ -127,6 +127,7 @@ class Patient extends Model
         return $this->hasMany(Prescription::class);
     }
 
+    /** @return HasMany<Charge, $this> */
     public function charges(): HasMany
     {
         return $this->hasMany(Charge::class);

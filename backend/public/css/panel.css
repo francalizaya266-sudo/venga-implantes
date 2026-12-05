@@ -2664,7 +2664,8 @@ a.ap-visit:hover { background: var(--gray-50); }
 .fi-main-sidebar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:is(:hover, :focus-visible) { background: rgb(255 255 255 / .09); }
 .fi-main-sidebar .fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:focus-visible { outline: 2px solid var(--menu-accent); outline-offset: -2px; }
 .fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: rgb(255 255 255 / .15); box-shadow: inset 3px 0 0 var(--menu-accent); }
-.fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label { color: #fff; font-weight: 600; }
+/* Activo en negrita, con un pelo menos de espacio entre letras: el nombre más largo ("Textos de consentimiento") entra entero. */
+.fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label { color: #fff; font-weight: 600; letter-spacing: -.01em; }
 .fi-main-sidebar .fi-sidebar-item:is(.fi-active, .fi-sidebar-item-has-active-child-items) > .fi-sidebar-item-btn > .fi-icon { color: var(--menu-accent); }
 .fi-main-sidebar .fi-sidebar-item-has-active-child-items > .fi-sidebar-item-btn > .fi-sidebar-item-label { color: #fff; }
 .fi-main-sidebar .fi-sidebar-item-grouped-border-part { background: rgb(255 255 255 / .4); }

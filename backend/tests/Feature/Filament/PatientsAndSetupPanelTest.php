@@ -10,9 +10,11 @@ use App\Enums\PaymentMethod;
 use App\Enums\SnippetStatus;
 use App\Enums\UserRole;
 use App\Filament\Pages\Agenda;
+use App\Filament\Pages\ClinicSetup;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Settings;
 use App\Filament\Pages\WebSetup;
+use App\Filament\Resources\Accounts\AccountResource;
 use App\Filament\Resources\Accounts\Pages\ViewAccount;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\Doctors\Pages\CreateDoctor;
@@ -106,6 +108,18 @@ class PatientsAndSetupPanelTest extends TestCase
             ->callAction('unblock');
 
         $this->assertFalse($account->fresh()->isBlocked());
+    }
+
+    public function test_a_phone_page_is_titled_with_the_number(): void
+    {
+        $account = Account::factory()->create(['phone' => '+51912345670']);
+        $this->actingAs(User::factory()->reception()->create());
+
+        $page = Livewire::test(ViewAccount::class, ['record' => $account->getKey()])
+            ->assertSee('912 345 670');
+
+        $this->assertSame('912 345 670', $page->instance()->getTitle());
+        $this->assertSame([AccountResource::getUrl('index') => 'Celulares y familias', '912 345 670'], $page->instance()->getBreadcrumbs());
     }
 
     public function test_reception_closes_my_account_on_the_phones_of_a_patient_who_lost_theirs(): void
@@ -353,6 +367,14 @@ class PatientsAndSetupPanelTest extends TestCase
 
         $this->assertSame(3, Setting::get('booking.max_web_appointments_per_patient'));
         $this->assertSame(['+51912345678', 'Sonríe sin miedo'], [Setting::get('clinic.whatsapp'), Setting::get('clinic.slogan')]);
+    }
+
+    public function test_the_two_setups_say_which_one_they_are(): void
+    {
+        $this->actingAs(User::factory()->admin()->create());
+
+        $this->get(WebSetup::getUrl())->assertOk()->assertSee('Puesta a punto de la web');
+        $this->get(ClinicSetup::getUrl())->assertOk()->assertSee('Puesta a punto del consultorio');
     }
 
     public function test_the_admin_uploads_and_removes_the_logo_in_the_web_setup(): void

@@ -23,6 +23,7 @@ class SuppliesTable
         return $table
             ->stackedOnMobile()
             ->defaultSort('name')
+            ->defaultSortOptionLabel('Material (A a Z)')
             ->recordUrl(fn (Supply $record) => SupplyResource::getUrl('view', ['record' => $record]))
             ->columns([
                 TextColumn::make('name')
