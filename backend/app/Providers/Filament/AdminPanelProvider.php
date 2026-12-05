@@ -35,6 +35,8 @@ use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -95,18 +97,26 @@ class AdminPanelProvider extends PanelProvider
     }
 
     /**
-     * Lo que vale para todas las pantallas: cada "Nuevo …" abre una ventana con ese mismo nombre y se guarda con
-     * "Guardar"; y una fecha con hora se elige con el calendario del panel y se lee dd/mm/aaaa hh:mm, sea cual sea
-     * el idioma de la computadora (el del navegador la mostraba mm/dd/aaaa en una en inglés). Las fechas solas
-     * (nacimiento, por ejemplo) siguen con el del navegador, que deja escribirlas de corrido. Una hora sola se lee
-     * hh:mm, sin la fecha.
+     * Lo que vale para todas las pantallas: cada "Nuevo …" abre una ventana con ese mismo nombre, se guarda con
+     * "Guardar" y no ofrece "Crear y crear otro". Una fecha se elige con el calendario del panel y se lee
+     * "sáb. 05/12/2026" (con hora, dd/mm/aaaa hh:mm), sea cual sea el idioma de la computadora: el del navegador la
+     * mostraba mm/dd/aaaa en una en inglés. La de nacimiento va aparte, en tres campos (BirthDateInput). Una hora sola
+     * se lee hh:mm, sin la fecha.
      *
      * Una ventana sin botón para guardar (el panel de la cita en la agenda, el detalle de un cambio, un cronograma)
      * no tiene nada que se pierda: salir de la página con ella abierta ya no pregunta "¿Quieres salir del sitio
      * web?". Las que tienen algo por guardar siguen preguntando.
      *
+     * En toda ventana el botón principal va abajo a la derecha ("Cancelar · Guardar") y el pie queda fijo, para que
+     * no haya que bajar a buscarlo. Las que solo preguntan (¿anular?, ¿borrar?) siguen con sus dos botones lado a
+     * lado, como las arma Filament.
+     *
      * Una lista vacía muestra una bandeja vacía (la de fábrica era una equis, que se leía como un error o un botón
      * para cerrar); las listas que tienen su propio dibujo lo siguen usando.
+     *
+     * Los campos no se autollenan: casi todo lo que se escribe en el panel es de un paciente, y el navegador ofrecía
+     * ahí el nombre, el correo o el celular de quien atiende. Los de entrar al panel (correo y contraseña) piden lo
+     * suyo y siguen ofreciéndolo.
      *
      * Un aviso de validación nombra el campo como se lee en la pantalla: Completa el campo "Lo entregan el".
      * Filament le bajaba la primera letra y salían "lo entregan el" o "rUC".
@@ -125,10 +135,18 @@ class AdminPanelProvider extends PanelProvider
             ->modalFooterActionsAlignment(fn (Action $action): ?Alignment => $action->isConfirmationRequired() ? null : Alignment::End)
             ->stickyModalFooter(fn (Action $action): ?bool => $action->isConfirmationRequired() ? null : true));
 
-        DateTimePicker::configureUsing(fn (DateTimePicker $picker) => $picker instanceof DatePicker ? $picker : $picker
+        DateTimePicker::configureUsing(fn (DateTimePicker $picker) => $picker
             ->native(false)
-            ->displayFormat($picker instanceof TimePicker ? 'H:i' : 'd/m/Y H:i')
-            ->firstDayOfWeek(1));
+            ->displayFormat(match (true) {
+                $picker instanceof TimePicker => 'H:i',
+                $picker instanceof DatePicker => 'D d/m/Y',
+                default => 'd/m/Y H:i',
+            })
+            ->firstDayOfWeek(1)
+            ->closeOnDateSelection($picker instanceof DatePicker));
+
+        TextInput::configureUsing(fn (TextInput $input) => $input->autocomplete(false));
+        Textarea::configureUsing(fn (Textarea $textarea) => $textarea->autocomplete(false));
 
         Field::configureUsing(fn (Field $field) => $field
             ->validationAttribute(fn (Field $component): string => ($label = $component->getLabel()) instanceof Htmlable ? $component->getDefaultLabel() : (string) $label));

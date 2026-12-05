@@ -66,6 +66,24 @@ class DoctorWeekScheduleTest extends TestCase
         );
     }
 
+    public function test_each_range_is_removed_with_a_gray_bin_that_says_what_it_does(): void
+    {
+        $doctor = Doctor::factory()->withSchedule([['09:00', '13:00'], ['15:00', '19:00']], [1])->create();
+        $afternoon = $doctor->schedules()->orderBy('starts_at')->get()->last();
+        $this->actingAs(User::factory()->admin()->create());
+        $removeAfternoon = TestAction::make('delete')->schemaComponent('schedules')->arguments(['item' => 'record-'.$afternoon->getKey()]);
+
+        // Doce papeleras rojas hacían ver el horario como una lista de errores: van en gris, como el calendario de al lado.
+        Livewire::test(EditDoctor::class, ['record' => $doctor->getKey()])
+            ->assertActionHasColor($removeAfternoon, 'gray')
+            ->assertActionHasLabel($removeAfternoon, 'Quitar tramo')
+            ->callAction($removeAfternoon)
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(['09:00'], $doctor->schedules()->get()->map(fn ($range) => substr((string) $range->starts_at, 0, 5))->all());
+    }
+
     public function test_a_third_range_of_the_day_comes_empty_and_must_be_filled_in(): void
     {
         $doctor = Doctor::factory()->withSchedule([['09:00', '13:00'], ['15:00', '19:00']], [1])->create();

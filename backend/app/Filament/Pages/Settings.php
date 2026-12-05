@@ -212,6 +212,7 @@ class Settings extends Page
                                             ->helperText('Opcional. Sale en las hojas impresas, junto al RUC.'),
                                         TextInput::make('clinic.ruc')
                                             ->label('RUC')
+                                            ->inputMode('numeric')
                                             ->regex('/^\d{11}$/')
                                             ->validationMessages(['regex' => 'El RUC tiene 11 números, sin espacios ni guiones.'])
                                             ->helperText('Opcional. Sale en las hojas impresas.'),

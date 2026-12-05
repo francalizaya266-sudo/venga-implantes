@@ -2977,6 +2977,9 @@ a.ap-visit:hover { background: var(--gray-50); }
 .week-range .fi-fo-field-wrp-error-message { font-size: .75rem; }
 .week-range > .fi-ac-icon-btn-action, .week-range > .fi-icon-btn { margin-top: .2rem; }
 .week-day-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .25rem 1rem; }
+/* "Agregar tramo" y "Copiar a otros días" medían 20 px de alto: con 32 se aciertan sin apuntar. */
+.week-day-actions .fi-link { padding-block: .375rem; }
+@media (pointer: coarse) { .week-day-actions .fi-link { padding-block: .75rem; } }
 .dark .week-schedule { background: rgb(255 255 255 / .03); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
 .dark .week-day + .week-day { box-shadow: inset 0 1px 0 rgb(255 255 255 / .1); }
 .dark .week-day-name { color: #fff; }
@@ -2987,6 +2990,10 @@ a.ap-visit:hover { background: var(--gray-50); }
 }
 
 /* ---------- Color en la agenda: botones con nombre en vez de un código ---------- */
+
+/* La fecha de nacimiento en tres campos, con las proporciones de la reserva de la web: día, mes (el más ancho) y año. */
+.date-parts { display: grid; grid-template-columns: minmax(3.25rem, 1fr) minmax(6.5rem, 1.7fr) minmax(4.25rem, 1.25fr); gap: .5rem; }
+.date-parts .fi-input { text-align: center; padding-inline: .5rem; font-variant-numeric: tabular-nums; }
 
 .color-swatches { display: flex; flex-wrap: wrap; gap: .5rem; }
 .color-swatch { display: inline-flex; align-items: center; gap: .45rem; padding: .3rem .7rem .3rem .4rem; border-radius: 9999px; font-size: .8125rem; color: var(--gray-700); background: #fff; box-shadow: inset 0 0 0 1px var(--gray-300); cursor: pointer; }

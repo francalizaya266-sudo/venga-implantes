@@ -291,10 +291,13 @@ class DoctorForm
                         TextInput::make('specialty')
                             ->label('Especialidad')
                             ->placeholder('Odontología general'),
+                        // Los dos son números de colegiatura: en el celular sale el teclado numérico.
                         TextInput::make('cop_number')
-                            ->label('COP'),
+                            ->label('COP')
+                            ->inputMode('numeric'),
                         TextInput::make('rne_number')
-                            ->label('RNE (especialista)'),
+                            ->label('RNE (especialista)')
+                            ->inputMode('numeric'),
                         // Ocho botones con nombre en vez de un código como "#0ea5e9". Viene uno que todavía no usa otro doctor.
                         ColorSwatches::make('agenda_color')
                             ->label('Color en la agenda')

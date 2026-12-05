@@ -7,6 +7,7 @@ use App\Enums\DocumentType;
 use App\Enums\PatientRelationship;
 use App\Enums\Sex;
 use App\Exceptions\DniLookupException;
+use App\Filament\Forms\BirthDateInput;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Support\PageLayout;
 use App\Models\Account;
@@ -14,11 +15,8 @@ use App\Models\Patient;
 use App\Services\Patients\DniLookup;
 use App\Services\Patients\PatientRegistrar;
 use App\Support\Phone;
-use Carbon\Carbon;
-use Carbon\Exceptions\InvalidFormatException;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -258,13 +256,7 @@ class PatientForm
     /** Edad en años según la fecha de nacimiento escrita; null si todavía no hay una fecha válida. */
     private static function ageOf(mixed $birthDate): ?int
     {
-        try {
-            $date = filled($birthDate) ? Carbon::parse($birthDate) : null;
-        } catch (InvalidFormatException) {
-            return null;
-        }
-
-        return $date === null || $date->isFuture() ? null : (int) $date->age;
+        return BirthDateInput::born($birthDate)?->age;
     }
 
     /** El titular del celular del paciente, si no es él mismo: suele ser quien lo trae. */
@@ -357,14 +349,13 @@ class PatientForm
     }
 
     /**
-     * Fecha de nacimiento, con la fecha en palabras y la edad debajo. El navegador la muestra como día/mes o
-     * mes/día según su idioma: así se ve al instante si se escribió al revés.
+     * Fecha de nacimiento en día, mes y año, con la fecha en palabras y la edad debajo: así se ve al instante si
+     * se escribió un mes o un año por otro.
      */
-    public static function birthDateInput(): DatePicker
+    public static function birthDateInput(): BirthDateInput
     {
-        return DatePicker::make('birth_date')
+        return BirthDateInput::make('birth_date')
             ->label('Fecha de nacimiento')
-            ->maxDate(today())
             ->live()
             ->helperText(fn (mixed $state) => self::birthDateInWords($state));
     }
@@ -372,13 +363,9 @@ class PatientForm
     /** "12 de abril de 1985 · 41 años"; nada si aún no hay fecha o no es una fecha que ya pasó. */
     public static function birthDateInWords(mixed $state): ?string
     {
-        try {
-            $date = filled($state) ? Carbon::parse($state) : null;
-        } catch (InvalidFormatException) {
-            $date = null;
-        }
+        $date = BirthDateInput::born($state);
 
-        if ($date === null || $date->isFuture()) {
+        if ($date === null) {
             return null;
         }
 
@@ -400,6 +387,8 @@ class PatientForm
         return TextInput::make('document_number')
             ->label('Número de documento')
             ->maxLength(20)
+            // El DNI son solo números: en el celular sale el teclado numérico. Un pasaporte o un carné llevan letras.
+            ->inputMode(fn (Get $get): ?string => self::documentType($get($typeField)) === DocumentType::Dni ? 'numeric' : null)
             ->live(onBlur: true)
             ->mutateStateForValidationUsing(fn (?string $state) => DocumentType::clean($state))
             ->dehydrateStateUsing(fn (?string $state) => DocumentType::clean($state))
@@ -478,6 +467,8 @@ class PatientForm
             $data = collect(['first_name', 'last_name', 'birth_date', 'document_number', 'phone'])
                 ->mapWithKeys(fn (string $field) => [$field => $get($path.$field)])
                 ->all();
+            // A medio escribir (falta el año) todavía no es una fecha con la que buscar.
+            $data['birth_date'] = BirthDateInput::date($data['birth_date'])?->toDateString();
 
             return $found[md5(serialize($data))] ??= app(PatientRegistrar::class)->possibleDuplicates($data);
         };
