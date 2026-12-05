@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\AppointmentStatus;
 use App\Enums\PlanItemStatus;
 use App\Enums\TreatmentPlanStatus;
 use App\Filament\Resources\Appointments\AppointmentResource;
@@ -138,6 +139,7 @@ class PlanProgressOnScreenTest extends TestCase
 
         $this->assertSame(['Debe S/ 600.00', 'danger', 'Cobrar'], [$cards['balance']['value'], $cards['balance']['tone'], $cards['balance']['link']['label']]);
         $this->assertSame('En curso: Endodoncia, paso 3 de 4: Sellado', $cards['plan']['detail']);
+        $this->assertSame('Endodoncia · Sesión 2 de 2 · Sellado', $cards['next']['detail']);
     }
 
     public function test_the_next_appointment_card_says_how_many_more_are_booked(): void
@@ -154,6 +156,46 @@ class PlanProgressOnScreenTest extends TestCase
 
         // La cancelada no cuenta: viene una más después de la próxima.
         $this->assertSame('Endodoncia · pieza 36 · Sesión 2 de 2 · Sellado · y 1 cita más', $cards['next']['detail']);
+    }
+
+    public function test_the_patient_file_says_she_is_here_instead_of_no_appointment_while_she_is_in_the_clinic(): void
+    {
+        $cleaning = $this->treatment('limpieza-dental');
+        $doctor = $this->doctorOffering($cleaning);
+        $patient = Patient::factory()->create(['first_visit_at' => null, 'last_visit_at' => null]);
+        $today = Appointment::factory()->for($doctor)->for($cleaning)->for($patient)->at('2026-11-02 08:30')
+            ->create(['status' => AppointmentStatus::CheckedIn, 'checked_in_at' => '2026-11-02 07:55']);
+        $reception = User::factory()->reception()->create();
+        $this->actingAs($reception);
+
+        $cards = collect(PatientCards::for($patient, $reception))->keyBy('key');
+        $chips = collect(PatientSummary::chips($patient, $reception))->pluck('label');
+
+        $this->assertSame(['Su cita de hoy', 'En sala', 'success', 'Llegó a las 07:55 · Limpieza dental'], [$cards['next']['title'], $cards['next']['value'], $cards['next']['tone'], $cards['next']['detail']]);
+        $this->assertSame('Primera visita', $cards['last']['value']);
+        $this->assertSame(['En sala desde las 07:55', 'Sin próxima cita', 'Primera visita'], $chips->intersect(['En sala desde las 07:55', 'Sin próxima cita', 'Primera visita'])->values()->all());
+
+        // Ya pasó con el doctor: desde qué hora la atiende.
+        $today->update(['status' => AppointmentStatus::InProgress, 'started_at' => '2026-11-02 08:00']);
+        $cards = collect(PatientCards::for($patient, $reception))->keyBy('key');
+
+        $this->assertSame(['En atención', 'Desde las 08:00 · Limpieza dental'], [$cards['next']['value'], $cards['next']['detail']]);
+        $this->assertContains('En atención desde las 08:00', collect(PatientSummary::chips($patient, $reception))->pluck('label')->all());
+    }
+
+    public function test_a_visit_attended_today_says_today_and_not_a_time_still_to_come(): void
+    {
+        $cleaning = $this->treatment('limpieza-dental');
+        $doctor = $this->doctorOffering($cleaning);
+        $patient = Patient::factory()->create(['first_visit_at' => '2026-11-02 08:00', 'last_visit_at' => '2026-11-02 08:00']);
+        Appointment::factory()->for($doctor)->for($cleaning)->for($patient)->at('2026-11-02 09:00')->create(['status' => AppointmentStatus::Completed]);
+        $reception = User::factory()->reception()->create();
+        $this->actingAs($reception);
+
+        $cards = collect(PatientCards::for($patient, $reception))->keyBy('key');
+
+        $this->assertSame(['Hoy', 'Limpieza dental'], [$cards['last']['value'], $cards['last']['detail']]);
+        $this->assertContains('Última visita hoy', collect(PatientSummary::chips($patient, $reception))->pluck('label')->all());
     }
 
     public function test_the_patient_page_warns_when_the_plan_has_work_left_and_no_visit_ahead(): void

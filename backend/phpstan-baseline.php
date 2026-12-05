@@ -2902,7 +2902,7 @@ $ignoreErrors[] = [
 ];
 $ignoreErrors[] = [
     'rawMessage' => 'Cannot call method diffForHumans() on string.',
-    'count' => 3,
+    'count' => 2,
     'path' => __DIR__.'/app/Filament/Support/PatientSummary.php',
 ];
 $ignoreErrors[] = [
@@ -2951,22 +2951,7 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Support/PatientSummary.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Method App\\Filament\\Support\\PatientSummary::lastVisit() never returns array{label: string, color: string, icon: string, url: string|null, action: array{name: string, arguments: array<string, mixed>}|null} so it can be removed from the return type.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/PatientSummary.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method App\\Filament\\Support\\PatientSummary::lastVisit() should return array{label: string, color: string, icon: string, url: string|null, action: array{name: string, arguments: array<string, mixed>}|null}|null but returns array{label: \'Aún no viene\', color: \'gray\', icon: \'heroicon-m-sparkles\', url: null}|null.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/PatientSummary.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Method App\\Filament\\Support\\PatientSummary::lastVisit() should return array{label: string, color: string, icon: string, url: string|null, action: array{name: string, arguments: array<string, mixed>}|null}|null but returns array{label: non-falsy-string, color: \'gray\'|\'warning\', icon: \'heroicon-m-clock\', url: string|null}.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Support/PatientSummary.php',
-];
-$ignoreErrors[] = [
-    'rawMessage' => 'Method App\\Filament\\Support\\PatientSummary::nextVisit() should return array{label: string, color: string, icon: string, url: string|null, action: array{name: string, arguments: array<string, mixed>}|null} but returns array{label: \'Sin cita agendada\', color: \'gray\', icon: \'heroicon-m-calendar\', url: string}.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Support/PatientSummary.php',
 ];

@@ -380,6 +380,20 @@ class AccountControllerTest extends TestCase
             ->assertJsonPath('data.past.*.id', [$attended->id]);
     }
 
+    public function test_an_appointment_attended_before_its_time_is_already_in_the_past(): void
+    {
+        // Lunes 8:00 a. m.: la de las 10:00 se atendió antes de su hora; la de las 11:00 todavía se espera.
+        $early = Appointment::factory()->for($this->mother)->at('2026-11-02 10:00')->create(['status' => AppointmentStatus::Completed]);
+        $expected = Appointment::factory()->for($this->child)->at('2026-11-02 11:00')->confirmed()->create();
+
+        $this->rememberDevice()
+            ->getJson(route('api.v1.account.show'))
+            ->assertOk()
+            ->assertJsonPath('data.upcoming.*.id', [$expected->id])
+            ->assertJsonPath('data.past.*.id', [$early->id])
+            ->assertJsonPath('data.past.0.status', 'Atendida');
+    }
+
     public function test_an_attended_appointment_that_left_nothing_to_take_home_has_nothing_to_open(): void
     {
         $attended = Appointment::factory()->for($this->mother)->for(Treatment::factory()->create(['aftercare' => null]))->at('2026-10-20 10:00')->create(['status' => AppointmentStatus::Completed]);

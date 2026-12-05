@@ -4,6 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\AppointmentStatus;
 use App\Enums\PaymentMethod;
+use App\Enums\ToothState;
 use App\Enums\TreatmentPlanStatus;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Consultations\ConsultationResource;
@@ -17,14 +18,18 @@ use App\Models\ConsentTemplate;
 use App\Models\Consultation;
 use App\Models\Doctor;
 use App\Models\LabOrder;
+use App\Models\OdontogramCondition;
 use App\Models\Patient;
 use App\Models\Supply;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
 use App\Models\User;
 use App\Services\Billing\BillingService;
+use App\Services\Clinical\ConsultationService;
+use App\Services\Clinical\OdontogramService;
 use App\Services\Inventory\InventoryService;
 use Carbon\CarbonImmutable;
+use Database\Seeders\CatalogSeeder;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Livewire\Livewire;
@@ -172,6 +177,32 @@ class VisitCloseOutTest extends TestCase
         app(BillingService::class)->void($luis->charges()->valid()->sole(), $admin, 'Cortesía');
         $this->assertSame([], $unread($reception));
         $this->assertSame([], $unread($admin));
+    }
+
+    public function test_finishing_tells_the_doctor_what_settled_itself_in_the_odontogram_and_the_next_appointment(): void
+    {
+        $this->freezeMonday();
+        $this->seed(CatalogSeeder::class);
+        $filling = Treatment::where('slug', 'curacion-con-resina')->sole();
+        $doctor = $this->doctorOffering($filling);
+        $patient = Patient::factory()->create();
+        $plan = TreatmentPlan::create(['patient_id' => $patient->id, 'doctor_id' => $doctor->id, 'status' => TreatmentPlanStatus::Accepted, 'accepted_at' => now()->subWeek()]);
+        $upper = $plan->items()->create(['treatment_id' => $filling->id, 'description' => 'Curación con resina', 'tooth' => '16', 'surfaces' => 'O', 'unit_price' => 150, 'accepted_at' => now()->subWeek()]);
+        $plan->items()->create(['treatment_id' => $filling->id, 'description' => 'Curación con resina', 'tooth' => '26', 'surfaces' => 'MO', 'unit_price' => 150, 'accepted_at' => now()->subWeek()]);
+        $today = Appointment::factory()->for($doctor)->for($filling)->for($patient)->at('2026-11-02 08:30')->confirmed()->create(['treatment_plan_item_id' => $upper->id]);
+        Appointment::factory()->for($doctor)->for($filling)->for($patient)->at('2026-11-04 10:00')->confirmed()->create(['treatment_plan_item_id' => $upper->id]);
+        $consultation = app(ConsultationService::class)->startFromAppointment($today, $doctor->user);
+        app(OdontogramService::class)->toggle($consultation->odontogram, OdontogramCondition::where('code', 'caries')->sole(), ToothState::Bad, 16, 'O');
+        $this->actingAs($doctor->user);
+
+        Livewire::test(EditConsultation::class, ['record' => $consultation->getRouteKey()])
+            ->callAction('close')
+            // Una cita que cambió de procedimiento se lee con calma: el aviso se queda hasta cerrarlo.
+            ->assertNotified(Notification::make()->success()->title('Atención terminada')->persistent()->body(implode('<br>', [
+                'Recepción ya sabe que tiene que cobrarle.',
+                'El odontograma ya muestra tratada la 16 (O).',
+                'Su cita del miércoles 4 a las 10:00 era para lo que se terminó hoy: ahora queda para curación con resina · pieza 26 (MO).',
+            ])));
     }
 
     public function test_a_doctor_who_has_nothing_to_collect_does_not_bother_reception(): void

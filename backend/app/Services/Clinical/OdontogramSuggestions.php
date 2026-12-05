@@ -2,6 +2,7 @@
 
 namespace App\Services\Clinical;
 
+use App\Enums\PlanItemStatus;
 use App\Enums\ToothState;
 use App\Enums\TreatmentKind;
 use App\Exceptions\ClinicalException;
@@ -10,6 +11,7 @@ use App\Models\Consultation;
 use App\Models\Icd10Code;
 use App\Models\Odontogram;
 use App\Models\OdontogramEntry;
+use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
 use App\Models\TreatmentPlanItem;
@@ -66,7 +68,10 @@ final class OdontogramSuggestions
         'implante' => TreatmentKind::Implant,
     ];
 
-    public function __construct(private readonly TreatmentPlanService $plans) {}
+    public function __construct(
+        private readonly TreatmentPlanService $plans,
+        private readonly OdontogramService $odontograms,
+    ) {}
 
     /**
      * Una sugerencia por pieza y tratamiento (con sus superficies juntas), o por pieza y diagnóstico
@@ -214,6 +219,88 @@ final class OdontogramSuggestions
         $pending = $surface !== null ? $this->askedInRed($consultation, $tooth) : [];
 
         return $this->openItemsFor($consultation, $tooth, collect([$treatment])->diff($pending));
+    }
+
+    /**
+     * Al terminar la atención, lo que ya se hizo se ve en el odontograma: cada marca roja que responden los
+     * procedimientos del plan terminados hoy queda tratada, como con "Tratado" (la caries de esa cara pasa a
+     * restauración; la pieza extraída, a ausente). Así la próxima atención, la boca en 3D y la ficha muestran lo
+     * hecho sin que el doctor lo pinte. Si en la pieza otro procedimiento todavía por hacer pide lo mismo en esa cara
+     * (la endodoncia que va antes de la curación), la marca espera a ese.
+     *
+     * @return list<string> Las piezas que quedaron al día, con sus caras: "16 (O)", "48".
+     */
+    public function markDoneWork(Consultation $consultation, Patient $patient): array
+    {
+        $odontogramId = $consultation->odontogram()->value('id');
+        $done = TreatmentPlanItem::query()->with('treatment')
+            ->whereHas('consultations', fn ($query) => $query->whereKey($consultation->getKey()))
+            ->where('status', PlanItemStatus::Done)
+            ->get()
+            ->filter(fn (TreatmentPlanItem $item) => self::toothOf($item) !== null);
+
+        if ($odontogramId === null || $done->isEmpty()) {
+            return [];
+        }
+
+        // Lo que sigue por hacer: si en esa cara pide lo mismo, la marca espera a que se haga.
+        $open = TreatmentPlanItem::query()->with('treatment')
+            ->whereKey($this->plans->workableItems($patient)->pluck('id')->all())
+            ->whereIn('status', TreatmentPlanItem::OPEN_STATUSES)
+            ->get();
+        $treated = collect();
+
+        foreach ($done->map(fn (TreatmentPlanItem $item) => self::toothOf($item))->unique() as $tooth) {
+            $reds = OdontogramEntry::query()->where('odontogram_id', $odontogramId)
+                ->where('tooth', $tooth)->whereNull('to_tooth')->where('state', ToothState::Bad)->orderBy('id')->pluck('id');
+
+            foreach ($reds as $id) {
+                // La pieza ausente se lleva sus otras marcas: la que ya no está, ya no se trata.
+                $red = OdontogramEntry::query()->with('condition')->find($id);
+
+                if ($red === null || ! OdontogramService::canMarkTreated($red)) {
+                    continue;
+                }
+
+                $asked = collect(self::rulesFor($red->condition->code, $red->abbreviation))->pluck(1)->filter();
+                $answers = fn (TreatmentPlanItem $item): bool => self::toothOf($item) === $tooth
+                    && self::covers($item, $red)
+                    && $asked->contains(fn (string $slug) => self::answers($item, $slug));
+
+                if ($done->contains($answers) && ! $open->contains($answers)) {
+                    $this->odontograms->markTreated($red);
+                    $treated->push(['tooth' => $tooth, 'surface' => $red->surface]);
+                }
+            }
+        }
+
+        return $treated->groupBy('tooth')
+            ->map(fn (Collection $marks, int $tooth) => $tooth.(($surfaces = self::surfaces($marks->pluck('surface'))) ? " ({$surfaces})" : ''))
+            ->values()
+            ->all();
+    }
+
+    /** La pieza del procedimiento, si es una sola ("16"); null si es una zona o un grupo ("11-21", "Superior"). */
+    private static function toothOf(TreatmentPlanItem $item): ?int
+    {
+        $tooth = trim((string) $item->tooth);
+
+        return ctype_digit($tooth) ? (int) $tooth : null;
+    }
+
+    /** El procedimiento hace ese tratamiento del catálogo: el mismo o, escrito con otro nombre, uno de su clase. */
+    private static function answers(TreatmentPlanItem $item, string $slug): bool
+    {
+        /** @var Treatment|null $treatment */
+        $treatment = $item->treatment;
+
+        return $treatment?->slug === $slug || (isset(self::KINDS[$slug]) && self::kindOf($item) === self::KINDS[$slug]);
+    }
+
+    /** El procedimiento llega a la cara de la marca: sin caras anotadas, a toda la pieza. */
+    private static function covers(TreatmentPlanItem $item, OdontogramEntry $red): bool
+    {
+        return blank($item->surfaces) || $red->surface === null || str_contains((string) $item->surfaces, $red->surface);
     }
 
     /** @return list<string> Los tratamientos que todavía pide alguna marca roja de la pieza. */

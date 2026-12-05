@@ -27,6 +27,7 @@ use App\Services\Dashboard\FollowUps;
 use App\Services\Patients\PatientInsights;
 use App\Support\Money;
 use App\Support\Phone;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 
 /**
@@ -180,11 +181,14 @@ final class PatientSummary
             ->whereIn('status', AppointmentStatus::changeable())
             ->orderBy('starts_at')
             ->first();
+        // Está en el consultorio ahora: se dice eso, y no "Sin cita agendada" ni "Aún no viene" con la paciente en sala.
+        $here = $withCards ? null : Appointment::query()->whereBelongsTo($patient)->inCourse()->orderBy('starts_at')->first();
 
         return array_map(fn (array $chip) => $chip + ['action' => null], array_values(array_filter([
             $seesMoney && ! $withCards ? self::balance($patient, $insights, $withActions && $user->can('create', Payment::class)) : null,
-            $withCards ? null : self::nextVisit($patient, $next),
-            $next === null && ! $withCards ? self::lastVisit($patient, $insights, $step) : null,
+            $here ? self::inCourse($here) : null,
+            $withCards ? null : self::nextVisit($patient, $next, $here !== null),
+            $next === null && ! $withCards ? self::lastVisit($patient, $insights, $step, $here !== null) : null,
             $withCards ? null : self::plan($patient, $user, $step),
             self::labWork($patient, $user),
             self::noShows($patient, $insights),
@@ -293,15 +297,43 @@ final class PatientSummary
         ];
     }
 
-    /** @return Chip */
-    private static function nextVisit(Patient $patient, ?Appointment $next): array
+    /**
+     * "En sala desde las 18:13" o "En atención desde las 18:15": la cita de hoy en curso.
+     *
+     * @return Chip
+     */
+    private static function inCourse(Appointment $visit): array
+    {
+        /** @var AppointmentStatus $status */
+        $status = $visit->status;
+        $withDoctor = $status === AppointmentStatus::InProgress;
+        /** @var CarbonInterface $since */
+        $since = ($withDoctor ? $visit->started_at : $visit->checked_in_at) ?? $visit->starts_at;
+
+        return [
+            'label' => ($withDoctor ? 'En atención desde las ' : 'En sala desde las ').$since->format('H:i'),
+            'color' => 'success',
+            'icon' => 'heroicon-m-check-circle',
+            'url' => null,
+            'action' => null,
+        ];
+    }
+
+    /**
+     * Su próxima cita. Si está en el consultorio, la que sigue después de hoy: "Sin próxima cita" invita a dejarla
+     * agendada antes de que se vaya.
+     *
+     * @return Chip
+     */
+    private static function nextVisit(Patient $patient, ?Appointment $next, bool $isHere = false): array
     {
         if ($next === null) {
             return [
-                'label' => 'Sin cita agendada',
+                'label' => $isHere ? 'Sin próxima cita' : 'Sin cita agendada',
                 'color' => 'gray',
                 'icon' => 'heroicon-m-calendar',
                 'url' => AppointmentResource::newUrl(['patient' => $patient->getKey()]),
+                'action' => null,
             ];
         }
 
@@ -325,20 +357,24 @@ final class PatientSummary
      *
      * @return Chip|null
      */
-    private static function lastVisit(Patient $patient, PatientInsights $insights, ?string $step): ?array
+    private static function lastVisit(Patient $patient, PatientInsights $insights, ?string $step, bool $isHere = false): ?array
     {
+        /** @var CarbonInterface|null $last */
         $last = $patient->last_visit_at;
 
-        // Con su primera atención en curso ya vino, aunque todavía no se cierre.
+        // Con su primera atención en curso ya vino, aunque todavía no se cierre; si está en sala, es su primera visita.
         if ($last === null) {
-            return $step === 'consultation' ? null : ['label' => 'Aún no viene', 'color' => 'gray', 'icon' => 'heroicon-m-sparkles', 'url' => null];
+            return match (true) {
+                $step === 'consultation' => null,
+                default => ['label' => $isHere ? 'Primera visita' : 'Aún no viene', 'color' => 'gray', 'icon' => 'heroicon-m-sparkles', 'url' => null, 'action' => null],
+            };
         }
 
         $checkup = $step === 'checkup' ? null : $insights->checkup($patient);
         $due = $checkup !== null && $checkup['due'];
 
         return [
-            'label' => ($due ? 'Le toca su '.$checkup['kind']->checkupLabel().' · ' : '').'Última visita '.$last->diffForHumans(),
+            'label' => ($due ? 'Le toca su '.$checkup['kind']->checkupLabel().' · ' : '').'Última visita '.($last->isToday() ? 'hoy' : $last->diffForHumans()),
             'color' => $due ? 'warning' : 'gray',
             'icon' => 'heroicon-m-clock',
             'url' => $due ? AppointmentResource::newUrl(['patient' => $patient->getKey()]) : null,

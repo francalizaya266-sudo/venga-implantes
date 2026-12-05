@@ -440,6 +440,29 @@ class AppointmentServiceTest extends TestCase
         $this->assertSame(1, $reception->notifications()->count());
     }
 
+    public function test_once_the_patient_goes_in_the_unsent_notices_about_the_date_are_dropped(): void
+    {
+        $this->freezeMonday();
+        $reception = User::factory()->reception()->create();
+        $appointment = Appointment::factory()->at('2026-11-02 10:00')->confirmed()->create();
+        foreach ([MessageTemplateKey::Reminder, MessageTemplateKey::AppointmentScheduled, MessageTemplateKey::RescheduleRejected, MessageTemplateKey::Aftercare] as $key) {
+            WhatsappMessage::create(['appointment_id' => $appointment->id, 'template_key' => $key, 'phone' => '+51987654321']);
+        }
+        $statuses = fn (): array => WhatsappMessage::query()->orderBy('id')->get()->mapWithKeys(fn (WhatsappMessage $message) => [$message->template_key->value => $message->status])->all();
+
+        // "Llegó" se puede deshacer: hasta que pasa con el doctor, sus avisos siguen.
+        $this->service()->markArrived($appointment, $reception);
+        $this->assertSame([MessageStatus::Pending], array_values(array_unique($statuses(), SORT_REGULAR)));
+
+        $this->service()->markStarted($appointment->fresh(), $reception);
+
+        $this->assertSame(
+            [MessageTemplateKey::Reminder->value => MessageStatus::Cancelled, MessageTemplateKey::AppointmentScheduled->value => MessageStatus::Cancelled, MessageTemplateKey::RescheduleRejected->value => MessageStatus::Cancelled, MessageTemplateKey::Aftercare->value => MessageStatus::Pending],
+            $statuses(),
+            'Los cuidados de después siguen: no dicen la fecha.',
+        );
+    }
+
     public function test_patient_cannot_cancel_after_the_deadline(): void
     {
         $this->freezeMonday();

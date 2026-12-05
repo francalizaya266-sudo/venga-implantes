@@ -137,11 +137,12 @@ class TreatmentPlanResource extends Resource
                     ->selectRaw('coalesce(sum(quantity * unit_price - discount), 0)')
                     ->whereColumn('treatment_plan_id', 'treatment_plans.id')
                     ->where('status', '!=', PlanItemStatus::Cancelled),
+                // La que todavía viene: la de hoy que ya se atendió (o en la que está ahora) no es la próxima.
                 'next_appointment_at' => Appointment::query()
                     ->selectRaw('min(starts_at)')
                     ->whereColumn('patient_id', 'treatment_plans.patient_id')
                     ->where('starts_at', '>=', today())
-                    ->whereIn('status', AppointmentStatus::occupying()),
+                    ->whereIn('status', AppointmentStatus::changeable()),
                 'last_contacted_at' => WhatsappMessage::query()
                     ->selectRaw('max(sent_at)')
                     ->whereColumn('patient_id', 'treatment_plans.patient_id')

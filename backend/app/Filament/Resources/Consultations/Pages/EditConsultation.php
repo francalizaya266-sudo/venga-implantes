@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\Consultations\Pages;
 
 use App\Enums\DiagnosisType;
-use App\Enums\VisitType;
 use App\Exceptions\ClinicalException;
 use App\Filament\Actions\EditMedicalBackgroundAction;
 use App\Filament\Actions\HistorySearchAction;
@@ -16,15 +15,18 @@ use App\Filament\Resources\Consultations\Schemas\ConsultationForm;
 use App\Filament\Resources\Consultations\Schemas\SuppliesUsedField;
 use App\Filament\Support\Notify;
 use App\Filament\Support\VisitCloseOut;
+use App\Models\Appointment;
 use App\Models\ClinicalTemplate;
 use App\Models\Consultation;
 use App\Models\Patient;
 use App\Models\Supply;
+use App\Models\TreatmentPlanItem;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\ImplantSurgery;
 use App\Services\Clinical\PrescriptionService;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Services\Inventory\InventoryService;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -37,6 +39,7 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -430,7 +433,7 @@ class EditConsultation extends EditRecord
             ->schema(fn () => self::tracksInventory() ? [SuppliesUsedField::make()] : [])
             ->action(function (array $data, Action $action) {
                 // Sin cita o de urgencia, la historia tiene que decir por qué vino.
-                if ($this->getConsultation()->visitType() === VisitType::Urgent && blank($this->data['chief_complaint'] ?? null)) {
+                if (ConsultationService::needsReason($this->getConsultation(), $this->data)) {
                     Notification::make()->danger()->title('Falta el motivo')->body('En una atención sin cita o de urgencia, anota qué le pasa antes de terminar.')->send();
                     $action->halt();
                 }
@@ -439,7 +442,7 @@ class EditConsultation extends EditRecord
                 $consultation = $this->getConsultation();
 
                 try {
-                    app(ConsultationService::class)->close($consultation, auth()->user(), array_key_exists('supplies_used', $data) ? ($data['supplies_used'] ?? []) : null);
+                    $settled = app(ConsultationService::class)->close($consultation, auth()->user(), array_key_exists('supplies_used', $data) ? ($data['supplies_used'] ?? []) : null);
                 } catch (ClinicalException $e) {
                     Notification::make()->danger()->title($e->getMessage())->send();
 
@@ -449,10 +452,17 @@ class EditConsultation extends EditRecord
                 // Si quien atendió no cobra, recepción se entera sola de que tiene que cobrarle.
                 $handedToReception = VisitCloseOut::handToReceptionAfterClosing($consultation, auth()->user());
 
-                // Arriba de la atención terminada queda lo que sigue: cobrar y agendar la próxima sesión.
-                Notification::make()->success()->title('Atención terminada')
-                    ->body($handedToReception ? 'Recepción ya sabe que tiene que cobrarle.' : null)
-                    ->send();
+                // Arriba de la atención terminada queda lo que sigue: cobrar y agendar la próxima sesión. Aquí, lo que
+                // se acomodó solo: el odontograma y las citas que quedaban para lo que se terminó hoy.
+                $closed = Notification::make()->success()->title('Atención terminada')
+                    ->body(collect([$handedToReception ? 'Recepción ya sabe que tiene que cobrarle.' : null, ...self::settledNotes($settled)])->filter()->map(fn (string $note) => e($note))->implode('<br>') ?: null);
+
+                // Una cita que cambió de procedimiento se lee con calma: el aviso se queda hasta cerrarlo.
+                if ($settled['moved'] !== []) {
+                    $closed->persistent();
+                }
+
+                $closed->send();
 
                 $this->redirect(ConsultationResource::getUrl('view', ['record' => $consultation]));
 
@@ -463,6 +473,30 @@ class EditConsultation extends EditRecord
                     $action->halt();
                 }
             });
+    }
+
+    /**
+     * "El odontograma ya muestra tratada la 16 (O)." y, por cada cita que quedaba para lo terminado, a qué viene ahora.
+     *
+     * @param  array{treated: list<string>, moved: list<array{appointment: Appointment, to: TreatmentPlanItem|null}>}  $settled
+     * @return list<string>
+     */
+    private static function settledNotes(array $settled): array
+    {
+        $notes = $settled['treated'] === [] ? [] : [
+            'El odontograma ya muestra '.(count($settled['treated']) === 1 ? 'tratada la ' : 'tratadas la ').Str::of(implode(', ', $settled['treated']))->replaceLast(', ', ' y la ').'.',
+        ];
+
+        foreach ($settled['moved'] as ['appointment' => $visit, 'to' => $to]) {
+            /** @var CarbonInterface $startsAt */
+            $startsAt = $visit->starts_at;
+            $when = 'Su cita del '.$startsAt->translatedFormat('l j').' a las '.$startsAt->format('H:i');
+            $notes[] = $to !== null
+                ? $when.' era para lo que se terminó hoy: ahora queda para '.Str::lcfirst($to->label()).'.'
+                : $when.' era para lo que se terminó hoy y ya no tiene otro procedimiento del plan: revisa si la sigue necesitando.';
+        }
+
+        return $notes;
     }
 
     /** Se abrió por error (otro paciente, una prueba): sale de la lista sin cobrar nada. */

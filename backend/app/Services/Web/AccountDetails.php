@@ -158,9 +158,13 @@ final class AccountDetails
     {
         return Appointment::query()
             ->whereIn('patient_id', $patients->modelKeys())
-            ->where('starts_at', '<', now())
-            // La de hoy que todavía se espera o se está atendiendo sigue entre las próximas: no sale dos veces.
-            ->where(fn (Builder $query) => $query->where('starts_at', '<', today())->orWhereNotIn('status', AppointmentStatus::open()))
+            ->where(fn (Builder $query) => $query
+                // La de hoy que todavía se espera o se está atendiendo sigue entre las próximas: no sale dos veces.
+                ->where(fn (Builder $passed) => $passed
+                    ->where('starts_at', '<', now())
+                    ->where(fn (Builder $notNow) => $notNow->where('starts_at', '<', today())->orWhereNotIn('status', AppointmentStatus::open())))
+                // La que se atendió antes de su hora ya pasó, aunque su hora todavía no llegue.
+                ->orWhere('status', AppointmentStatus::Completed))
             ->with(['doctor', 'treatment', 'consultation.planItems', 'consultation.prescription.items'])
             ->latest('starts_at')
             ->limit(self::PAST_APPOINTMENTS)

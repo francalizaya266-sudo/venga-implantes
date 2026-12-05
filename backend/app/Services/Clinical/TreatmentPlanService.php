@@ -1174,10 +1174,14 @@ final class TreatmentPlanService
             ->first();
     }
 
-    /** Recalcula el avance de los procedimientos de la atención (al terminarla o reabrirla). */
-    public function syncConsultation(Consultation $consultation): void
+    /**
+     * Recalcula el avance de los procedimientos de la atención (al terminarla o reabrirla).
+     *
+     * @return list<array{appointment: Appointment, to: TreatmentPlanItem|null}> Las citas que quedaban para lo que se terminó hoy.
+     */
+    public function syncConsultation(Consultation $consultation): array
     {
-        $this->syncItems($consultation->planItems()->with('plan')->get());
+        return $this->syncItems($consultation->planItems()->with('plan')->get());
     }
 
     /**
@@ -1197,17 +1201,22 @@ final class TreatmentPlanService
     /**
      * Sesiones hechas = atenciones terminadas en que se trabajó el procedimiento, más las citas de esa sesión
      * que recepción cerró sin atención escrita ("Atendido"): ahí lo programado se da por hecho y se cobra.
-     * El estado del procedimiento y del plan se deducen de ahí.
+     * El estado del procedimiento y del plan se deducen de ahí. Lo que con eso queda terminado suelta las citas que
+     * todavía tenía agendadas (ver moveVisitsOf).
      *
      * @param  iterable<TreatmentPlanItem>  $items
+     * @return list<array{appointment: Appointment, to: TreatmentPlanItem|null}> Las citas que quedaban para lo que se terminó.
      */
-    public function syncItems(iterable $items): void
+    public function syncItems(iterable $items): array
     {
         $plans = collect();
+        $finished = collect();
 
         foreach ($items as $item) {
             $done = $item->consultations()->whereNotNull('closed_at')->count()
                 + $item->appointments()->where('status', AppointmentStatus::Completed)->whereDoesntHave('consultation')->count();
+            /** @var PlanItemStatus $before */
+            $before = $item->status;
 
             $item->sessions_done = min($done, 255);
 
@@ -1221,9 +1230,63 @@ final class TreatmentPlanService
 
             $item->save();
             $plans->put($item->treatment_plan_id, $item->loadMissing('plan')->plan);
+
+            /** @var PlanItemStatus $after */
+            $after = $item->status;
+
+            if ($before !== PlanItemStatus::Done && $after === PlanItemStatus::Done) {
+                $finished->push($item);
+            }
         }
 
         $plans->each(fn (TreatmentPlan $plan) => $this->syncPlan($plan));
+
+        return $this->moveVisitsOf($finished);
+    }
+
+    /**
+     * Lo que se terminó antes de su cita (la curación de la 16 se adelantó en otra visita): la cita que le quedaba
+     * pasa al siguiente procedimiento por hacer del mismo tratamiento que todavía no tiene cita y, si no hay, se
+     * queda sin procedimiento del plan. Así la cita no dice que viene a algo ya hecho, y la atención de ese día no
+     * llega vacía: llega con lo que de verdad le toca. La cita, su hora y sus avisos no cambian.
+     *
+     * @param  Collection<int, TreatmentPlanItem>  $finished
+     * @return list<array{appointment: Appointment, to: TreatmentPlanItem|null}>
+     */
+    private function moveVisitsOf(Collection $finished): array
+    {
+        if ($finished->isEmpty()) {
+            return [];
+        }
+
+        $visits = Appointment::query()
+            ->whereIn('treatment_plan_item_id', $finished->map->getKey()->all())
+            ->where('starts_at', '>', now())
+            ->whereIn('status', AppointmentStatus::changeable())
+            ->orderBy('starts_at')
+            ->get();
+
+        return $visits->map(function (Appointment $visit): array {
+            $to = $this->nextOfSameTreatment($visit);
+            $visit->update(['treatment_plan_item_id' => $to?->getKey()]);
+
+            return ['appointment' => $visit, 'to' => $to];
+        })->values()->all();
+    }
+
+    /** El primer procedimiento por hacer de los planes vigentes del paciente con el tratamiento de la cita y una sesión sin agendar. */
+    private function nextOfSameTreatment(Appointment $visit): ?TreatmentPlanItem
+    {
+        $candidates = TreatmentPlanItem::query()
+            ->whereIn('treatment_plan_id', TreatmentPlan::query()->open()->where('patient_id', $visit->patient_id)->select('id'))
+            ->where('treatment_id', $visit->treatment_id)
+            ->whereIn('status', TreatmentPlanItem::OPEN_STATUSES)
+            ->orderBy('treatment_plan_id')
+            ->orderBy('sort_order')
+            ->get();
+        $booked = $this->bookedSessions($candidates->modelKeys());
+
+        return $candidates->first(fn (TreatmentPlanItem $item) => self::nextSessionToBook($item, $booked[$item->getKey()] ?? 0) !== null);
     }
 
     private function syncPlan(TreatmentPlan $plan): void

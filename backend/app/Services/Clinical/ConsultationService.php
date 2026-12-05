@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Billing\BillingService;
 use App\Services\Booking\AppointmentService;
 use App\Services\Inventory\InventoryService;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -50,6 +51,7 @@ final class ConsultationService
         private readonly PrescriptionService $prescriptions,
         private readonly BillingService $billing,
         private readonly InventoryService $inventory,
+        private readonly OdontogramSuggestions $suggestions,
     ) {}
 
     /** Abre la atención de una cita (o retoma la que ya estaba abierta). */
@@ -152,29 +154,55 @@ final class ConsultationService
     }
 
     /**
-     * Termina la atención: queda cerrada, la cita pasa a "atendida", avanza el plan, se carga lo
-     * realizado y salen del inventario los materiales usados (los que corrigió el doctor o, si no,
-     * la receta de lo trabajado), salvo que ese descuento esté apagado en Ajustes.
+     * Termina la atención: queda cerrada, la cita pasa a "atendida" (sin cita, cuenta igual como su visita), avanza
+     * el plan, el odontograma muestra lo que se terminó, se carga lo realizado y salen del inventario los materiales
+     * usados (los que corrigió el doctor o, si no, la receta de lo trabajado), salvo que ese descuento esté apagado
+     * en Ajustes.
      *
      * @param  list<array{supply_id: int|string|null, quantity: float|int|string|null, batch_id?: int|string|null}>|null  $suppliesUsed
+     * @return array{treated: list<string>, moved: list<array{appointment: Appointment, to: TreatmentPlanItem|null}>} Lo que se acomodó solo, para contárselo al doctor: las piezas que el odontograma ya muestra tratadas y las citas que quedaban para lo que se terminó.
      */
-    public function close(Consultation $consultation, User $by, ?array $suppliesUsed = null): void
+    public function close(Consultation $consultation, User $by, ?array $suppliesUsed = null): array
     {
         $this->assertWritable($consultation, $by);
 
-        DB::transaction(function () use ($consultation, $by, $suppliesUsed) {
+        return DB::transaction(function () use ($consultation, $by, $suppliesUsed) {
             $consultation->update(['closed_at' => now()]);
-            $this->plans->syncConsultation($consultation);
+            $moved = $this->plans->syncConsultation($consultation);
+            /** @var Patient $patient */
+            $patient = $consultation->patient;
+            $treated = $this->suggestions->markDoneWork($consultation, $patient);
 
             $appointment = $consultation->appointment;
 
-            if ($appointment && in_array($appointment->status, [AppointmentStatus::Confirmed, AppointmentStatus::CheckedIn, AppointmentStatus::InProgress], true)) {
+            if ($appointment === null) {
+                $this->recordVisit($consultation, $patient);
+            } elseif (in_array($appointment->status, [AppointmentStatus::Confirmed, AppointmentStatus::CheckedIn, AppointmentStatus::InProgress], true)) {
                 $this->appointments->markCompleted($appointment, $by);
             }
 
             $this->billing->chargeConsultation($consultation, $by);
             $this->inventory->useForConsultation($consultation, $suppliesUsed ?? $this->inventory->plannedUsage($consultation), $by);
+
+            return ['treated' => $treated, 'moved' => $moved];
         });
+    }
+
+    /**
+     * La atención sin cita (urgencia, pasó directo) también es su visita: la ficha y la lista de pacientes dicen que
+     * vino, y sus controles se cuentan desde ese día. Una atención de otro día que se cierra tarde no la mueve atrás.
+     */
+    private function recordVisit(Consultation $consultation, Patient $patient): void
+    {
+        /** @var CarbonInterface $attendedAt */
+        $attendedAt = $consultation->attended_at;
+        /** @var CarbonInterface|null $last */
+        $last = $patient->last_visit_at;
+
+        $patient->forceFill([
+            'first_visit_at' => $patient->first_visit_at ?? $attendedAt,
+            'last_visit_at' => $last?->max($attendedAt) ?? $attendedAt,
+        ])->save();
     }
 
     /**
@@ -190,6 +218,11 @@ final class ConsultationService
     {
         $appointment = $consultation->appointment;
         $checks = array_map(fn (ConsultationGap $gap) => $gap->warning(), app(ConsultationGaps::class)->onScreen($consultation, $data));
+
+        // Esto sí impide terminar: se avisa aquí, antes de darle a "Sí, terminar".
+        if (self::needsReason($consultation, $data)) {
+            array_unshift($checks, 'Falta el motivo: sin cita o de urgencia, la historia tiene que decir qué le pasa. Sin eso no se puede terminar.');
+        }
 
         if ($appointment && app(ConsentService::class)->signedForVisit($appointment) === false) {
             $checks[] = 'Falta firmar el consentimiento de '.mb_strtolower($appointment->treatment->name).'.';
@@ -215,6 +248,16 @@ final class ConsultationService
         }
 
         return $checks;
+    }
+
+    /**
+     * La atención sin cita o de urgencia no se termina sin su motivo: la historia tiene que decir por qué vino.
+     *
+     * @param  array<string, mixed>  $data  Lo que hay en pantalla.
+     */
+    public static function needsReason(Consultation $consultation, array $data): bool
+    {
+        return $consultation->visitType() === VisitType::Urgent && blank($data['chief_complaint'] ?? null);
     }
 
     /**

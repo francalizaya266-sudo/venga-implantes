@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Filament;
 
+use App\Enums\AppointmentStatus;
 use App\Enums\MessageTemplateKey;
 use App\Enums\PlanPaymentMode;
 use App\Enums\TreatmentPlanStatus;
@@ -197,6 +198,19 @@ class TreatmentPlanPageTest extends TestCase
             ->assertDontSee(['Todavía no se le escribe', 'Sin cita'])
             ->assertActionHidden('whatsapp')
             ->assertActionHidden('book');
+    }
+
+    public function test_the_visit_attended_today_is_not_the_next_appointment(): void
+    {
+        $plan = $this->plan($ana = $this->patient('Ana', 'Flores'), $this->torres, TreatmentPlanStatus::InProgress, [['Corona', '46', 800], ['Endodoncia', '46', 400]]);
+        Appointment::factory()->for($ana)->for($this->torres)->at('2026-11-02 09:00')->create(['status' => AppointmentStatus::Completed]);
+
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ViewTreatmentPlan::class, ['record' => $plan->getKey()])
+            ->assertSee('Sin cita: falta agendar lo que sigue')
+            ->assertDontSee('Lun. 2 nov., 09:00')
+            ->assertActionVisible('book');
     }
 
     public function test_reception_closes_from_the_page_a_budget_the_patient_turned_down(): void

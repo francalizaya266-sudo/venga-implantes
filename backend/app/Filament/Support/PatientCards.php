@@ -39,13 +39,20 @@ final class PatientCards
     public static function for(Patient $patient, User $user, bool $withActions = false, ?string $step = null): array
     {
         $insights = app(PatientInsights::class);
+        $here = self::inCourse($patient);
 
         return array_values(array_filter([
             self::plan($patient, $user, $step),
             $user->can('viewAny', Charge::class) ? self::balance($patient, $insights, $withActions && $user->can('create', Payment::class)) : null,
-            self::nextVisit($patient),
-            self::lastVisit($patient, $insights, $step),
+            self::nextVisit($patient, $user, $here),
+            self::lastVisit($patient, $insights, $step, $here),
         ]));
+    }
+
+    /** La cita de hoy en curso: llegó y está en sala, o ya pasó con el doctor. */
+    private static function inCourse(Patient $patient): ?Appointment
+    {
+        return Appointment::query()->whereBelongsTo($patient)->inCourse()->with(['treatment', 'planItem'])->orderBy('starts_at')->first();
     }
 
     /**
@@ -142,13 +149,22 @@ final class PatientCards
         ];
     }
 
-    /** @return Card */
-    private static function nextVisit(Patient $patient): array
+    /**
+     * Su próxima cita. Si está en el consultorio ahora, eso: decir "Sin cita" con la paciente sentada en sala confundía.
+     *
+     * @return Card
+     */
+    private static function nextVisit(Patient $patient, User $user, ?Appointment $here): array
     {
         $upcoming = AppointmentResource::getEloquentQuery()
             ->whereBelongsTo($patient)
             ->where('ends_at', '>', now())
             ->whereIn('status', AppointmentStatus::changeable());
+
+        if ($here !== null) {
+            return self::visitInCourse($here, $user, $upcoming->count());
+        }
+
         /** @var Appointment|null $next */
         $next = (clone $upcoming)
             ->with(['treatment', 'planItem'])
@@ -174,17 +190,43 @@ final class PatientCards
         return [
             ...self::card('next', 'Próxima cita', 'heroicon-m-calendar-days', self::day($startsAt).' · '.$startsAt->format('H:i'), 'info'),
             'bar' => $sessions['segments'] ?? null,
-            'detail' => collect([$item?->label() ?? $treatment?->name, $sessions['label'] ?? null, $sessions['step'] ?? null, self::later($upcoming->count() - 1)])->filter()->implode(' · '),
+            // La pieza, solo para quien ve la historia clínica (Ley 29733): recepción ve el procedimiento.
+            'detail' => collect([$item?->label($user->canSeeClinical()) ?? $treatment?->name, $sessions['label'] ?? null, $sessions['step'] ?? null, self::later($upcoming->count() - 1)])->filter()->implode(' · '),
             'link' => self::link('Ver cita', AppointmentResource::getUrl('view', ['record' => $next])),
         ];
     }
 
     /**
-     * Su última atención: cuándo y a qué vino; si ya le toca control, se dice y se agenda.
+     * "En sala" o "En atención" desde qué hora, a qué vino y si tiene más citas después.
      *
      * @return Card
      */
-    private static function lastVisit(Patient $patient, PatientInsights $insights, ?string $step): array
+    private static function visitInCourse(Appointment $visit, User $user, int $later): array
+    {
+        /** @var AppointmentStatus $status */
+        $status = $visit->status;
+        $withDoctor = $status === AppointmentStatus::InProgress;
+        /** @var CarbonInterface $since */
+        $since = ($withDoctor ? $visit->started_at : $visit->checked_in_at) ?? $visit->starts_at;
+        /** @var TreatmentPlanItem|null $item */
+        $item = $visit->planItem;
+        /** @var Treatment|null $treatment */
+        $treatment = $visit->treatment;
+
+        return [
+            ...self::card('next', 'Su cita de hoy', 'heroicon-m-calendar-days', $withDoctor ? 'En atención' : 'En sala', 'success'),
+            'detail' => collect([($withDoctor ? 'Desde las ' : 'Llegó a las ').$since->format('H:i'), $item?->label($user->canSeeClinical()) ?? $treatment?->name, self::later($later)])->filter()->implode(' · '),
+            'link' => $user->can('view', $visit) ? self::link('Ver cita', AppointmentResource::getUrl('view', ['record' => $visit])) : null,
+        ];
+    }
+
+    /**
+     * Su última atención: cuándo y a qué vino; si ya le toca control, se dice y se agenda. Si es su primera vez y
+     * está en el consultorio ahora, eso, en vez de "Aún no viene".
+     *
+     * @return Card
+     */
+    private static function lastVisit(Patient $patient, PatientInsights $insights, ?string $step, ?Appointment $here): array
     {
         /** @var Appointment|null $last */
         $last = $patient->appointments()->where('status', AppointmentStatus::Completed)->with('treatment')->latest('starts_at')->first();
@@ -195,16 +237,18 @@ final class PatientCards
         $date = $patient->last_visit_at ?? $last?->starts_at;
 
         if ($date === null) {
-            return self::card('last', 'Última atención', 'heroicon-m-clock', 'Aún no viene', 'gray');
+            return self::card('last', 'Última atención', 'heroicon-m-clock', $here !== null ? 'Primera visita' : 'Aún no viene', 'gray');
         }
 
         // Si el siguiente paso ya es su control, no se repite.
         $checkup = $step === 'checkup' ? null : $insights->checkup($patient);
         $due = $checkup !== null && $checkup['due'];
+        // La de hoy dice "Hoy": si se atendió antes de su hora, contar desde la hora de la cita decía "en 20 minutos".
+        $today = $date->isToday();
 
         return [
-            ...self::card('last', 'Última atención', 'heroicon-m-clock', ucfirst($date->translatedFormat('j \d\e F')), 'gray'),
-            'detail' => collect([$treatment?->name, $date->diffForHumans()])->filter()->implode(' · '),
+            ...self::card('last', 'Última atención', 'heroicon-m-clock', $today ? 'Hoy' : ucfirst($date->translatedFormat('j \d\e F')), 'gray'),
+            'detail' => collect([$treatment?->name, $today ? null : $date->diffForHumans()])->filter()->implode(' · '),
             'note' => $due ? 'Le toca su '.$checkup['kind']->checkupLabel() : null,
             'link' => $due ? self::link('Agendar', AppointmentResource::newUrl(['patient' => $patient->getKey()])) : null,
         ];
