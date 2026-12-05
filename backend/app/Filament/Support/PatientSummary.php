@@ -22,6 +22,7 @@ use App\Models\Payment;
 use App\Models\TreatmentPlan;
 use App\Models\User;
 use App\Services\Clinical\ConsentService;
+use App\Services\Clinical\TreatmentPlanService;
 use App\Services\Dashboard\FollowUpResults;
 use App\Services\Dashboard\FollowUps;
 use App\Services\Patients\PatientInsights;
@@ -102,7 +103,9 @@ final class PatientSummary
         $item = $canBook ? $insights->itemToSchedule($patient) : null;
 
         if ($item) {
-            $sessions = $item->sessions_planned > 1 ? 'sesión '.min($item->sessions_done + 1, $item->sessions_planned).' de '.$item->sessions_planned : null;
+            // La que toca agendar: si hoy está aquí por una sesión, la siguiente.
+            $session = $item->sessions_planned > 1 ? app(TreatmentPlanService::class)->sessionToBook($item) : null;
+            $sessions = $session !== null ? 'sesión '.$session.' de '.$item->sessions_planned : null;
 
             return self::step('schedule', 'Agendar: '.$item->label(withTooth: $user->canSeeClinical()), collect([
                 $sessions ? ucfirst($sessions) : null,

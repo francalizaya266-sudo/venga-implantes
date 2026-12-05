@@ -64,17 +64,37 @@ class PatientNextStepTest extends TestCase
             ->assertSeeInOrder(['Siguiente paso', 'Continuar la atención', 'Endodoncia · empezó hace 55 minutos', 'Continuar'])
             ->assertSee(ConsultationResource::getUrl('edit', ['record' => $consultation]), escape: false);
 
-        // Recepción no atiende: para ella lo que sigue es darle la cita de su plan, sin la pieza.
+        // Recepción no atiende: para ella lo que sigue es darle la cita de su plan, sin la pieza. La sesión 1 es la
+        // que se le hace ahora: mientras está aquí, se le agenda la 2.
         $this->actingAs(User::factory()->reception()->create());
         $this->get(PatientResource::getUrl('view', ['record' => $rosa]))
             ->assertOk()
-            ->assertSeeInOrder(['Siguiente paso', 'Agendar: Endodoncia', 'Sesión 1 de 2 · de su plan con '.$doctor->name])
+            ->assertSeeInOrder(['Siguiente paso', 'Agendar: Endodoncia', 'Sesión 2 de 2 · de su plan con '.$doctor->name])
             ->assertSee(AppointmentResource::newUrl(['patient' => $rosa->id, 'doctor' => $doctor->id, 'plan_item' => $item->id, 'treatment' => $endo->id]))
             ->assertDontSee(['Continuar la atención', 'pieza 46']);
 
         // Con la siguiente sesión ya agendada no hay nada que agendar.
         Appointment::factory()->for($doctor)->for($endo)->for($rosa)->at('2026-11-09 10:00')->confirmed()->create(['treatment_plan_item_id' => $item->id]);
         $this->assertNull(PatientSummary::nextStep($rosa, auth()->user()));
+    }
+
+    public function test_while_she_is_in_the_waiting_room_for_a_procedure_the_next_step_is_what_comes_after_it(): void
+    {
+        $this->freezeMonday();
+        $resin = Treatment::factory()->create(['name' => 'Curación con resina']);
+        $doctor = $this->doctorOffering($resin);
+        $rosa = Patient::factory()->create(['first_name' => 'Rosa']);
+        $plan = TreatmentPlan::create(['patient_id' => $rosa->id, 'doctor_id' => $doctor->id, 'title' => 'Plan', 'status' => TreatmentPlanStatus::Accepted, 'accepted_at' => now()->subWeek()]);
+        $filling = $plan->items()->create(['treatment_id' => $resin->id, 'description' => 'Curación con resina', 'tooth' => '16', 'unit_price' => 150, 'accepted_at' => now()->subWeek(), 'sort_order' => 1]);
+        $plan->items()->create(['description' => 'Corona de porcelana', 'tooth' => '46', 'unit_price' => 900, 'accepted_at' => now()->subWeek(), 'sort_order' => 2]);
+        $this->actingAs(User::factory()->reception()->create());
+
+        $this->assertSame('Agendar: Curación con resina', PatientSummary::nextStep($rosa, auth()->user())['label'] ?? null);
+
+        // Llegó por la curación: ya no se pide agendarla, sino lo que viene.
+        Appointment::factory()->for($doctor)->for($resin)->for($rosa)->at('2026-11-02 08:00')->create(['status' => AppointmentStatus::CheckedIn, 'treatment_plan_item_id' => $filling->id]);
+
+        $this->assertSame('Agendar: Corona de porcelana', PatientSummary::nextStep($rosa, auth()->user())['label'] ?? null);
     }
 
     public function test_a_visit_today_whose_consent_is_missing_asks_to_sign_it_there(): void

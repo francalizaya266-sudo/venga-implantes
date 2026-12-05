@@ -1158,11 +1158,13 @@ final class TreatmentPlanService
 
     /**
      * Lo siguiente por agendar de lo que el paciente aceptó: el primer procedimiento pendiente que todavía no tiene cita.
+     * La cita de hoy en sala o en atención ya cubre su sesión: mientras está aquí, lo que toca agendar es la sesión
+     * siguiente o, si era la última, el procedimiento que viene.
      * Con $evenIfNotAccepted cuenta también el presupuesto que aún no acepta (para ofrecerle su primera sesión).
      */
     public function nextToSchedule(Patient $patient, bool $evenIfNotAccepted = false): ?TreatmentPlanItem
     {
-        return TreatmentPlanItem::query()
+        $items = TreatmentPlanItem::query()
             ->with('plan')
             ->whereHas('plan', fn ($query) => $query
                 ->whereIn('status', $evenIfNotAccepted ? TreatmentPlan::OPEN_STATUSES : TreatmentPlan::ACCEPTED_STATUSES)
@@ -1171,7 +1173,16 @@ final class TreatmentPlanService
             ->whereDoesntHave('appointments', fn ($query) => $query->where('starts_at', '>=', now())->whereIn('status', AppointmentStatus::changeable()))
             ->orderBy('treatment_plan_id')
             ->orderBy('sort_order')
-            ->first();
+            ->get();
+        $booked = $this->bookedSessions($items->modelKeys());
+
+        return $items->first(fn (TreatmentPlanItem $item) => self::nextSessionToBook($item, $booked[$item->getKey()] ?? 0) !== null);
+    }
+
+    /** La sesión del procedimiento que toca agendar, contando las que ya tienen cita (la de hoy en curso también). */
+    public function sessionToBook(TreatmentPlanItem $item): ?int
+    {
+        return self::nextSessionToBook($item, $this->bookedSessions([$item->getKey()])[$item->getKey()] ?? 0);
     }
 
     /**
