@@ -14,6 +14,7 @@ use App\Models\OdontogramCondition;
 use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\TreatmentPlan;
+use App\Models\TreatmentPlanItem;
 use App\Services\Clinical\ConsultationService;
 use App\Services\Clinical\OdontogramService;
 use App\Services\Clinical\OdontogramSuggestions;
@@ -116,6 +117,47 @@ class PlanFromTheVisitTest extends TestCase
             ->assertNotified('Lo agregado quedó aceptado');
 
         $this->assertSame(0, $plan->items()->whereNull('accepted_at')->count());
+    }
+
+    public function test_controls_added_to_the_plan_are_priced_one_by_one_and_each_visit_charges_one(): void
+    {
+        $control = Treatment::where('slug', 'control-de-ortodoncia')->firstOrFail();
+        $control->update(['price_from' => 150]);
+        $visit = $this->visitWithCariesIn(46);
+        $this->actingAs($this->doctor->user);
+
+        Livewire::test(EditConsultation::class, ['record' => $visit->getRouteKey()])
+            ->mountAction(TestAction::make('addToPlan')->schemaComponent('plan'))
+            ->fillForm(['treatment_id' => $control->id])
+            ->assertSchemaStateSet(['unit_price' => 150.0, 'session_interval_days' => 30], 'mountedActionSchema0')
+            ->fillForm(['sessions_planned' => 18])
+            ->assertMountedActionModalSee(['Precio por control', 'Controles', 'Control cada', '18 controles: S/ 2,700.00 en total, S/ 150.00 cada uno.'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors()
+            ->assertNotified('Se agregó Control de ortodoncia × 18 a su plan (S/ 2,700.00).');
+
+        // Como en un paquete: 18 controles de S/ 150, y cada visita carga uno (no S/ 8.33).
+        $item = TreatmentPlanItem::sole();
+        $this->assertSame([18, 150.0, 18, 30], [$item->quantity, (float) $item->unit_price, $item->sessions_planned, $item->session_interval_days]);
+        $this->assertSame(150.0, $item->subtotal() / $item->sessions_planned);
+    }
+
+    public function test_a_treatment_in_several_sessions_keeps_its_price_and_says_what_each_session_charges(): void
+    {
+        $visit = $this->visitWithCariesIn(46);
+        $this->actingAs($this->doctor->user);
+
+        Livewire::test(EditConsultation::class, ['record' => $visit->getRouteKey()])
+            ->mountAction(TestAction::make('addToPlan')->schemaComponent('plan'))
+            ->fillForm(['treatment_id' => $this->resin->id, 'sessions_planned' => 2])
+            ->assertMountedActionModalSee('Se cobra en 2 sesiones: S/ 75.00 en cada una.')
+            ->assertMountedActionModalDontSee(['Precio por control', 'Control cada'])
+            ->callMountedAction()
+            ->assertHasNoActionErrors()
+            ->assertNotified('Se agregó Curación con resina a su plan (S/ 150.00).');
+
+        $item = TreatmentPlanItem::sole();
+        $this->assertSame([1, 150.0, 2, null], [$item->quantity, (float) $item->unit_price, $item->sessions_planned, $item->session_interval_days]);
     }
 
     public function test_a_package_still_goes_in_its_own_budget(): void

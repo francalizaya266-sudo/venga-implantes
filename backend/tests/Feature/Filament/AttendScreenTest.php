@@ -99,6 +99,49 @@ class AttendScreenTest extends TestCase
         $this->assertSame(['Ninguna', 'Ninguna', $doctor->user->id], [$background->allergies, $background->medications, $background->updated_by_user_id]);
     }
 
+    public function test_the_alerts_in_the_bar_open_the_background_to_correct_it_without_leaving(): void
+    {
+        [$doctor, $consultation] = $this->consultation();
+        $consultation->patient->medicalBackground()->create(['allergies' => 'Penicilina', 'medications' => 'Ninguna', 'conditions' => ['diabetes']]);
+        $this->actingAs($doctor->user);
+
+        $page = Livewire::test(EditConsultation::class, ['record' => $consultation->getRouteKey()])
+            ->assertSeeHtml([
+                '<button type="button" wire:click="mountAction(\'editBackground\')" title="Ver o corregir sus antecedentes" class="cb-flag is-danger">⚠ Alergia: Penicilina</button>',
+                '<button type="button" wire:click="mountAction(\'editBackground\')" title="Ver o corregir sus antecedentes" class="cb-flag is-caution">Diabetes</button>',
+            ])
+            ->assertSeeInOrder(['Usar plantilla', 'Antecedentes médicos', 'Firmar consentimiento']);
+
+        // Las dos alertas y el menú ⋮.
+        $this->assertSame(3, substr_count($page->html(), 'wire:click="mountAction(\'editBackground\')"'));
+
+        $page->callAction('editBackground', data: ['allergies' => 'Penicilina y látex', 'conditions' => []])
+            ->assertHasNoActionErrors()
+            ->assertSee('Alergia: Penicilina y látex')
+            ->assertDontSee('Diabetes');
+
+        // Sin nada que advertir, el "Sin alergias ni enfermedades" también se toca para corregirlo.
+        $page->callAction('editBackground', data: ['allergies' => 'Ninguna', 'conditions' => []])
+            ->assertSeeHtml('<button type="button" wire:click="mountAction(\'editBackground\')" title="Ver o corregir sus antecedentes" class="cb-flag is-ok">Sin alergias ni enfermedades</button>');
+    }
+
+    public function test_the_odontogram_says_whether_it_starts_blank_or_from_the_last_visit(): void
+    {
+        [$doctor, $first] = $this->consultation();
+        $this->actingAs($doctor->user);
+
+        Livewire::test(EditConsultation::class, ['record' => $first->getRouteKey()])
+            ->assertSee('Es su primer odontograma: empieza en blanco, marca lo que encuentres.')
+            ->assertDontSee('Parte del odontograma de su atención anterior.');
+
+        app(ConsultationService::class)->close($first, $doctor->user);
+        $second = app(ConsultationService::class)->startWithoutAppointment($first->patient, $doctor->user);
+
+        Livewire::test(EditConsultation::class, ['record' => $second->getRouteKey()])
+            ->assertSee('Parte del odontograma de su atención anterior.')
+            ->assertDontSee('Es su primer odontograma');
+    }
+
     public function test_the_bar_jumps_to_the_three_steps_and_counts_the_time(): void
     {
         [$doctor, $consultation] = $this->consultation();
