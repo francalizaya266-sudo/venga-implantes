@@ -30,6 +30,15 @@ class PatientPolicy
         return $user->managesAllAgendas();
     }
 
+    /**
+     * Descargar la lista en Excel: solo quien administra. Son los datos personales de todos los pacientes juntos
+     * (Ley 29733); queda en la auditoría quién la descargó y cuándo.
+     */
+    public function export(User $user): bool
+    {
+        return $user->isAdmin();
+    }
+
     public function update(User $user, Patient $model): bool
     {
         return $this->treats($user, $model);

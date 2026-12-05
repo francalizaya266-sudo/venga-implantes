@@ -3223,3 +3223,35 @@ a.ap-visit:hover { background: var(--gray-50); }
 
 /* El botón de filtros sin un "0" encima cuando no hay ninguno puesto: el número sale solo si filtra algo. */
 .fi-ta-ctn:not(:has(.fi-ta-filter-indicators)) .fi-ta-header-toolbar .fi-force-enabled > :is(.fi-btn-badge-ctn, .fi-icon-btn-badge-ctn) { display: none; }
+
+/* ---------- Pacientes como hoja de cálculo ---------- */
+
+/*
+ * La lista de pacientes se lee como una hoja de Excel: cada paciente en una línea baja, líneas finas entre columnas,
+ * el encabezado con fondo y el nombre fijo a la izquierda al correr la tabla a los costados (con "Columnas" se ven
+ * todos sus datos). La fila bajo el puntero se marca en azul claro para no perder el renglón. En el celular cada
+ * paciente sigue siendo una tarjeta.
+ */
+@media (min-width: 40rem) {
+    .patients-sheet { --sheet-line: var(--gray-200); --sheet-head: var(--gray-100); --sheet-row: #fff; --sheet-stripe: var(--gray-50); --sheet-hover: color-mix(in oklab, var(--primary-500) 7%, #fff); }
+    .dark .patients-sheet { --sheet-line: rgb(255 255 255 / .1); --sheet-head: var(--gray-800); --sheet-row: var(--gray-900); --sheet-stripe: color-mix(in oklab, #fff 4%, var(--gray-900)); --sheet-hover: color-mix(in oklab, var(--primary-400) 14%, var(--gray-900)); }
+    .patients-sheet .fi-ta-table { border-collapse: separate; border-spacing: 0; }
+    .patients-sheet .fi-ta-header-cell { padding-block: .5rem; background: var(--sheet-head); border-bottom: 1px solid var(--sheet-line); font-size: .75rem; font-weight: 600; color: var(--gray-700); white-space: nowrap; }
+    .dark .patients-sheet .fi-ta-header-cell { color: var(--gray-300); }
+    .patients-sheet :is(.fi-ta-header-cell, .fi-ta-cell) + :is(.fi-ta-header-cell, .fi-ta-cell) { border-inline-start: 1px solid var(--sheet-line); }
+    .patients-sheet .fi-ta-cell { border-bottom: 1px solid var(--sheet-line); }
+    .patients-sheet .fi-ta-row .fi-ta-text { padding: .4375rem .625rem; }
+    .patients-sheet .fi-ta-header-cell { padding-inline: .625rem; }
+    .patients-sheet .fi-ta-row .fi-ta-text-item { white-space: nowrap; }
+    .patients-sheet .fi-ta-row.fi-clickable:hover { background-color: var(--sheet-hover); }
+    /* El nombre fijo a la izquierda, con su propio fondo para que lo demás pase por debajo. */
+    .patients-sheet :is(.fi-ta-header-cell, .fi-ta-cell):first-child { position: sticky; inset-inline-start: 0; z-index: 1; box-shadow: inset -1px 0 0 var(--sheet-line); }
+    .patients-sheet .fi-ta-header-cell:first-child { z-index: 2; background: var(--sheet-head); }
+    .patients-sheet .fi-ta-row > .fi-ta-cell:first-child { background: var(--sheet-row); }
+    .patients-sheet .fi-ta-row.fi-striped > .fi-ta-cell:first-child { background: var(--sheet-stripe); }
+    .patients-sheet .fi-ta-row.fi-clickable:hover > .fi-ta-cell:first-child { background: var(--sheet-hover); }
+    .patients-sheet .fi-ta-cell:first-child .fi-ta-text-item { font-weight: 600; color: var(--gray-950); }
+    .dark .patients-sheet .fi-ta-cell:first-child .fi-ta-text-item { color: #fff; }
+    /* La inicial, más chica: la fila queda de la altura de una línea de texto. */
+    .patients-sheet .pt-avatar { width: 1.625rem; height: 1.625rem; margin-inline-end: .5rem; }
+}

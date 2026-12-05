@@ -2,27 +2,33 @@
 
 namespace App\Filament\Resources\Patients\Tables;
 
+use App\Enums\AppointmentOrigin;
 use App\Enums\AppointmentStatus;
 use App\Enums\MessageTemplateKey;
 use App\Enums\PatientRelationship;
+use App\Enums\Sex;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Models\Charge;
 use App\Models\Patient;
 use App\Support\Initials;
 use App\Support\Money;
 use App\Support\Phone;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Todos los pacientes, por apellido, con su celular, edad, próxima cita, última visita y saldo. En "Les toca control"
- * y "Faltaron o cancelaron", en vez de la próxima cita (no tienen) va qué le toca o qué pasó, y si ya se le escribió.
+ * Todos los pacientes como una hoja de cálculo: por apellido, con su celular, edad, distrito, próxima cita, última
+ * visita y saldo, y el resto de sus datos en "Columnas" (correo, dirección, ocupación, cómo nos conoció, contacto de
+ * emergencia, apoderado...), para mostrar u ocultar como en Excel. En "Les toca control" y "Faltaron o cancelaron",
+ * en vez de la próxima cita (no tienen) va qué le toca o qué pasó, y si ya se le escribió.
  */
 class PatientsTable
 {
@@ -30,6 +36,15 @@ class PatientsTable
     {
         return $table
             ->stackedOnMobile()
+            ->striped()
+            // Más filas a la vista, con líneas entre columnas y el nombre fijo al correr la tabla a los costados.
+            ->extraAttributes(['class' => 'patients-sheet'])
+            ->paginated([25, 50, 100])
+            ->defaultPaginationPageOption(25)
+            // En el celular, solo su ícono: el buscador necesita el ancho.
+            ->columnManagerTriggerAction(fn (Action $action) => $action->button()->label('Columnas')->labeledFrom('sm'))
+            ->columnManagerColumns(2)
+            ->reorderableColumns()
             ->modifyQueryUsing(fn (Builder $query) => $query
                 ->withMin(
                     ['appointments as next_appointment_at' => fn (Builder $a) => $a->where('starts_at', '>=', now())->whereIn('status', AppointmentStatus::changeable())],
@@ -49,6 +64,16 @@ class PatientsTable
                     ->label('Aún no vienen')
                     ->toggle()
                     ->query(fn (Builder $query) => $query->whereNull('first_visit_at')),
+                SelectFilter::make('district')
+                    ->label('Distrito')
+                    ->options(fn () => Patient::query()->whereNotNull('district')->where('district', '!=', '')->distinct()->orderBy('district')->pluck('district', 'district')->all())
+                    ->searchable(),
+                SelectFilter::make('origin')
+                    ->label('Cómo nos conoció')
+                    ->options(AppointmentOrigin::class),
+                SelectFilter::make('sex')
+                    ->label('Sexo')
+                    ->options(Sex::class),
                 TrashedFilter::make()
                     ->label('Pacientes borrados')
                     ->placeholder('No mostrar')
@@ -85,9 +110,14 @@ class PatientsTable
                 ->formatStateUsing(fn (Patient $record) => $record->full_name)
                 // La inicial en un círculo, para encontrar a cada uno de un vistazo.
                 ->prefix(fn (Patient $record) => Initials::avatar($record->full_name))
-                ->description(fn (Patient $record) => $record->document_number ? $record->document_type?->getLabel().' '.$record->document_number : null)
                 ->searchable(query: fn (Builder $query, string $search) => $query->search($search))
                 ->sortable(['last_name', 'first_name']),
+            // En su propia columna, como en Excel: cada paciente en una sola línea.
+            TextColumn::make('document_number')
+                ->label('Documento')
+                ->formatStateUsing(fn (Patient $record) => trim($record->document_type?->getLabel().' '.$record->document_number))
+                ->placeholder('—')
+                ->toggleable(),
             TextColumn::make('account.phone')
                 ->label('Celular')
                 ->formatStateUsing(fn (string $state) => Phone::display($state))
@@ -96,8 +126,19 @@ class PatientsTable
             TextColumn::make('birth_date')
                 ->label('Edad')
                 ->formatStateUsing(fn (Patient $record) => $record->age !== null ? $record->age.' años' : null)
+                ->tooltip(fn (?CarbonInterface $state): ?string => $state?->format('d/m/Y'))
                 ->placeholder('—')
+                ->sortable(query: fn (Builder $query, string $direction) => $query->orderBy('birth_date', $direction === 'asc' ? 'desc' : 'asc'))
                 ->hidden(fn ($livewire) => PatientRowActions::followUpTemplate($livewire) !== null),
+            TextColumn::make('sex')
+                ->label('Sexo')
+                ->placeholder('—')
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('district')
+                ->label('Distrito')
+                ->placeholder('—')
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('next_appointment_at')
                 ->label('Próxima cita')
                 ->dateTime('D d/m H:i')
@@ -116,6 +157,47 @@ class PatientsTable
                 ->placeholder('Aún no viene')
                 ->sortable()
                 ->hidden(fn ($livewire) => PatientRowActions::followUpTemplate($livewire) !== null),
+            TextColumn::make('first_visit_at')
+                ->label('Paciente desde')
+                ->date('d/m/Y')
+                ->placeholder('Aún no viene')
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('origin')
+                ->label('Cómo nos conoció')
+                ->placeholder('—')
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('email')
+                ->label('Correo')
+                ->placeholder('—')
+                ->copyable()
+                ->copyMessage('Correo copiado')
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('address')
+                ->label('Dirección')
+                ->placeholder('—')
+                ->limit(40)
+                ->tooltip(fn (Patient $record) => mb_strlen((string) $record->address) > 40 ? $record->address : null)
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('occupation')
+                ->label('Ocupación')
+                ->placeholder('—')
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('emergency_contact_name')
+                ->label('Contacto de emergencia')
+                ->description(fn (Patient $record) => collect([$record->emergency_contact_relationship, $record->emergency_contact_phone ? Phone::display($record->emergency_contact_phone) : null])->filter()->implode(' · ') ?: null)
+                ->placeholder('—')
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('guardian_name')
+                ->label('Apoderado')
+                ->description(fn (Patient $record) => $record->guardian_document)
+                ->placeholder('—')
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('created_at')
+                ->label('Registrado')
+                ->date('d/m/Y')
+                ->sortable()
+                ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('balance_due')
                 ->label('Saldo')
                 ->formatStateUsing(fn ($state) => (float) $state == 0 ? '—' : Money::balance($state))
