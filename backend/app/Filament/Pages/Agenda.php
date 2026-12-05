@@ -176,6 +176,9 @@ class Agenda extends Page
     /** Estados en los que van todos sus botones a la vez: a quien faltó se le da otro horario o se deshace el error. */
     private const ALL_STEPS = ['no_show', 'cancelled'];
 
+    /** Cuando van varios botones, cuál es el paso que toca, de más a menos importante (como en las filas de Hoy). */
+    private const MAIN_STEPS = ['listArrived', 'listStart', 'listContinue', 'listComplete', 'listCheckout', 'listRebook', 'listConfirm', 'listUndo'];
+
     /** @var array<int, Appointment|null> Citas abiertas en el panel durante esta petición. */
     protected array $panelAppointments = [];
 
@@ -691,6 +694,10 @@ class Agenda extends Page
      * nada por hacer). En una cita sin cerrar van todos juntos, como en su panel: "No asistió" nunca es el único
      * botón de un paciente que quizá sí vino.
      *
+     * El paso que toca va en celeste suave, como en las filas de Hoy y de Citas, y los demás con borde: el único botón
+     * relleno de la Agenda es "Nueva cita". Antes cada paso iba relleno y con su color ("Cobrar" verde aquí y celeste
+     * en Hoy).
+     *
      * @return list<Action>
      */
     public function nextSteps(int $id, string $status, bool $unclosed = false): array
@@ -707,6 +714,17 @@ class Agenda extends Page
                 if (! $all) {
                     break;
                 }
+            }
+        }
+
+        $names = array_map(fn (Action $step) => $step->getName(), $steps);
+        $main = collect(self::MAIN_STEPS)->first(fn (string $name) => in_array($name, $names, true)) ?? ($names[0] ?? null);
+
+        foreach ($steps as $step) {
+            if ($step->getName() === $main) {
+                $step->color('primary')->outlined(false)->extraAttributes(['class' => 'tonal-step'], merge: true);
+            } else {
+                $step->color($step->getColor() === 'danger' ? 'danger' : 'gray')->outlined();
             }
         }
 

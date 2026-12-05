@@ -90,6 +90,8 @@ class CashClosing extends BaseDashboard
             Action::make('print')
                 ->label('Imprimir o PDF')
                 ->icon(Heroicon::OutlinedPrinter)
+                // En gris: el botón relleno de esta pantalla es "Cerrar el día".
+                ->color('gray')
                 ->url(fn () => Filament::getPanel('admin')->route('cash-closing.print', $this->closingQuery()), shouldOpenInNewTab: true),
         ];
     }

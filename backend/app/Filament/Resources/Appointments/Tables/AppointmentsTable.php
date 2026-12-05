@@ -163,7 +163,8 @@ class AppointmentsTable
             TextColumn::make('status')
                 ->label('Estado')
                 ->badge(),
-            self::flagsColumn($withBalance)->label('Avisos'),
+            // Varios avisos bajan a una segunda fila antes que quitarle ancho al nombre del paciente.
+            self::flagsColumn($withBalance)->label('Avisos')->wrap(),
         ];
     }
 

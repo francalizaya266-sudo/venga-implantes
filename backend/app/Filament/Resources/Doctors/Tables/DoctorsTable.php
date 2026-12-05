@@ -14,6 +14,7 @@ use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 
@@ -45,17 +46,11 @@ class DoctorsTable
                     ->label('Usuario')
                     ->placeholder('Sin usuario')
                     ->toggleable(isToggledHiddenByDefault: true),
+                // Su semana en una o dos líneas, no un renglón por día con "Mostrar 3 más": la fila mide como las demás.
                 TextColumn::make('schedule_summary')
                     ->label('Atiende')
-                    ->state(fn (Doctor $record) => $record->schedules
-                        ->sortBy('weekday')
-                        ->groupBy('weekday')
-                        ->map(fn ($day, $weekday) => mb_substr(DoctorForm::WEEKDAYS[$weekday], 0, 3).' '.$day->sortBy('starts_at')->map(fn (DoctorSchedule $s) => substr($s->starts_at, 0, 5).'–'.substr($s->ends_at, 0, 5))->implode(', '))
-                        ->values()
-                        ->all())
-                    ->listWithLineBreaks()
-                    ->limitList(3)
-                    ->expandableLimitedList()
+                    ->state(fn (Doctor $record) => self::scheduleInShort($record))
+                    ->wrap()
                     ->placeholder('Sin horario'),
                 TextColumn::make('treatments_count')
                     ->label('Tratamientos'),
@@ -89,5 +84,43 @@ class DoctorsTable
             ->recordActions([
                 EditAction::make(),
             ]);
+    }
+
+    /**
+     * Su horario de la semana en pocas palabras: los días seguidos con las mismas horas van juntos, "Lun a Sáb
+     * 09:00–13:00, 15:00–19:00", y los que tienen otras horas siguen después de un punto, "· Dom 09:00–12:00".
+     */
+    public static function scheduleInShort(Doctor $doctor): ?string
+    {
+        $hoursByWeekday = $doctor->schedules
+            ->sortBy('starts_at')
+            ->groupBy('weekday')
+            ->sortKeys()
+            ->map(fn (Collection $ranges) => $ranges
+                ->map(fn (DoctorSchedule $range) => substr($range->starts_at, 0, 5).'–'.substr($range->ends_at, 0, 5))
+                ->unique()
+                ->implode(', '));
+
+        $groups = [];
+
+        foreach ($hoursByWeekday as $weekday => $hours) {
+            $last = array_key_last($groups);
+
+            if ($last !== null && $groups[$last]['hours'] === $hours && $groups[$last]['to'] === $weekday - 1) {
+                $groups[$last]['to'] = $weekday;
+            } else {
+                $groups[] = ['from' => $weekday, 'to' => $weekday, 'hours' => $hours];
+            }
+        }
+
+        $short = fn (int $weekday): string => mb_substr(DoctorForm::WEEKDAYS[$weekday] ?? 'Día', 0, 3);
+
+        return collect($groups)
+            ->map(fn (array $group) => match ($group['to'] - $group['from']) {
+                0 => $short($group['from']),
+                1 => $short($group['from']).' y '.$short($group['to']),
+                default => $short($group['from']).' a '.$short($group['to']),
+            }.' '.$group['hours'])
+            ->implode(' · ') ?: null;
     }
 }

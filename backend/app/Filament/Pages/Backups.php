@@ -170,7 +170,9 @@ class Backups extends Page
             ->icon(Heroicon::OutlinedFolder)
             ->button()
             ->size(Size::Small)
+            // Sin carpeta todavía, se destaca en celeste suave; relleno va solo "Crear copia ahora".
             ->color(fn () => app(ExtraCopy::class)->folder() === null ? 'primary' : 'gray')
+            ->extraAttributes(fn () => app(ExtraCopy::class)->folder() === null ? ['class' => 'tonal-step'] : [], merge: true)
             ->visible(fn () => self::canDownload())
             ->modalHeading('Copia extra en otra carpeta')
             ->modalDescription('Cada día, apenas se crea la copia, se guarda otra igual en esta carpeta. Elige una que no se quede solo en esta computadora: la de OneDrive o Google Drive, que la suben solas a la nube, o un USB. Las copias traen los datos de todos los pacientes: usa una cuenta o un USB que sea solo del consultorio.')

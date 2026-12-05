@@ -141,8 +141,9 @@ final class AppointmentActions
 
     /**
      * Un solo botón protagonista: cuando la cita admite varios pasos a la vez (Confirmar, Llegó, Atender), el que toca
-     * ahora va relleno y en azul (y más ancho), y los demás con borde, cada uno con su color. Así "Atendido" ya no sale
-     * en gris cuando es el único paso, y tres botones de color no compiten. El orden es el de MAIN_STEPS.
+     * ahora va en azul (y más ancho), y los demás con borde y en gris; solo "No asistió" conserva su rojo. Así
+     * "Atendido" ya no sale en gris cuando es el único paso, y el color dice cuál toca: antes "Confirmar" iba verde al
+     * lado del azul y una fila de Hoy mezclaba cinco estilos. El orden es el de MAIN_STEPS.
      *
      * @param  list<Action>  $steps
      * @return list<Action>
@@ -164,7 +165,7 @@ final class AppointmentActions
         };
 
         foreach ($steps as $step) {
-            $color = $step->getColor();
+            $color = $step->getColor() === 'danger' ? 'danger' : 'gray';
             $step
                 ->color(fn (Action $action, Appointment $record) => $isMain($action, $record) ? 'primary' : $color)
                 ->outlined(fn (Action $action, Appointment $record) => ! $isMain($action, $record))

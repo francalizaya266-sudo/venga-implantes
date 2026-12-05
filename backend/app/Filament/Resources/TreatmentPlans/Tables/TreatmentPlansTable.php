@@ -56,8 +56,8 @@ class TreatmentPlansTable
                     ->description(fn (TreatmentPlan $record) => $record->patient->account ? Phone::display($record->patient->account->phone) : 'Sin celular')
                     ->searchable(query: fn (Builder $query, string $search) => $query->whereHas('patient', fn (Builder $patient) => $patient->search($search)))
                     ->weight('bold')
-                    // Un nombre largo se parte en dos renglones (no en tres) y le deja sitio a lo que incluye el plan.
-                    ->extraCellAttributes(['style' => 'min-width: 11rem'])
+                    // El nombre no se corta: recibe primero el ancho que haya y, si no entra, baja a una segunda línea.
+                    ->extraCellAttributes(['class' => 'wraps-name', 'style' => 'min-width: 11rem'])
                     ->wrap(),
                 TextColumn::make('items')
                     ->label('Incluye')
@@ -79,6 +79,8 @@ class TreatmentPlansTable
                         $record->last_contacted_at && $record->isOpen() ? 'le escribiste '.CarbonImmutable::parse($record->last_contacted_at)->diffForHumans() : null,
                         self::seen($record),
                     ])->filter()->implode(' · ') ?: null)
+                    // Con sitio para "Hace 9 días sin respuesta": es lo que se viene a mirar en esta lista.
+                    ->extraCellAttributes(['class' => 'keeps-width'])
                     ->wrap(),
                 TextColumn::make('total_amount')
                     ->label('Monto')

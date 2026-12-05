@@ -400,6 +400,7 @@ ul.fi-in-text.is-steps, .fi-in-text.is-steps ul { list-style-type: decimal; }
 /* El siguiente paso de una cita larga, abajo a la derecha de su tarjeta (encima, no dentro: es otro botón). */
 .agenda-appt-step { position: absolute; right: .5rem; z-index: 2; transform: translateY(-100%); }
 .agenda-appt-step .fi-btn { box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.agenda-appt-step .fi-btn.fi-color.tonal-step { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-300) 55%, transparent), 0 1px 2px rgb(0 0 0 / .12); }
 .agenda-frame.is-dragging .agenda-appt-step { pointer-events: none; opacity: .4; }
 /* En una columna angosta (dos doctores en el celular) el botón con su nombre tapaba la hora y el estado de la cita:
    ahí va solo su ícono, en la esquina, y las líneas de la tarjeta le dejan lugar. El lector de pantalla sigue
@@ -1849,6 +1850,14 @@ button.pt-chip { transition: transform 160ms ease-out; }
 .fi-ta-actions > .fi-link.appt-main-step:hover { --text: #fff; color: #fff; background: var(--primary-600); text-decoration: none; }
 .dark .fi-ta-actions > .fi-link.appt-main-step { --text: var(--primary-200); color: var(--primary-200); background: color-mix(in oklab, var(--primary-400) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-400) 30%, transparent); }
 .dark .fi-ta-actions > .fi-link.appt-main-step:hover { --text: #fff; color: #fff; background: var(--primary-500); }
+/*
+ * Lo mismo fuera de las tablas (.tonal-step): el paso de una cita en la Agenda, "Cobrar" a quien se fue debiendo en el
+ * cierre del día, "Descargar" la última copia. Celeste suave con borde, sea cual sea el paso: relleno queda solo el
+ * botón principal de cada pantalla (auditoría de diciembre de 2026).
+ */
+.fi-btn.fi-color.tonal-step { --bg: var(--primary-50); --text: var(--primary-700); --hover-bg: var(--primary-600); --hover-text: #fff; --dark-bg: color-mix(in oklab, var(--primary-400) 22%, var(--gray-900)); --dark-text: var(--primary-200); --dark-hover-bg: var(--primary-500); --dark-hover-text: #fff; font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-300) 55%, transparent); }
+.fi-btn.fi-color.tonal-step:not(.fi-disabled):not([disabled]):hover > .fi-icon { color: #fff; }
+.dark .fi-btn.fi-color.tonal-step { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-400) 30%, transparent); }
 
 /* Lista de espera: en ámbar solo lo que pide hacer algo ya ("Vence mañana"). */
 .waitlist-alert { color: var(--warning-700); font-weight: 600; white-space: nowrap; }
@@ -2475,6 +2484,9 @@ a.ap-visit:hover { background: var(--gray-50); }
     html:root { --sidebar-width: 17rem; }
     .fi-main { padding-inline: 1.25rem; }
     .fi-ta-cell.wa-preview .fi-ta-text { max-width: 13rem; }
+    /* El nombre del aviso tampoco: uno muy largo ("Primera reserva web: su enlace de Mi cuenta") termina en "…". */
+    .fi-ta-cell.wa-kind .fi-ta-text { max-width: 13.25rem; }
+    .fi-ta-cell.wa-kind .fi-badge { display: inline-block; max-width: 100%; text-overflow: ellipsis; vertical-align: top; }
 }
 
 /* Quién está conectado: nombre y rol junto a la foto (en pantallas anchas) y al abrir el menú del usuario. */
@@ -3327,6 +3339,8 @@ a.ap-visit:hover { background: var(--gray-50); }
     .patients-sheet :is(.fi-ta-header-cell, .fi-ta-cell) + :is(.fi-ta-header-cell, .fi-ta-cell) { border-inline-start: 1px solid var(--sheet-line); }
     .patients-sheet .fi-ta-cell { border-bottom: 1px solid var(--sheet-line); }
     .patients-sheet .fi-ta-row .fi-ta-text { padding: .4375rem .625rem; }
+    /* La fila de una línea mide lo mismo que en las demás listas (57 px con su borde). */
+    .patients-sheet .fi-ta-row > .fi-ta-cell { height: 3.5625rem; }
     .patients-sheet .fi-ta-header-cell { padding-inline: .625rem; }
     .patients-sheet .fi-ta-row .fi-ta-text-item { white-space: nowrap; }
     .patients-sheet .fi-ta-row.fi-clickable:hover { background-color: var(--sheet-hover); }
@@ -3379,6 +3393,8 @@ a.ap-visit:hover { background: var(--gray-50); }
     .fi-ta-table { border-collapse: separate; border-spacing: 0; }
     .fi-ta-table > thead > tr { background: var(--sheet-head); box-shadow: none; }
     .fi-ta-table > thead > tr > th { padding-block: .625rem; border-bottom: 1px solid var(--sheet-line); font-size: .75rem; font-weight: 600; letter-spacing: .005em; color: var(--gray-600); white-space: nowrap; }
+    /* El título que una columna deja partir (wrapHeader) baja de línea antes que ensanchar la tabla. */
+    .fi-ta-table > thead > tr > th.fi-wrapped { white-space: normal; }
     .dark .fi-ta-table > thead > tr > th { color: var(--gray-300); }
     .fi-ta-table > :is(thead, tbody) > tr > :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--sheet-line); }
     .fi-ta-table > tbody > tr > td { border-bottom: 1px solid var(--sheet-line); }
@@ -3393,6 +3409,46 @@ a.ap-visit:hover { background: var(--gray-50); }
     .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover > td:first-child { box-shadow: inset 2px 0 0 var(--sheet-hover-edge); }
     /* En Pacientes el nombre queda fijo al correr la tabla: conserva su línea derecha también bajo el puntero. */
     .patients-sheet .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover > td:first-child { box-shadow: inset 2px 0 0 var(--sheet-hover-edge), inset -1px 0 0 var(--sheet-line); }
+}
+/*
+ * Dos alturas de fila en todo el panel (auditoría de diciembre de 2026): una línea (57 px) o dos (81 px). Antes cada lista
+ * tenía la suya, de 53 a 161 px, según cuánto se partía un nombre o lo que va debajo. En una celda, el dato va en una
+ * línea y lo de abajo en otra; un dato sin nada debajo puede ocupar las dos. Lo que no entra termina en "…" y se lee
+ * entero al pasar el mouse (public/js/list-cells.js) o al abrir la ficha. Una columna puede pedir otra cosa con
+ * lineClamp(). En el celular cada fila sigue siendo una tarjeta y muestra todo.
+ */
+@media (min-width: 40rem) {
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-item { --line-clamp: 2; }
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-has-descriptions > .fi-ta-text-item { --line-clamp: 1; }
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+    /* Una lista con un renglón por dato (las formas de pago de un paquete, los horarios que propone un paciente): cada
+       renglón en su línea. Con dos renglones la fila mide 81 px; con tres o más crece, que ahí cada uno es una opción. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-has-line-breaks .fi-ta-text-item { --line-clamp: 1; }
+    /* Un dato suelto lleva su espacio de arriba y de abajo en el mismo recuadro que se recorta, y la tercera línea
+       asomaba en ese espacio: pasa a ser un borde transparente, que no deja ver texto. La fila mide lo mismo. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text.fi-ta-text-item.fi-wrapped:not(.fi-inline) { padding-block: 0; border-block: 1rem solid transparent; }
+    /* El nombre no se corta (.wraps-name): su columna recibe primero el ancho que haya, hasta 14rem, y si aun así no
+       entra baja a una segunda línea: ahí la fila puede pasar de 81 px. */
+    .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell.wraps-name { width: 14rem; }
+    .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell.wraps-name .fi-ta-text-item { --line-clamp: 2; }
+    /* Otra columna que no debe quedarse sin sitio ("Hace 9 días sin respuesta") pide el suyo con .keeps-width. */
+    .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell.keeps-width { width: var(--col-width, 12rem); }
+    /* Un interruptor medía 3 px más que una línea de texto, por el hueco de su renglón. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-toggle { display: flex; align-items: center; }
+    /* Una etiqueta con algo debajo medía 2 px más que dos líneas de texto. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-has-badges.fi-ta-text-has-descriptions { row-gap: .375rem; }
+    /* Un aviso de algo por corregir ("Nadie lo atiende: no se puede agendar") se lee entero: esa fila sí crece. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-description:has(.help-warning) { display: block; }
+    /* Bajo el monto de un presupuesto, solo lo que falta o lo que debe; lo pagado se ve en el celular y en su ficha. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-description > .plan-pay:not(:last-child) { display: none; }
+}
+/* En una laptop (menos de 1440 de ancho), las celdas de todas las listas un poco más juntas, como ya iban las de
+   Pacientes: son 8 px más por columna para los nombres. */
+@media (min-width: 40rem) and (max-width: 89.99rem) {
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text:not(.fi-inline) { padding-inline: .5rem; }
+    .fi-ta-table > thead > tr > .fi-ta-header-cell { padding-inline: .5rem; }
+    .fi-ta-table > thead > tr > .fi-ta-header-cell:first-of-type { padding-inline-start: 1.25rem; }
+    .fi-ta-table > thead > tr > .fi-ta-header-cell:last-of-type { padding-inline-end: 1.25rem; }
 }
 /*
  * Las tablas de Reportes, Ingresos y el cierre del día, con la misma hoja: encabezado con fondo y esquinas redondas,

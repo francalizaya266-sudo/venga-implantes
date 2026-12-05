@@ -104,7 +104,9 @@ class CashClosingCheck extends Widget implements HasActions, HasSchemas
         return RegisterPaymentAction::make(fn (array $arguments) => Patient::query()->find($arguments['patient'] ?? null))
             ->name('collect')
             ->label('Cobrar')
-            ->color('success')
+            // Celeste suave, como "Cobrar" en las filas de Hoy: relleno va solo "Cerrar el día".
+            ->color('primary')
+            ->extraAttributes(['class' => 'tonal-step'], merge: true)
             ->size('sm')
             ->after(fn () => $this->closing = null);
     }

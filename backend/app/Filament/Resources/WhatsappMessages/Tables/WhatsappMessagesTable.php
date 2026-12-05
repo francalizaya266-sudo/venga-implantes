@@ -13,6 +13,7 @@ use App\Services\WhatsApp\WhatsAppOutbox;
 use App\Support\Phone;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Filament\Actions\ActionGroup;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -49,8 +50,10 @@ class WhatsappMessagesTable
                         /** @var CarbonInterface $openedAt */
                         $openedAt = $record->opened_at;
 
-                        return 'Se abrió en WhatsApp '.$openedAt->diffForHumans().': ¿se envió?';
-                    }),
+                        // La pregunta primero: si la línea no entra, lo que se corta es el "hace cuánto".
+                        return '¿Se envió? Se abrió en WhatsApp '.$openedAt->diffForHumans();
+                    })
+                    ->extraCellAttributes(['class' => 'wraps-description wa-kind']),
                 // El mensaje a la vista, para saber qué se manda sin abrirlo.
                 TextColumn::make('preview')
                     ->label('Mensaje')
@@ -58,9 +61,10 @@ class WhatsappMessagesTable
                     ->color('gray')
                     ->size('sm')
                     ->wrap()
-                    ->lineClamp(3)
+                    // Dos líneas, como el resto de la fila: entero se lee al abrir "Enviar por WhatsApp".
+                    ->lineClamp(2)
                     // Sin un ancho mínimo, la tabla la aprieta hasta dejar una palabra por línea.
-                    ->extraAttributes(['style' => 'min-width: 13rem'])
+                    ->extraAttributes(['style' => 'min-width: 10rem'])
                     ->extraCellAttributes(['class' => 'wa-preview']),
                 self::recipientColumn(),
                 self::appointmentColumn(),
@@ -87,19 +91,23 @@ class WhatsappMessagesTable
                     ->options(MessageTemplateKey::class),
             ])
             ->recordActions([
+                // El paso de la fila, con la forma y el color que tiene en las demás listas (celeste suave): el único
+                // botón relleno de la pantalla es "Enviar en fila", arriba.
                 SendWhatsAppAction::make()
                     ->label(fn (WhatsappMessage $record) => $record->status === MessageStatus::Sent ? 'Reenviar' : 'Enviar por WhatsApp')
-                    ->button()
+                    ->extraAttributes(['class' => 'appt-main-step'], merge: true)
                     ->visible(fn (WhatsappMessage $record) => $record->status !== MessageStatus::Cancelled)
                     ->authorize('update'),
                 SendWhatsAppAction::confirmSent()
                     ->authorize('update'),
-                SendWhatsAppAction::notSent()
-                    ->authorize('update'),
-                SendWhatsAppAction::discard()
-                    ->iconButton()
-                    ->tooltip('Descartar')
-                    ->authorize('update'),
+                // Lo que se usa poco va en el menú de la fila: con los cuatro botones a la vista, la lista no entraba
+                // en una laptop.
+                ActionGroup::make([
+                    SendWhatsAppAction::notSent()
+                        ->authorize('update'),
+                    SendWhatsAppAction::discard()
+                        ->authorize('update'),
+                ]),
             ])
             ->poll('30s')
             ->emptyStateHeading(fn ($livewire) => match ($livewire->activeTab ?? null) {

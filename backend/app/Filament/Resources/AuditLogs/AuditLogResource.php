@@ -73,7 +73,6 @@ class AuditLogResource extends Resource
                 TextColumn::make('summary')
                     ->label('Cambio')
                     ->state(fn (AuditLog $record) => ChangeHistory::summary($record))
-                    ->lineClamp(3)
                     ->wrap(),
             ])
             ->filters([

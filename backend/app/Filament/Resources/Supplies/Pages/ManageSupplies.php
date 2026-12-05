@@ -39,7 +39,7 @@ class ManageSupplies extends ManageRecords
     {
         return [
             PlaceOrderAction::make()
-                ->visible(fn () => auth()->user()->can('create', PurchaseOrder::class) && Supply::query()->toReorder()->exists()),
+                ->visible(fn () => $this->offersToOrder()),
             Action::make('tray')
                 ->label('Bandeja de mañana')
                 ->icon(Heroicon::OutlinedClipboardDocumentList)
@@ -59,10 +59,18 @@ class ManageSupplies extends ManageRecords
                 ->visible(fn () => StockMovementResource::canViewAny() && Supply::query()->exists())
                 ->url(fn () => StockMovementResource::getUrl('index')),
             $this->starterAction(),
+            // Un solo botón relleno: si hay algo por pedir es "Pedir lo que falta", y este pasa a gris.
             CreateAction::make()
                 ->label('Nuevo material')
+                ->color(fn () => $this->offersToOrder() ? 'gray' : 'primary')
                 ->createAnother(false),
         ];
+    }
+
+    /** Hay algo bajo el mínimo sin pedir y esta persona puede pedirlo: aparece "Pedir lo que falta". */
+    private function offersToOrder(): bool
+    {
+        return once(fn () => auth()->user()->can('create', PurchaseOrder::class) && Supply::query()->toReorder()->exists());
     }
 
     public function getTabs(): array

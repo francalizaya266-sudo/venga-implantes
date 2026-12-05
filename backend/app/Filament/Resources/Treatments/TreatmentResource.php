@@ -410,9 +410,11 @@ class TreatmentResource extends Resource
                     ->wrapHeader()
                     ->suffix(' min')
                     ->description(fn (Treatment $record) => collect([
+                        // En pocas palabras, para que entre en una línea: el tiempo general del consultorio no lleva nada
+                        // al lado y el que es solo de este tratamiento dice "(propio)".
                         $record->bufferMinutes() > 0
-                            ? '+'.$record->bufferMinutes().' min para preparar el sillón'.($record->buffer_minutes === null ? ' (tiempo general)' : ' (tiempo propio)')
-                            : 'Sin tiempo para preparar el sillón',
+                            ? '+'.$record->bufferMinutes().' min para el sillón'.($record->buffer_minutes === null ? '' : ' (propio)')
+                            : 'Sin tiempo para el sillón',
                         ...array_map(fn (array $duration) => "{$duration['doctor']}: {$duration['minutes']} min", $record->ownDurations()),
                     ])->implode(' · '))
                     ->wrap(),
@@ -435,14 +437,16 @@ class TreatmentResource extends Resource
                     })
                     ->icon(fn (Treatment $record) => self::missesWebDoctor($record) ? Heroicon::OutlinedExclamationTriangle : null)
                     ->description(fn (Treatment $record) => self::missesWebDoctor($record)
-                        ? 'No aparece en la reserva: ningún doctor que reciba reservas en línea lo atiende.'
+                        ? new HtmlString('<span class="help-warning">No aparece en la reserva: ningún doctor que reciba reservas en línea lo atiende.</span>')
                         : null)
                     ->wrap(),
                 // Lo que usa cada atención: lo descuenta del inventario al terminarla.
+                // "Por atención" va en el título: debajo de la cantidad solo queda lo que cuestan, que entra en una línea.
                 TextColumn::make('supplies_count')
-                    ->label('Materiales')
+                    ->label('Materiales por atención')
+                    ->wrapHeader()
                     ->state(fn (Treatment $record) => $record->supplies->count() ?: null)
-                    ->description(fn (Treatment $record) => $record->supplies->isNotEmpty() && auth()->user()->can('viewCosts', Supply::class) ? Money::format(app(InventoryService::class)->recipeCost($record)).' por atención' : null)
+                    ->description(fn (Treatment $record) => $record->supplies->isNotEmpty() && auth()->user()->can('viewCosts', Supply::class) ? Money::format(app(InventoryService::class)->recipeCost($record)) : null)
                     ->placeholder('Sin receta')
                     ->wrap()
                     ->visible(fn () => Supply::query()->exists()),

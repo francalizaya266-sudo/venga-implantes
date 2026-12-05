@@ -232,6 +232,8 @@ class WebSetup extends Page
                             Action::make('copyGoogleBookingLink')
                                 ->label('Copiar el enlace')
                                 ->icon(Heroicon::OutlinedClipboardDocument)
+                                // Celeste suave: el botón relleno de esta pantalla es "Guardar".
+                                ->extraAttributes(['class' => 'tonal-step'], merge: true)
                                 ->alpineClickHandler(fn () => CopyLink::js(self::googleBookingLink())),
                             Action::make('openGoogleBusiness')
                                 ->label('Abrir mi perfil de Google')

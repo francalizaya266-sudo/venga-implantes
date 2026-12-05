@@ -32,6 +32,8 @@
 <script src="{{ asset('js/form-errors.js') }}?v={{ @filemtime(public_path('js/form-errors.js')) }}" defer></script>
 {{-- Donde el globo del navegador todavía sale (la hora del selector de fechas), en español y no en su idioma. --}}
 <script src="{{ asset('js/validation-messages.js') }}?v={{ @filemtime(public_path('js/validation-messages.js')) }}" defer></script>
+{{-- En las listas, lo que no entra en una celda y termina en "…" se lee entero al pasar el mouse. --}}
+<script src="{{ asset('js/list-cells.js') }}?v={{ @filemtime(public_path('js/list-cells.js')) }}" defer></script>
 {{-- Safari del iPhone solo muestra el estado "tocado" (:active) si la página escucha los toques. --}}
 <script>document.addEventListener('touchstart', function () {}, { passive: true });</script>
 {{--
