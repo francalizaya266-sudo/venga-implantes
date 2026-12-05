@@ -16,6 +16,9 @@ use App\Filament\Resources\StockMovements\StockMovementResource;
 use App\Filament\Resources\Suppliers\SupplierResource;
 use App\Filament\Resources\Supplies\Pages\ManageSupplies;
 use App\Filament\Resources\Supplies\Pages\ViewSupply;
+use App\Filament\Resources\Supplies\RelationManagers\BatchesRelationManager;
+use App\Filament\Resources\Supplies\RelationManagers\MovementsRelationManager;
+use App\Filament\Resources\Supplies\SupplyActions;
 use App\Filament\Resources\Supplies\SupplyResource;
 use App\Filament\Resources\Treatments\Pages\ManageTreatments;
 use App\Filament\Widgets\FollowUpsToday;
@@ -32,6 +35,7 @@ use App\Services\Inventory\InventoryService;
 use App\Services\Inventory\StarterCatalog;
 use Database\Seeders\CatalogSeeder;
 use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesAgenda;
@@ -134,6 +138,19 @@ class InventoryPanelTest extends TestCase
         $this->assertSame([$masks->id], StockMovement::where('type', StockMovementType::Adjustment)->distinct()->pluck('supply_id')->all());
     }
 
+    public function test_the_count_summary_reads_as_a_sentence_when_only_more_was_found(): void
+    {
+        $this->actingAs(User::factory()->reception()->create());
+        $gloves = Supply::factory()->create(['name' => 'Guantes de nitrilo', 'stock' => 12]);
+
+        Livewire::test(StockCount::class)
+            ->set('data.counted.'.$gloves->id, 15)
+            ->call('save')
+            ->assertNotified(Notification::make()->success()->title('Conteo guardado: 1 material ajustado.')->body('En 1 había más. Lo ves en Movimientos.'));
+
+        $this->assertSame(15.0, (float) $gloves->fresh()->stock);
+    }
+
     public function test_reception_receives_material_orders_what_is_missing_by_whatsapp_and_receives_the_order(): void
     {
         $supplier = Supplier::factory()->create(['name' => 'Dental Sur', 'contact_name' => 'Rocío', 'phone' => '+51987111222']);
@@ -225,6 +242,41 @@ class InventoryPanelTest extends TestCase
             ->assertSee('se cuenta en pares');
 
         $this->assertSame([SupplyResource::getUrl('index') => 'Inventario', 'Guantes de nitrilo'], $page->instance()->getBreadcrumbs());
+    }
+
+    public function test_a_write_off_in_the_lots_updates_what_the_material_page_says_there_is(): void
+    {
+        $reception = User::factory()->reception()->create();
+        $gloves = Supply::factory()->create(['name' => 'Guantes de nitrilo', 'unit' => 'par']);
+        $batch = app(InventoryService::class)->receive($gloves, 12, $reception, ['lot' => 'L-881']);
+        $this->actingAs($reception);
+        $page = Livewire::test(ViewSupply::class, ['record' => $gloves->getKey()])
+            ->assertSeeInOrder(['Hay', '12 pares']);
+
+        Livewire::test(BatchesRelationManager::class, ['ownerRecord' => $gloves, 'pageClass' => ViewSupply::class])
+            ->callAction(TestAction::make('writeOff')->table($batch), data: ['quantity' => 2, 'reason' => 'Se dañó'])
+            ->assertNotified('Dado de baja.')
+            ->assertDispatched(SupplyActions::STOCK_MOVED);
+
+        $page->dispatch(SupplyActions::STOCK_MOVED)
+            ->assertSeeInOrder(['Hay', '10 pares']);
+    }
+
+    public function test_an_entry_on_the_material_page_shows_up_in_its_lots_and_movements(): void
+    {
+        $gloves = Supply::factory()->create(['name' => 'Guantes de nitrilo', 'unit' => 'par']);
+        $this->actingAs(User::factory()->reception()->create());
+        $tableOwner = ['ownerRecord' => $gloves, 'pageClass' => ViewSupply::class];
+        $batches = Livewire::test(BatchesRelationManager::class, $tableOwner)->assertDontSee('L-902');
+        $movements = Livewire::test(MovementsRelationManager::class, $tableOwner)->assertDontSee('L-902');
+
+        Livewire::test(ViewSupply::class, ['record' => $gloves->getKey()])
+            ->callAction('receive', data: ['quantity' => 20, 'lot' => 'L-902'])
+            ->assertNotified('Entrada registrada. Ahora hay 20 pares.')
+            ->assertDispatched(SupplyActions::STOCK_MOVED);
+
+        $batches->dispatch(SupplyActions::STOCK_MOVED)->assertSee('L-902');
+        $movements->dispatch(SupplyActions::STOCK_MOVED)->assertSee('L-902');
     }
 
     public function test_an_entry_of_something_that_was_ordered_receives_the_order(): void

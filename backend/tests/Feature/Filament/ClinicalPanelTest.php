@@ -7,6 +7,7 @@ use App\Enums\DiagnosisType;
 use App\Enums\Sex;
 use App\Enums\SnippetField;
 use App\Enums\ToothState;
+use App\Enums\UserRole;
 use App\Exceptions\ClinicalException;
 use App\Filament\Resources\Consultations\ConsultationResource;
 use App\Filament\Resources\Consultations\Pages\EditConsultation;
@@ -29,6 +30,7 @@ use App\Models\User;
 use App\Services\Clinical\ConsultationService;
 use Database\Seeders\CatalogSeeder;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Livewire\Livewire;
 use Tests\Concerns\CreatesAgenda;
@@ -377,6 +379,25 @@ class ClinicalPanelTest extends TestCase
             ->callAction('withoutAppointment', data: ['patient_id' => $appointment->patient_id, 'use_appointment' => false])
             ->assertNotified('Ya tenía una atención sin terminar: se retoma esa')
             ->assertRedirect(ConsultationResource::getUrl('edit', ['record' => $walkIn]));
+    }
+
+    public function test_a_doctor_who_does_not_find_a_patient_is_told_why_and_what_to_do(): void
+    {
+        [$doctor] = $this->appointmentToday();
+        $this->actingAs($doctor->user);
+
+        Livewire::test(ListConsultations::class)
+            ->mountAction('withoutAppointment')
+            ->assertSchemaComponentExists('patient_id', checkComponentUsing: fn (Select $patient) => $patient->getNoSearchResultsMessage()
+                === 'Solo salen tus pacientes. Si es nuevo o lo atiende otro doctor, pide a recepción que lo pase con «Llegó sin cita».');
+
+        // La administración (aquí, una dentista) ve a todos los pacientes: el aviso de siempre.
+        $doctor->user->update(['role' => UserRole::Admin, 'is_dentist' => true]);
+
+        Livewire::test(ListConsultations::class)
+            ->mountAction('withoutAppointment')
+            ->assertSchemaComponentExists('patient_id', checkComponentUsing: fn (Select $patient) => $patient->getNoSearchResultsMessage()
+                === __('filament-forms::components.select.no_search_results_message'));
     }
 
     public function test_attending_without_appointment_someone_who_has_one_today_attends_that_appointment(): void

@@ -545,7 +545,8 @@ final class WaitlistEntryActions
     }
 
     /**
-     * Bajo cada día, cuántos horarios le sirven con el doctor elegido.
+     * Bajo cada día, cuántos horarios le sirven con el doctor elegido; sin ninguno, si es que no atiende o que no hay
+     * lugar (como al agendar).
      *
      * @return array<string, string> "2026-11-19" => "3 libres"
      */
@@ -557,7 +558,7 @@ final class WaitlistEntryActions
 
         return collect(self::dayOptions($entry, $get('date')))
             ->map(fn (string $label, string $date) => match ($count = self::slotsOn($entry, $get, $date)->count()) {
-                0 => 'Sin lugar',
+                0 => SlotPicker::isDayOff($get('doctor_id'), $date) ? 'No atiende' : 'Sin lugar',
                 1 => '1 libre',
                 default => "{$count} libres",
             })

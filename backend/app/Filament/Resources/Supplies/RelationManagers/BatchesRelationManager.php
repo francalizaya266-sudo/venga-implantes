@@ -13,6 +13,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Attributes\On;
 
 /** Los lotes del material, primero lo que vence antes. Lo que ya se terminó, aparte. */
 class BatchesRelationManager extends RelationManager
@@ -22,6 +23,13 @@ class BatchesRelationManager extends RelationManager
     protected static ?string $title = 'Lotes';
 
     protected static ?string $modelLabel = 'lote';
+
+    /** Tras una "Entrada" arriba, el lote nuevo aparece aquí sin recargar. */
+    #[On(SupplyActions::STOCK_MOVED)]
+    public function refreshBatches(): void
+    {
+        // Basta con recibir el aviso: Livewire vuelve a pintar la tabla con los lotes de ahora.
+    }
 
     public function table(Table $table): Table
     {

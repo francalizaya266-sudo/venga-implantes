@@ -74,7 +74,9 @@ class ManageScheduleBlocks extends ManageRecords
         Notification::make()
             ->warning()
             ->title($count === 1 ? 'Hay 1 cita en ese horario' : "Hay {$count} citas en ese horario")
-            ->body($names.($count > 3 ? ' y '.($count - 3).' más' : '').'. El bloqueo no las mueve: avisa a los pacientes para que cada uno elija otro horario, o cámbialas tú.')
+            ->body($names.($count > 3 ? ' y '.($count - 3).' más' : '').($count === 1
+                ? '. El bloqueo no la mueve: avisa al paciente para que elija otro horario, o cámbiala tú.'
+                : '. El bloqueo no las mueve: avisa a los pacientes para que cada uno elija otro horario, o cámbialas tú.'))
             ->actions([
                 Action::make('notify')
                     ->label($count === 1 ? 'Avisar al paciente' : 'Avisar a los pacientes')

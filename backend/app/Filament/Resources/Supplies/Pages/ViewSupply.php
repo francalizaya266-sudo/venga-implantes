@@ -9,6 +9,7 @@ use App\Support\Quantity;
 use Filament\Actions\EditAction;
 use Filament\Resources\Pages\ViewRecord;
 use Illuminate\Contracts\Support\Htmlable;
+use Livewire\Attributes\On;
 
 /** Un material: lo que hay, sus lotes con vencimiento y cada entrada o salida. */
 class ViewSupply extends ViewRecord
@@ -33,6 +34,13 @@ class ViewSupply extends ViewRecord
             SupplyResource::getUrl('index') => 'Inventario',
             $supply->name,
         ];
+    }
+
+    /** Al dar de baja un lote abajo, "Hay", "Vence primero" y lo vencido de arriba se ponen al día sin recargar. */
+    #[On(SupplyActions::STOCK_MOVED)]
+    public function refreshStock(): void
+    {
+        // Basta con recibir el aviso: Livewire vuelve a pintar la ficha con lo que hay ahora.
     }
 
     protected function getHeaderActions(): array

@@ -18,6 +18,15 @@
  */
 .fi-page-content { container: page / inline-size; }
 
+/*
+ * El menú ⋮ de cada fila se abre pegado a su botón. Filament lo deja fijo en la pantalla, pero calcula dónde
+ * respecto de ese contenedor y el navegador no: el menú salía corrido hacia la izquierda y, en el celular, a veces
+ * fuera de la pantalla. Con transform, la caja de la tabla es la referencia de los dos. Los modales de la tabla van
+ * fuera de esa caja; con un menú abierto, la tabla queda encima de lo que sigue y el menú no se tapa.
+ */
+.fi-ta-ctn { transform: translate(0); }
+.fi-ta-ctn:has(.fi-dropdown-trigger[aria-expanded="true"]) { z-index: 2; }
+
 /* La caja de acciones de arriba de una lista, vacía hasta que se marcan filas, no deja un hueco. */
 .fi-ta-header-toolbar > .fi-ta-actions:not(:has(*)) { display: none; }
 

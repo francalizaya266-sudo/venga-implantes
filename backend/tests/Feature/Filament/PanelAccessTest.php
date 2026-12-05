@@ -193,7 +193,7 @@ class PanelAccessTest extends TestCase
     {
         $errors = Validator::make(['document' => str_repeat('1', 21)], ['name' => 'required', 'document' => 'max:20'], attributes: ['name' => 'Nombre', 'document' => 'Documento'])->errors();
 
-        $this->assertSame(['Completa el campo Nombre.', 'Documento no puede tener más de 20 caracteres.'], $errors->all());
+        $this->assertSame(['Completa el campo "Nombre".', 'Documento no puede tener más de 20 caracteres.'], $errors->all());
     }
 
     public function test_inactive_users_cannot_enter(): void

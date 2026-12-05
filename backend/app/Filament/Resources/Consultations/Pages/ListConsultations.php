@@ -176,6 +176,10 @@ class ListConsultations extends ListRecords
                     ->live()
                     ->getSearchResultsUsing(fn (string $search) => PatientResource::getEloquentQuery()->search($search)->limit(20)->get()->mapWithKeys(fn (Patient $p) => [$p->getKey() => $p->selectLabel()]))
                     ->getOptionLabelUsing(fn ($value) => Patient::find($value)?->selectLabel())
+                    // Un doctor busca solo entre sus pacientes: si no lo encuentra, se le dice por qué y qué hacer.
+                    ->noSearchResultsMessage(fn () => auth()->user()->managesAllAgendas()
+                        ? null
+                        : 'Solo salen tus pacientes. Si es nuevo o lo atiende otro doctor, pide a recepción que lo pase con «Llegó sin cita».')
                     ->required(),
                 // Tiene cita hoy: lo normal es atender esa, para que no quede como falta y su plan avance.
                 Toggle::make('use_appointment')

@@ -49,6 +49,7 @@ use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TimePicker;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -64,6 +65,7 @@ use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\View\TablesIconAlias;
 use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -149,6 +151,9 @@ class AdminPanelProvider extends PanelProvider
      *
      * Una lista vacía muestra una bandeja vacía (la de fábrica era una equis, que se leía como un error o un botón
      * para cerrar); las listas que tienen su propio dibujo lo siguen usando.
+     *
+     * Un aviso de validación nombra el campo como se lee en la pantalla: Completa el campo "Lo entregan el".
+     * Filament le bajaba la primera letra y salían "lo entregan el" o "rUC".
      */
     public function boot(): void
     {
@@ -165,6 +170,9 @@ class AdminPanelProvider extends PanelProvider
             ->native(false)
             ->displayFormat($picker instanceof TimePicker ? 'H:i' : 'd/m/Y H:i')
             ->firstDayOfWeek(1));
+
+        Field::configureUsing(fn (Field $field) => $field
+            ->validationAttribute(fn (Field $component): string => ($label = $component->getLabel()) instanceof Htmlable ? $component->getDefaultLabel() : (string) $label));
     }
 
     public function panel(Panel $panel): Panel

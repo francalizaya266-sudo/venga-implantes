@@ -130,6 +130,17 @@ class LabOrdersTest extends TestCase
         $this->assertSame(0, LabOrder::query()->needingAttention()->count());
     }
 
+    public function test_a_missing_field_is_named_as_it_reads_on_screen(): void
+    {
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ManageLabOrders::class)
+            ->callAction('create', ['patient_id' => $this->rosa->id, 'description' => 'Corona de zirconio', 'laboratory' => 'DentalArt', 'due_on' => null])
+            ->assertHasActionErrors(['due_on' => 'Completa el campo "Lo entregan el".']);
+
+        $this->assertSame(0, LabOrder::count());
+    }
+
     public function test_only_what_needs_something_today_is_listed_to_resolve(): void
     {
         $lateOrder = LabOrder::factory()->for($this->rosa)->create(['sent_on' => '2026-10-20', 'due_on' => '2026-10-30']);

@@ -70,6 +70,26 @@ class ScheduleBlockClashTest extends TestCase
         );
     }
 
+    public function test_a_block_with_one_appointment_inside_speaks_of_that_one(): void
+    {
+        $this->visit('Lucía', '2026-11-10 10:00');
+        $this->actingAs(User::factory()->reception()->create());
+
+        Livewire::test(ManageScheduleBlocks::class)
+            ->callAction('create', [
+                'doctor_id' => $this->doctor->id,
+                'type' => 'vacation',
+                'all_day' => false,
+                'starts_at' => '2026-11-10 08:00',
+                'ends_at' => '2026-11-10 12:00',
+            ])
+            ->assertHasNoFormErrors();
+
+        $notice = $this->shownNotifications()->firstWhere('title', 'Hay 1 cita en ese horario');
+        $this->assertSame('Lucía Prueba (mar. 10, 10:00). El bloqueo no la mueve: avisa al paciente para que elija otro horario, o cámbiala tú.', $notice['body']);
+        $this->assertSame(['Avisar al paciente', 'Ver esa cita'], array_column($notice['actions'], 'label'));
+    }
+
     public function test_with_appointments_inside_several_blocks_the_warning_leads_to_the_list_of_blocks(): void
     {
         $this->visit('Lucía', '2026-11-05 16:00');

@@ -47,8 +47,15 @@ class ConsultationInfolist
                     ->columnSpan(PageLayout::MAIN)
                     ->columns(2)
                     ->schema([
-                        TextEntry::make('chief_complaint')->label('Motivo de consulta')->hidden(fn ($state) => blank($state)),
-                        TextEntry::make('current_illness')->label('Enfermedad actual')->hidden(fn ($state) => blank($state)),
+                        // Si solo hay uno de los dos, ocupa todo el ancho: el motivo no se parte a media página.
+                        TextEntry::make('chief_complaint')
+                            ->label('Motivo de consulta')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->current_illness) ? 'full' : 1),
+                        TextEntry::make('current_illness')
+                            ->label('Enfermedad actual')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->chief_complaint) ? 'full' : 1),
                         TextEntry::make('clinical_exam')->label('Examen clínico')->hidden(fn ($state) => blank($state))->columnSpanFull(),
                         TextEntry::make('vitals')
                             ->label('Signos vitales')
@@ -101,8 +108,15 @@ class ConsultationInfolist
                             ->bulleted()
                             ->hidden(fn ($state) => blank($state))
                             ->columnSpanFull(),
-                        TextEntry::make('indications')->label('Indicaciones')->hidden(fn ($state) => blank($state)),
-                        TextEntry::make('next_steps')->label('Próximos pasos')->hidden(fn ($state) => blank($state)),
+                        // Igual que el motivo: las indicaciones solas usan todo el ancho.
+                        TextEntry::make('indications')
+                            ->label('Indicaciones')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->next_steps) ? 'full' : 1),
+                        TextEntry::make('next_steps')
+                            ->label('Próximos pasos')
+                            ->hidden(fn ($state) => blank($state))
+                            ->columnSpan(fn (Consultation $record) => blank($record->indications) ? 'full' : 1),
                         TextEntry::make('prescription')
                             ->label('Receta')
                             ->state(fn (Consultation $record) => $record->prescription?->items->map(fn (PrescriptionItem $item) => $item->medication.(($instructions = app(PrescriptionService::class)->instructionsOf($item)) ? ': '.$instructions : ''))->all() ?? [])
