@@ -1271,11 +1271,6 @@ $ignoreErrors[] = [
     'path' => __DIR__.'/app/Filament/Resources/Consultations/Schemas/ConsultationForm.php',
 ];
 $ignoreErrors[] = [
-    'rawMessage' => 'Using nullsafe property access "?->price_from" on left side of ?? is unnecessary. Use -> instead.',
-    'count' => 1,
-    'path' => __DIR__.'/app/Filament/Resources/Consultations/Schemas/ConsultationForm.php',
-];
-$ignoreErrors[] = [
     'rawMessage' => 'Access to an undefined property Illuminate\\Database\\Eloquent\\Model::$code.',
     'count' => 1,
     'path' => __DIR__.'/app/Filament/Resources/Consultations/Schemas/ConsultationInfolist.php',

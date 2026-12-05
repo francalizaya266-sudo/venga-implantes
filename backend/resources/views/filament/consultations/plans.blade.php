@@ -22,6 +22,10 @@
                 },
                 $plan->accepted_at !== null && $item->accepted_at === null && $item->status !== PlanItemStatus::Done ? 'falta que lo acepte' : null,
             ])->filter()->implode(' · ');
+            $lines = TreatmentPlan::lines($items, $withTooth);
+            // Líneas iguales (sin la pieza, como las ve recepción): "(1 de 3)", para que se lean como tres y no como un error.
+            $repeated = $lines->reject(fn ($line) => $line['package'])->countBy(fn ($line) => $line['label'])->filter(fn (int $count) => $count > 1);
+            $numbered = [];
         @endphp
         <div class="visit-plan" data-plan="{{ $plan->getKey() }}">
             @if ($showHead)
@@ -33,7 +37,7 @@
                 </div>
             @endif
             <ul class="visit-plan-items">
-                @foreach (TreatmentPlan::lines($items, $withTooth) as $line)
+                @foreach ($lines as $line)
                     @if ($line['package'])
                         <li class="visit-plan-package">
                             <span class="visit-plan-name">{{ $line['label'] }}</span>
@@ -49,8 +53,9 @@
                         </li>
                     @else
                         @php($item = $line['items']->first())
+                        @php($number = isset($repeated[$line['label']]) ? ($numbered[$line['label']] = ($numbered[$line['label']] ?? 0) + 1) : null)
                         <li @class(['is-done' => $item->status === PlanItemStatus::Done])>
-                            <span class="visit-plan-name">{{ $line['label'] }}</span>
+                            <span class="visit-plan-name">{{ $line['label'] }}@if ($number) <span class="visit-plan-number">({{ $number }} de {{ $repeated[$line['label']] }})</span>@endif</span>
                             <span class="visit-plan-price">{{ Money::format($line['price']) }}</span>
                             <span class="visit-plan-state">{{ $state($item) }}</span>
                         </li>

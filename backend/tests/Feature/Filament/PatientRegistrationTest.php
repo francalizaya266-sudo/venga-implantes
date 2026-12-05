@@ -214,12 +214,14 @@ class PatientRegistrationTest extends TestCase
             ->fillForm(['first_name' => 'Lucía', 'last_name' => 'Quispe', 'document_number' => '72849102'])
             ->callAction($createAndBook)
             ->assertHasNoFormErrors()
+            ->assertNotified('Se registró a Lucía Quispe: ahora elige su horario')
             ->assertRedirect(AppointmentResource::newUrl(['patient' => Patient::query()->sole()->id]));
 
         // "Crear" a secas abre su ficha, como antes.
         Livewire::test(CreatePatient::class)
             ->fillForm(['first_name' => 'Luis', 'last_name' => 'Paz'])
             ->call('create')
+            ->assertNotified('Se registró a Luis Paz')
             ->assertRedirect(PatientResource::getUrl('view', ['record' => Patient::query()->where('first_name', 'Luis')->sole()]));
     }
 

@@ -2433,6 +2433,7 @@ a.ap-visit:hover { background: var(--gray-50); }
 .visit-plan-items li { display: grid; grid-template-columns: 1fr auto; gap: .05rem .75rem; padding: .5rem 0; border-top: 1px solid var(--gray-100); font-size: .875rem; }
 .visit-plan-items li:first-child { border-top: 0; }
 .visit-plan-name { color: var(--gray-950); }
+.visit-plan-number { color: var(--gray-500); font-variant-numeric: tabular-nums; }
 .visit-plan-price { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--gray-950); text-align: right; }
 .visit-plan-state { grid-column: 1 / -1; font-size: .8125rem; color: var(--gray-500); }
 .visit-plan-items li.is-done .visit-plan-name, .visit-plan-items li.is-done .visit-plan-price { color: var(--gray-500); }
@@ -2440,6 +2441,7 @@ a.ap-visit:hover { background: var(--gray-50); }
 .visit-plan-foot strong { color: var(--gray-950); font-variant-numeric: tabular-nums; }
 .dark .visit-plan-items li { border-color: rgb(255 255 255 / .06); }
 .dark .visit-plan-name, .dark .visit-plan-price, .dark .visit-plan-foot strong { color: #fff; }
+.dark .visit-plan-number { color: var(--gray-400); }
 .dark .visit-plan-items li.is-done .visit-plan-name, .dark .visit-plan-items li.is-done .visit-plan-price { color: var(--gray-500); }
 .dark .visit-plan-foot { border-color: rgb(255 255 255 / .1); color: var(--gray-400); }
 .visit-plan-package > .visit-plan-name { font-weight: 600; }
@@ -2463,6 +2465,8 @@ a.ap-visit:hover { background: var(--gray-50); }
 .plan-money-figures dd.is-paid { color: var(--success-700); }
 .plan-money-figures dd.is-due { color: var(--warning-800); }
 .plan-money-figures dd.is-late { color: var(--danger-700); }
+.plan-money-note { margin: -.4rem 0 0; font-size: .8125rem; line-height: 1.5; color: var(--gray-600); }
+.dark .plan-money-note { color: var(--gray-400); }
 .dark .plan-money-figures > div { background: rgb(255 255 255 / .04); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
 .dark .plan-money-figures dt { color: var(--gray-400); }
 .dark .plan-money-figures dd { color: #fff; }
