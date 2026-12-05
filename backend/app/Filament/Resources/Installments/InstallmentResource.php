@@ -49,7 +49,7 @@ class InstallmentResource extends Resource
             ->splitSearchTerms(false)
             ->modifyQueryUsing(fn (Builder $query) => $query->with('plan.patient.account', 'plan.installments'))
             ->defaultSort('due_on')
-            ->defaultSortOptionLabel('La que vence primero')
+            ->defaultSortOptionLabel('Próximas a vencer')
             ->columns([
                 TextColumn::make('patient')
                     ->label('Paciente')

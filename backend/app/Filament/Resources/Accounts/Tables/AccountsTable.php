@@ -54,7 +54,7 @@ class AccountsTable
                     ->sortable(),
             ])
             ->defaultSort('created_at', 'desc')
-            ->defaultSortOptionLabel('Lo más reciente primero')
+            ->defaultSortOptionLabel('Más recientes')
             ->filters([
                 Filter::make('blocked')
                     ->label('Solo bloqueados')

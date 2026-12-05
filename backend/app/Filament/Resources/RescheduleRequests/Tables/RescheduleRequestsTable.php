@@ -78,7 +78,7 @@ class RescheduleRequestsTable
                     ->hidden(fn (HasTable $livewire) => ($livewire->activeTab ?? null) === 'pending'),
             ])
             ->defaultSort('created_at', 'desc')
-            ->defaultSortOptionLabel('Lo más reciente primero')
+            ->defaultSortOptionLabel('Más recientes')
             ->recordUrl(fn (RescheduleRequest $record) => AppointmentResource::getUrl('view', ['record' => $record->appointment_id]))
             ->recordActions([
                 self::approveAction(),

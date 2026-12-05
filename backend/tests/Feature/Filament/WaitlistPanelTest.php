@@ -486,7 +486,7 @@ class WaitlistPanelTest extends TestCase
         $this->actingAs(User::factory()->reception()->create());
 
         $list = Livewire::test(ManageWaitlistEntries::class)
-            ->assertSee(['Buscar paciente, DNI o celular', 'Filtros', 'Acciones', 'Quien se anotó primero'])
+            ->assertSee(['Buscar paciente, DNI o celular', 'Filtros', 'Acciones', 'Orden de llegada'])
             ->assertSeeHtml(['<span class="waitlist-alert">Vence mañana</span>', '<span class="waitlist-alert">Vence hoy</span>'])
             ->assertTableColumnFormattedStateSet('status', 'En espera', $dueTomorrow)
             ->assertTableColumnFormattedStateSet('status', 'Avisado', $holding)

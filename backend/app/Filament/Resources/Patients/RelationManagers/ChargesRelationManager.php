@@ -73,7 +73,7 @@ class ChargesRelationManager extends RelationManager
                     ->alignEnd(),
             ])
             ->defaultSort('charged_at', 'desc')
-            ->defaultSortOptionLabel('Lo más reciente primero')
+            ->defaultSortOptionLabel('Más recientes')
             ->headerActions([
                 Action::make('addCharge')
                     ->label('Agregar cargo')

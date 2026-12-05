@@ -253,7 +253,7 @@ class ScheduleBlockResource extends Resource
                     ->url(fn (?string $state) => $state ? ManageScheduleBlocks::appointmentsInsideUrl() : null),
             ])
             ->defaultSort('starts_at')
-            ->defaultSortOptionLabel('Lo más cercano primero')
+            ->defaultSortOptionLabel('Más próximos')
             ->filters([
                 Filter::make('upcoming')
                     ->label('Solo vigentes y próximos')

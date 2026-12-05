@@ -48,7 +48,7 @@ class TreatmentPlansTable
             // La búsqueda del paciente separa las palabras ella misma: así "987 654 321" encuentra el celular.
             ->splitSearchTerms(false)
             ->defaultSort('created_at', 'desc')
-            ->defaultSortOptionLabel('Lo más reciente primero')
+            ->defaultSortOptionLabel('Más recientes')
             ->columns([
                 TextColumn::make('patient')
                     ->label('Paciente')

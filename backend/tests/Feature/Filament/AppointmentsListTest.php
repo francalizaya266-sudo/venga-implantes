@@ -115,14 +115,14 @@ class AppointmentsListTest extends TestCase
         $upToDate = $this->visit('Bruno', '2026-11-06 10:00');
 
         Livewire::test(ListAppointments::class)
-            ->assertSee(['Buscar paciente, DNI o celular', 'Filtros', 'Avisos', 'Acciones', 'Lo más cercano primero'])
+            ->assertSee(['Buscar paciente, DNI o celular', 'Filtros', 'Avisos', 'Acciones', 'Más próximas'])
             ->assertTableColumnStateSet('flags', ['Debe S/ 120'], $owing)
             ->assertTableColumnStateNotSet('flags', ['Debe S/ 120'], $upToDate)
             // La fila entera abre la cita, y el menú también lo dice.
             ->assertActionVisible(TestAction::make('openAppointment')->table($owing))
             ->assertActionHasUrl(TestAction::make('openAppointment')->table($owing), ListAppointments::getResource()::getUrl('view', ['record' => $owing]));
 
-        Livewire::test(ListAppointments::class, ['activeTab' => 'all'])->assertSee('Lo más reciente primero');
+        Livewire::test(ListAppointments::class, ['activeTab' => 'all'])->assertSee('Más recientes');
 
         // El doctor no ve cuánto debe el paciente.
         $this->actingAs($this->doctor->user);

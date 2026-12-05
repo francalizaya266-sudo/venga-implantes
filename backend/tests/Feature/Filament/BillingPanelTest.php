@@ -325,7 +325,7 @@ class BillingPanelTest extends TestCase
         Livewire::test(ManagePayments::class)
             ->removeTableFilter('paid_at')
             ->assertSeeHtml('pay-list')
-            ->assertSee('Lo más reciente primero')
+            ->assertSee('Más recientes')
             ->assertTableColumnFormattedStateSet('paid_at', '02/11 10:40', $thisYear)
             ->assertTableColumnFormattedStateSet('paid_at', '30/12/2025 17:15', $lastYear);
     }
@@ -346,7 +346,7 @@ class BillingPanelTest extends TestCase
         Livewire::test(OwingBalances::class)
             ->assertCanSeeTableRecords([$owesMore, $owes], inOrder: true)
             ->assertCanNotSeeTableRecords([$settled])
-            ->assertSee(['S/ 150.00', 'Por cobrar: S/ 550.00 entre 2 pacientes', 'Quien más debe primero'])
+            ->assertSee(['S/ 150.00', 'Por cobrar: S/ 550.00 entre 2 pacientes', 'Mayor deuda'])
             ->callAction(TestAction::make('collect')->table($owes), ['method' => PaymentMethod::Cash->value])
             ->assertHasNoErrors()
             ->assertNotified('Pago registrado')

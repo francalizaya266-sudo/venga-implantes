@@ -56,7 +56,7 @@ class StockMovementResource extends Resource
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['supply', 'batch', 'patient', 'user']))
             // Lo último primero; lo registrado en el mismo momento, en el orden en que pasó.
             ->defaultSort(fn (Builder $query) => $query->orderByDesc('created_at')->orderByDesc('id'))
-            ->defaultSortOptionLabel('Lo más reciente primero')
+            ->defaultSortOptionLabel('Más recientes')
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Fecha')

@@ -43,8 +43,9 @@ class AppointmentsTable
             ->defaultSort(fn (Builder $query, HasTable $livewire) => self::latestFirst($livewire)
                 ? $query->orderByDesc('starts_at')->orderByDesc('id')
                 : $query->orderBy('starts_at')->orderBy('id'))
-            // En el celular, "Ordenar por" dice el orden de la pestaña en vez de un guion.
-            ->defaultSortOptionLabel(fn (HasTable $livewire) => self::latestFirst($livewire) ? 'Lo más reciente primero' : 'Lo más cercano primero')
+            // En el celular, "Ordenar por" dice el orden de la pestaña en vez de un guion, corto para que entre entero en un
+            // celular de 360 px.
+            ->defaultSortOptionLabel(fn (HasTable $livewire) => self::latestFirst($livewire) ? 'Más recientes' : 'Más próximas')
             // El buscador dice qué busca: el paciente, no el tratamiento ni el doctor (para eso están los filtros).
             ->searchPlaceholder('Buscar paciente, DNI o celular')
             // La búsqueda del paciente separa las palabras ella misma: así "987 654 321" encuentra el celular.
