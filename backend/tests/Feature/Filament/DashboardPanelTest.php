@@ -1423,7 +1423,7 @@ class DashboardPanelTest extends TestCase
         $this->actingAs($admin);
 
         $this->assertTrue(SystemHealth::canView());
-        Livewire::test(SystemHealth::class)->assertSee(['Todavía no hay copias de seguridad', 'Ver copias']);
+        Livewire::test(SystemHealth::class)->assertSee(['Aún no hay copias de seguridad', 'Ver copias']);
 
         Storage::disk('local')->put('respaldos/respaldo_2026-11-02_030000.sql.gz', 'copia');
         $this->assertFalse(SystemHealth::canView());
@@ -1453,7 +1453,7 @@ class DashboardPanelTest extends TestCase
 
         // Sin copias: arriba, en rojo; el pie del menú no lo repite.
         $this->get(Dashboard::getUrl())->assertOk()
-            ->assertSee('Todavía no hay copias de seguridad')
+            ->assertSee('Aún no hay copias de seguridad')
             ->assertDontSee('backup-status is-', false);
 
         // En las demás pantallas, el pie del menú es el único aviso.

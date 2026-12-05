@@ -2,10 +2,10 @@
 
 namespace App\Filament\Resources\TreatmentPackages;
 
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\PaymentTermsFields;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\TreatmentPackages\Pages\ManageTreatmentPackages;
 use App\Models\Treatment;
 use App\Models\TreatmentPackage;
@@ -40,11 +40,12 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /** Paquetes: qué incluye cada uno, a qué precio y cómo se puede pagar. Los arma el administrador; los doctores los ven. */
 class TreatmentPackageResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'paquetes';
 
@@ -54,16 +55,13 @@ class TreatmentPackageResource extends Resource
 
     protected static ?string $pluralModelLabel = 'paquetes';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Catálogo';
 
     protected static ?int $navigationSort = 4;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGift;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Catálogo';
-    }
 
     public static function form(Schema $schema): Schema
     {

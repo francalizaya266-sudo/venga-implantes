@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TreatmentPackages\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\TreatmentPackages\TreatmentPackageResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
@@ -9,6 +10,8 @@ use Filament\Support\Enums\Width;
 
 class ManageTreatmentPackages extends ManageRecords
 {
+    use HasSectionTrail;
+
     protected static string $resource = TreatmentPackageResource::class;
 
     protected function getHeaderActions(): array

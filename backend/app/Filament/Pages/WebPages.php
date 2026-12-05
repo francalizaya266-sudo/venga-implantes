@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Forms\WebPhotoUpload;
 use App\Filament\Pages\Concerns\EditsSettings;
 use App\Models\Review;
@@ -26,7 +27,7 @@ use Filament\Support\Icons\Heroicon;
  */
 class WebPages extends Page
 {
-    use EditsSettings;
+    use EditsSettings, HasSectionTrail;
 
     /** @var array<string, string> La ruta pública de cada página, para verla desde su pestaña. */
     private const ROUTES = [
@@ -51,7 +52,7 @@ class WebPages extends Page
 
     protected static ?string $slug = 'textos-de-las-paginas';
 
-    protected static ?string $navigationParentItem = 'Página web';
+    protected static ?string $cluster = WebHub::class;
 
     protected static ?int $navigationSort = 1;
 

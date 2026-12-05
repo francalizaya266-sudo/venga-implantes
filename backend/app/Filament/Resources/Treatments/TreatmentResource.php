@@ -4,10 +4,10 @@ namespace App\Filament\Resources\Treatments;
 
 use App\Enums\TreatmentKind;
 use App\Enums\WebPresence;
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\WebPhotoUpload;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\Treatments\Pages\ManageTreatments;
 use App\Models\Doctor;
 use App\Models\Setting;
@@ -48,10 +48,11 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 class TreatmentResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'tratamientos';
 
@@ -61,16 +62,13 @@ class TreatmentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'tratamientos';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Catálogo';
 
     protected static ?int $navigationSort = 3;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Catálogo';
-    }
 
     public static function form(Schema $schema): Schema
     {

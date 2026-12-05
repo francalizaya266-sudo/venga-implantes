@@ -2,12 +2,15 @@
 
 namespace App\Filament\Resources\SmileCases\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\SmileCases\SmileCaseResource;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 
 class ManageSmileCases extends ManageRecords
 {
+    use HasSectionTrail;
+
     protected static string $resource = SmileCaseResource::class;
 
     protected function getHeaderActions(): array

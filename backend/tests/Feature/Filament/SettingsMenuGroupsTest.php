@@ -3,12 +3,15 @@
 namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\Settings;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\ConsentTemplates\ConsentTemplateResource;
 use App\Filament\Resources\ConsentTemplates\Pages\ManageConsentTemplates;
+use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\MessageTemplates\MessageTemplateResource;
 use App\Filament\Resources\TextSnippets\TextSnippetResource;
 use App\Filament\Resources\Treatments\TreatmentResource;
 use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Filament\Resources\Users\UserResource;
 use App\Models\ConsentTemplate;
 use App\Models\Doctor;
 use App\Models\User;
@@ -17,19 +20,22 @@ use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
 
-/** "Configuración" va en cuatro grupos con nombre, y los textos repartidos en varias pantallas se enlazan entre sí. */
+/**
+ * "Configuración" abre una pantalla con sus opciones en tarjetas, en cuatro grupos con nombre, y el menú se queda con
+ * sus nueve entradas. Los textos repartidos en varias pantallas se enlazan entre sí.
+ */
 class SettingsMenuGroupsTest extends TestCase
 {
     use LazilyRefreshDatabase;
 
-    public function test_configuracion_goes_in_four_named_groups(): void
+    public function test_configuracion_opens_as_cards_in_four_named_groups(): void
     {
         // Cualquier administrador ve las copias de seguridad, aunque no atienda pacientes (descargarlas es otra cosa).
         $this->actingAs(User::factory()->admin(isDentist: false)->create());
 
-        // La puesta a punto del consultorio va arriba de todo, como la de la web en "Página web".
+        // La puesta a punto del consultorio va primera, como la de la web en "Página web".
         $this->assertSame([
-            'Consultorio: Puesta a punto',
+            'Consultorio: Puesta a punto del consultorio',
             'Consultorio: Ajustes',
             'Consultorio: Copias de seguridad',
             'Consultorio: Historial de cambios',
@@ -39,7 +45,14 @@ class SettingsMenuGroupsTest extends TestCase
             'Equipo: Usuarios',
             'Textos: Opciones rápidas',
             'Textos: Textos de consentimiento',
-        ], $this->settingsMenu($this->get(Settings::getUrl())->assertOk()));
+        ], $this->settingsCards($page = $this->get(SettingsHub::getUrl())->assertOk()));
+
+        // Cada tarjeta lleva a su pantalla y dice para qué sirve.
+        $page->assertSee([
+            'href="'.e(Settings::getUrl()).'" class="hub-card"',
+            'href="'.e(TreatmentResource::getUrl('index')).'" class="hub-card"',
+            'href="'.e(UserResource::getUrl('index')).'" class="hub-card"',
+        ], false)->assertSee(['Quién entra al panel y qué puede hacer', 'Quién cambió qué y cuándo']);
     }
 
     public function test_a_doctor_sees_their_part_of_configuracion_under_the_same_groups(): void
@@ -51,7 +64,45 @@ class SettingsMenuGroupsTest extends TestCase
             'Catálogo: Paquetes',
             'Textos: Opciones rápidas',
             'Textos: Textos de consentimiento',
-        ], $this->settingsMenu($this->get(TreatmentResource::getUrl('index'))->assertOk()));
+        ], $this->settingsCards($this->get(SettingsHub::getUrl())->assertOk()));
+    }
+
+    public function test_reception_does_not_open_configuracion(): void
+    {
+        $this->actingAs(User::factory()->reception()->create());
+
+        $this->get(SettingsHub::getUrl())->assertForbidden();
+    }
+
+    public function test_inside_configuracion_the_menu_keeps_its_nine_entries_and_marks_configuracion(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $this->actingAs(User::factory()->admin()->create());
+
+        // Las opciones de Configuración ya no se despliegan en el menú: con las diez abiertas, Hoy y Agenda quedaban fuera de vista.
+        foreach ([SettingsHub::getUrl(), Settings::getUrl(), TreatmentResource::getUrl('index'), DoctorResource::getUrl('edit', ['record' => $doctor])] as $screen) {
+            $page = $this->get($screen)->assertOk();
+
+            $this->assertSame(['Hoy', 'Agenda', 'Pacientes', 'Caja', 'Inventario', 'Avisos', 'Reportes', 'Configuración', 'Página web'], $this->menu($page), $screen);
+            $this->assertSame(['Configuración'], $this->markedInTheMenu($page), $screen);
+        }
+    }
+
+    public function test_each_screen_of_configuracion_says_where_it_comes_from_and_keeps_its_address(): void
+    {
+        $doctor = Doctor::factory()->create();
+        $this->actingAs(User::factory()->admin()->create());
+
+        // Arriba del título, el enlace para volver a las tarjetas: las demás opciones ya no están en el menú.
+        $this->assertSame(['Configuración', 'Ajustes'], $this->trail($this->get(Settings::getUrl())->assertOk()->assertSee('href="'.e(SettingsHub::getUrl()).'"', false)));
+        $this->assertSame(['Configuración', 'Tratamientos'], $this->trail($this->get(TreatmentResource::getUrl('index'))->assertOk()));
+        $this->assertSame(['Configuración', 'Doctores'], $this->trail($this->get(DoctorResource::getUrl('index'))->assertOk()));
+        $this->assertSame(['Configuración', 'Doctores', $doctor->name, 'Editar'], $this->trail($this->get(DoctorResource::getUrl('edit', ['record' => $doctor]))->assertOk()));
+
+        // Las direcciones de siempre: quien tenía una guardada o un enlace en un aviso sigue llegando.
+        $this->assertSame('/panel/ajustes', parse_url(Settings::getUrl(), PHP_URL_PATH));
+        $this->assertSame('/panel/tratamientos', parse_url(TreatmentResource::getUrl('index'), PHP_URL_PATH));
+        $this->assertSame('/panel/doctores/'.$doctor->getKey().'/editar', parse_url(DoctorResource::getUrl('edit', ['record' => $doctor]), PHP_URL_PATH));
     }
 
     public function test_each_page_of_texts_says_where_the_other_texts_are(): void
@@ -94,14 +145,62 @@ class SettingsMenuGroupsTest extends TestCase
     }
 
     /**
-     * Las entradas de Configuración tal como salen en el menú, con su grupo: "Catálogo: Tratamientos".
+     * Las tarjetas de Configuración tal como salen en su pantalla, con su grupo: "Catálogo: Tratamientos".
      *
      * @return list<string>
      */
-    private function settingsMenu(TestResponse $page): array
+    private function settingsCards(TestResponse $page): array
     {
-        preg_match_all('/<li[^>]*data-menu-group="([^"]+)"[^>]*>.*?fi-sidebar-item-label[^>]*>\s*(.*?)\s*<\/span>/s', $page->getContent(), $entries, PREG_SET_ORDER);
+        preg_match_all('/hub-group-title">\s*(.*?)\s*<\/h2>|hub-card-text">\s*<strong>(.*?)<\/strong>/s', $page->getContent(), $found, PREG_SET_ORDER);
+        $cards = [];
+        $group = '';
 
-        return array_map(fn (array $entry): string => html_entity_decode($entry[1]).': '.trim(strip_tags($entry[2])), $entries);
+        foreach ($found as $piece) {
+            if (($piece[2] ?? '') === '') {
+                $group = html_entity_decode($piece[1]);
+
+                continue;
+            }
+
+            $cards[] = $group.': '.html_entity_decode($piece[2]);
+        }
+
+        return $cards;
+    }
+
+    /**
+     * Las entradas del menú, en orden.
+     *
+     * @return list<string>
+     */
+    private function menu(TestResponse $page): array
+    {
+        preg_match_all('/fi-sidebar-item-label[^>]*>\s*(.*?)\s*<\/span>/s', $page->getContent(), $labels);
+
+        return array_map(fn (string $label): string => html_entity_decode(trim(strip_tags($label))), $labels[1]);
+    }
+
+    /**
+     * Las entradas del menú que salen marcadas como "aquí estás".
+     *
+     * @return list<string>
+     */
+    private function markedInTheMenu(TestResponse $page): array
+    {
+        preg_match_all('/<li[^>]*class="[^"]*fi-active[^"]*fi-sidebar-item[^"]*"[^>]*>.*?fi-sidebar-item-label[^>]*>\s*(.*?)\s*<\/span>/s', $page->getContent(), $labels);
+
+        return array_map(fn (string $label): string => html_entity_decode(trim(strip_tags($label))), $labels[1]);
+    }
+
+    /**
+     * La ruta que va arriba del título: "Configuración › Ajustes".
+     *
+     * @return list<string>
+     */
+    private function trail(TestResponse $page): array
+    {
+        preg_match_all('/fi-breadcrumbs-item-label[^>]*>\s*(.*?)\s*<\/(?:a|span)>/s', $page->getContent(), $labels);
+
+        return array_map(fn (string $label): string => html_entity_decode(trim(strip_tags($label))), $labels[1]);
     }
 }

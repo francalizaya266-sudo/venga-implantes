@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Users\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\Users\UserResource;
 use Filament\Actions\Action;
@@ -11,6 +12,8 @@ use Filament\Support\Icons\Heroicon;
 
 class ManageUsers extends ManageRecords
 {
+    use HasSectionTrail;
+
     protected static string $resource = UserResource::class;
 
     protected function getHeaderActions(): array

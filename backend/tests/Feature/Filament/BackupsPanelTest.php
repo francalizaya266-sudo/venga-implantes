@@ -361,7 +361,7 @@ class BackupsPanelTest extends TestCase
         $admin = User::factory()->admin(isDentist: true)->create(['name' => 'Ana Torres']);
         $this->actingAs($admin);
         // Con las mismas palabras que el resto del panel: "copia de seguridad", no "respaldo".
-        $this->assertSame(['danger', 'Todavía no hay copias de seguridad'], [Backups::sidebarStatus()['tone'], Backups::sidebarStatus()['text']]);
+        $this->assertSame(['danger', 'Aún no hay copias de seguridad'], [Backups::sidebarStatus()['tone'], Backups::sidebarStatus()['text']]);
 
         $this->stored('respaldos/respaldo_2026-10-23_030000.sql.gz', '2026-10-23 03:00');
         app(OffsiteCopies::class)->recordDatabaseDownload($admin, 'respaldo_2026-10-23_030000.sql.gz');

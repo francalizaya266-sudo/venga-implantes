@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Campaigns;
 
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\WebHub;
 use App\Filament\Resources\Campaigns\Pages\CreateCampaign;
 use App\Filament\Resources\Campaigns\Pages\EditCampaign;
 use App\Filament\Resources\Campaigns\Pages\ListCampaigns;
@@ -30,7 +31,7 @@ class CampaignResource extends Resource
 
     protected static ?string $pluralModelLabel = 'campañas';
 
-    protected static ?string $navigationParentItem = 'Página web';
+    protected static ?string $cluster = WebHub::class;
 
     protected static ?int $navigationSort = 3;
 

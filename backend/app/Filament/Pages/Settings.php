@@ -3,7 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\MessageChannel;
-use App\Filament\Concerns\HasSettingsMenuGroup;
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Forms\MoneyInput;
 use App\Filament\Pages\Concerns\EditsSettings;
 use App\Filament\Resources\MessageTemplates\MessageTemplateResource;
@@ -36,12 +36,13 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
+use UnitEnum;
 
 /**
  * Datos del consultorio, reglas de la agenda y de las reservas web, las horas de los avisos, lo de dinero
  * (presupuestos, meta, reportes y el QR de Yape y Plin para cobrar), si cada atención descuenta del inventario lo que usó
  * y si al entrar al panel se pide la doble verificación.
- * Lo de la página web va en Página web › Puesta a punto. Lo que se guarda aquí reemplaza los valores de
+ * Lo de la página web va en Página web › Puesta a punto de la web. Lo que se guarda aquí reemplaza los valores de
  * config/consultorio.php.
  *
  * @property-read Schema $form
@@ -51,7 +52,7 @@ class Settings extends Page
     use EditsSettings {
         save as private saveSettings;
     }
-    use HasSettingsMenuGroup;
+    use HasSectionTrail;
 
     /** La pestaña Ayuda en la dirección (?tab=…): la clave que Filament le da por su nombre y el de la hoja. */
     public const HELP_TAB = 'ayuda::data::tab';
@@ -83,16 +84,13 @@ class Settings extends Page
 
     protected static ?string $slug = 'ajustes';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Consultorio';
 
     protected static ?int $navigationSort = 0;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Consultorio';
-    }
 
     protected static function settingKeys(): array
     {

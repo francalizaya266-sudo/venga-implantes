@@ -4,8 +4,8 @@ namespace App\Filament\Resources\TextSnippets;
 
 use App\Enums\SnippetField;
 use App\Enums\SnippetStatus;
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\TextSnippets\Pages\ManageTextSnippets;
 use App\Models\TextSnippet;
 use App\Models\User;
@@ -32,6 +32,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
+use UnitEnum;
 
 /**
  * Frases para escribir rápido en la historia clínica. Las del equipo las maneja
@@ -39,7 +40,7 @@ use Illuminate\Support\HtmlString;
  */
 class TextSnippetResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'opciones-rapidas';
 
@@ -49,16 +50,13 @@ class TextSnippetResource extends Resource
 
     protected static ?string $pluralModelLabel = 'opciones rápidas';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Textos';
 
     protected static ?int $navigationSort = 7;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBolt;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Textos';
-    }
 
     public static function form(Schema $schema): Schema
     {

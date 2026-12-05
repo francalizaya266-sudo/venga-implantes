@@ -54,7 +54,7 @@ class PanelHelpTest extends TestCase
         $this->assertSame(['Administración', 'Recepción'], array_column($manager['groups'], 'title'));
         $this->assertSame('Para administración', $manager['for']);
         $this->assertSame(Settings::getUrl(['tab' => Settings::HELP_TAB]), $manager['settingsUrl']);
-        $this->assertSame('Completa la Puesta a punto, en Configuración: lo que falta sale ahí con su enlace.', $manager['firstWeek'][1]);
+        $this->assertSame('Completa la Puesta a punto del consultorio, en Configuración: lo que falta sale ahí con su enlace.', $manager['firstWeek'][1]);
     }
 
     public function test_without_its_video_the_help_says_so_and_points_the_first_week_to_the_quick_questions(): void

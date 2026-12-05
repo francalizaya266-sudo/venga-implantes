@@ -750,11 +750,12 @@ button.agenda-slot:focus-visible { outline: 2px solid var(--primary-600); outlin
 
 /* ---------- Al pie del menú: el respaldo, para el administrador ---------- */
 
-.backup-status { display: flex; align-items: flex-start; gap: .5rem; margin: .25rem .75rem .75rem; padding: .55rem .65rem; border-radius: .6rem; font-size: .75rem; line-height: 1.3; text-decoration: none; background: rgb(255 255 255 / .06); color: rgb(255 255 255 / .84); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+/* En una línea: el aviso de tres renglones le quitaba al menú el lugar de dos entradas. El detalle sale al pasar el mouse y está en Copias de seguridad. */
+.backup-status { display: flex; align-items: center; gap: .5rem; margin: .25rem .75rem .75rem; padding: .5rem .65rem; border-radius: .6rem; font-size: .75rem; line-height: 1.3; text-decoration: none; background: rgb(255 255 255 / .06); }
 .backup-status:hover { background: rgb(255 255 255 / .1); }
-.backup-status strong { display: block; font-weight: 600; color: #fff; }
-.backup-status small { display: block; font-size: .75rem; color: rgb(255 255 255 / .65); }
-.backup-status-icon { width: 1rem; height: 1rem; flex: none; margin-top: .05rem; color: var(--success-400); }
+.backup-status strong { display: block; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; color: #fff; }
+.backup-status > span { min-width: 0; }
+.backup-status-icon { width: 1rem; height: 1rem; flex: none; color: var(--success-400); }
 .backup-status.is-warning .backup-status-icon { color: var(--warning-400); }
 .backup-status.is-danger { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger-400) 60%, transparent); }
 .backup-status.is-danger .backup-status-icon { color: var(--danger-400); }
@@ -2392,6 +2393,44 @@ a.ap-visit:hover { background: var(--gray-50); }
     .setup-link { margin-left: 2rem; }
 }
 
+/* ---------- Configuración y Página web: sus opciones en tarjetas (SectionHub) ---------- */
+
+/* Dos columnas, para leer de corrido el nombre y para qué sirve; el ancho se queda en el de un texto cómodo. */
+.hub { display: grid; gap: 1.25rem; max-width: 66rem; }
+.hub-group { display: grid; gap: .625rem; }
+.hub-group-title { margin: 0; font-size: .875rem; font-weight: 600; color: var(--gray-600); }
+.hub-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.hub-card { display: flex; align-items: center; gap: .875rem; height: 100%; min-height: 4.25rem; padding: .75rem 1rem; border-radius: 1rem; text-decoration: none; background: #fff; box-shadow: var(--app-card-shadow); transition: box-shadow .15s ease; }
+.hub-card:hover { box-shadow: 0 0 0 1px var(--primary-300), 0 1px 2px rgb(16 41 79 / .04), 0 12px 32px -20px rgb(16 41 79 / .4); }
+.hub-card:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+.hub-card-icon { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: var(--primary-50); color: var(--primary-600); }
+.hub-card-icon svg { width: 1.3rem; height: 1.3rem; }
+.hub-card-text { display: grid; flex: 1; gap: .125rem; min-width: 0; }
+.hub-card-text strong { font-size: .875rem; font-weight: 600; line-height: 1.4; color: var(--gray-950); }
+.hub-card-text span { font-size: .8125rem; line-height: 1.4; color: var(--gray-600); }
+.hub-card-pending { flex: none; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; background: var(--warning-50); color: var(--warning-800); box-shadow: inset 0 0 0 1px var(--warning-200); }
+.hub-card-arrow { flex: none; width: 1.1rem; height: 1.1rem; color: var(--gray-400); transition: transform .15s ease, color .15s ease; }
+.hub-card:hover .hub-card-arrow { color: var(--primary-600); transform: translateX(2px); }
+@media (prefers-reduced-motion: no-preference) {
+    .hub-card:active { transform: scale(.99); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hub-card, .hub-card-arrow { transition: none; }
+    .hub-card:hover .hub-card-arrow { transform: none; }
+}
+@container page (max-width: 44rem) {
+    .hub-cards { grid-template-columns: minmax(0, 1fr); }
+}
+.dark .hub-group-title { color: var(--gray-400); }
+.dark .hub-card { background: var(--gray-900); box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .hub-card:hover { box-shadow: 0 0 0 1px var(--primary-400); }
+.dark .hub-card:focus-visible { outline-color: var(--primary-400); }
+.dark .hub-card-icon { background: color-mix(in oklab, var(--primary-400) 16%, transparent); color: var(--primary-300); }
+.dark .hub-card-text strong { color: #fff; }
+.dark .hub-card-text span { color: var(--gray-400); }
+.dark .hub-card-pending { background: rgb(245 158 11 / .12); color: var(--warning-300); box-shadow: inset 0 0 0 1px rgb(245 158 11 / .3); }
+.dark .hub-card:hover .hub-card-arrow { color: var(--primary-300); }
+
 /* ---------- Hoy según la hora: antes de abrir y al cerrar ---------- */
 .day-moment .cc-title:first-child { margin-top: 0; }
 .day-moment .cc-note { margin: 0 0 .35rem; font-size: .8125rem; color: var(--warning-700); }
@@ -2694,16 +2733,24 @@ a.ap-visit:hover { background: var(--gray-50); }
 .fi-main-sidebar .fi-sidebar-item-grouped-border-part-not-first,
 .fi-main-sidebar .fi-sidebar-item-grouped-border-part-not-last { background: rgb(255 255 255 / .18); }
 .fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-grouped-border-part { background: var(--menu-accent); }
-/* Dentro de "Configuración", el nombre del grupo (Consultorio, Catálogo, Equipo, Textos) va sobre su primera entrada. */
-.fi-main-sidebar .fi-sidebar-item[data-menu-group]::before { content: attr(data-menu-group); display: block; padding: .7rem .75rem .2rem 3.1rem; font-size: .8125rem; font-weight: 600; color: rgb(255 255 255 / .55); }
-.fi-main-sidebar .fi-sidebar-item[data-menu-group]:first-child::before { padding-top: .3rem; }
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Consultorio"] ~ .fi-sidebar-item[data-menu-group="Consultorio"]::before,
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Catálogo"] ~ .fi-sidebar-item[data-menu-group="Catálogo"]::before,
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Equipo"] ~ .fi-sidebar-item[data-menu-group="Equipo"]::before,
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Textos"] ~ .fi-sidebar-item[data-menu-group="Textos"]::before { content: none; }
 /* En el celular el menú se abre encima de la página: su cabecera también va en azul, con la marca en blanco. */
 .fi-body-has-topbar .fi-main-sidebar .fi-sidebar-header { background: transparent; box-shadow: inset 0 -1px 0 rgb(255 255 255 / .1); }
 .fi-main-sidebar .fi-sidebar-header .fi-logo { color: #fff; }
+/*
+ * En una ventana baja las entradas del menú van más juntas, para que entre completo sin moverlo aunque haya una sección
+ * abierta: una laptop de 768 de alto deja unos 650 al navegador, y una de 720, unos 600. Solo con mouse: el dedo
+ * necesita su tamaño.
+ */
+@media (min-width: 64rem) and (max-height: 46rem) and (pointer: fine) {
+    .fi-main-sidebar .fi-sidebar-nav { padding-block: .75rem; }
+    .fi-main-sidebar .fi-sidebar-group-items,
+    .fi-main-sidebar .fi-sidebar-sub-group-items { row-gap: .125rem; }
+    .fi-main-sidebar .fi-sidebar-item-btn { padding-block: .4rem; }
+}
+@media (min-width: 64rem) and (max-height: 40.5rem) and (pointer: fine) {
+    .fi-main-sidebar .fi-sidebar-nav { padding-block: .5rem; }
+    .fi-main-sidebar .fi-sidebar-item-btn { padding-block: .25rem; }
+}
 
 /* La barra de arriba: blanca, con una línea fina en vez de sombra. */
 .fi-topbar { box-shadow: 0 1px 0 rgb(15 23 42 / .07); }
@@ -2971,6 +3018,8 @@ a.ap-visit:hover { background: var(--gray-50); }
 :root:not(.dark) .fi-topbar .fi-global-search-field input::placeholder { color: rgb(255 255 255 / .62); }
 :root:not(.dark) .fi-topbar .fi-global-search-field :is(.fi-input-wrp-prefix, .fi-input-wrp-suffix) { color: rgb(255 255 255 / .62); }
 :root:not(.dark) .fi-topbar .fi-global-search-field :is(.fi-input-wrp-prefix, .fi-input-wrp-suffix) .fi-icon { color: rgb(255 255 255 / .62); }
+/* La pista «CTRL+K» trae su propio gris, pensado para un campo blanco: sobre el azul casi no se leía (1.6 a 1; el mínimo es 4.5). */
+:root:not(.dark) .fi-topbar .fi-global-search-field .fi-input-wrp-suffix .fi-input-wrp-label { color: rgb(255 255 255 / .72); }
 @media (min-width: 64rem) {
     :root:not(.dark) .fi-body.fi-body-has-navigation.fi-body-has-topbar { background: var(--menu-from); }
     :root:not(.dark) .fi-body-has-navigation.fi-body-has-topbar .fi-main-ctn { background: var(--app-bg); border-start-start-radius: 1.25rem; min-height: calc(100dvh - 4rem); }

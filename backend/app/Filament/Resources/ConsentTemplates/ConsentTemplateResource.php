@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\ConsentTemplates;
 
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\ConsentTemplates\Pages\ManageConsentTemplates;
 use App\Models\AuditLog;
 use App\Models\ConsentTemplate;
@@ -30,11 +30,12 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
+use UnitEnum;
 
 /** Textos de consentimiento informado. Uno general y, si hace falta, uno por tratamiento. */
 class ConsentTemplateResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'consentimientos';
 
@@ -44,16 +45,13 @@ class ConsentTemplateResource extends Resource
 
     protected static ?string $pluralModelLabel = 'textos de consentimiento';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Textos';
 
     protected static ?int $navigationSort = 8;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedDocumentCheck;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Textos';
-    }
 
     public static function form(Schema $schema): Schema
     {

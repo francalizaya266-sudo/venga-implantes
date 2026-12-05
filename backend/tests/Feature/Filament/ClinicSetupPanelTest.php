@@ -4,6 +4,7 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\ClinicSetup;
 use App\Filament\Pages\Settings;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Models\AuditLog;
 use App\Models\Doctor;
@@ -56,7 +57,7 @@ class ClinicSetupPanelTest extends TestCase
             ->assertSee([DoctorResource::getUrl('edit', ['record' => $doctor]), Settings::getUrl()], false);
 
         $this->assertSame('7', ClinicSetup::getNavigationBadge());
-        $this->get(Settings::getUrl())->assertOk()->assertSee(['Puesta a punto', ClinicSetup::getUrl()], false);
+        $this->get(SettingsHub::getUrl())->assertOk()->assertSeeInOrder(['href="'.e(ClinicSetup::getUrl()).'"', 'Puesta a punto del consultorio', 'Faltan 7'], false);
     }
 
     public function test_when_everything_is_ready_it_says_so_and_leaves_the_menu_number(): void
