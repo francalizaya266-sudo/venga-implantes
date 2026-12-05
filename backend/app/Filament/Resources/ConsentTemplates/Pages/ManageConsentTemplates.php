@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\ConsentTemplates\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\ConsentTemplates\ConsentTemplateResource;
 use App\Filament\Support\TextsMap;
 use Filament\Actions\CreateAction;
@@ -10,6 +11,8 @@ use Illuminate\Contracts\Support\Htmlable;
 
 class ManageConsentTemplates extends ManageRecords
 {
+    use HasSectionTrail;
+
     protected static string $resource = ConsentTemplateResource::class;
 
     public function getSubheading(): string|Htmlable|null

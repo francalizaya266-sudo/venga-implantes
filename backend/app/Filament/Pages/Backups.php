@@ -3,7 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\UserRole;
-use App\Filament\Concerns\HasSettingsMenuGroup;
+use App\Filament\Concerns\HasSectionTrail;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\Backup\DatabaseBackup;
@@ -23,6 +23,7 @@ use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Number;
+use UnitEnum;
 
 /**
  * Las copias de seguridad, para guardarlas fuera del equipo donde corre el sistema: la de los datos, que se crea
@@ -32,7 +33,7 @@ use Illuminate\Support\Number;
  */
 class Backups extends Page
 {
-    use HasSettingsMenuGroup;
+    use HasSectionTrail;
 
     protected string $view = 'filament.pages.backups';
 
@@ -40,16 +41,13 @@ class Backups extends Page
 
     protected static ?string $slug = 'copias-de-seguridad';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Consultorio';
 
     protected static ?int $navigationSort = 1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCircleStack;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Consultorio';
-    }
 
     public static function canAccess(): bool
     {
@@ -172,7 +170,9 @@ class Backups extends Page
             ->icon(Heroicon::OutlinedFolder)
             ->button()
             ->size(Size::Small)
+            // Sin carpeta todavía, se destaca en celeste suave; relleno va solo "Crear copia ahora".
             ->color(fn () => app(ExtraCopy::class)->folder() === null ? 'primary' : 'gray')
+            ->extraAttributes(fn () => app(ExtraCopy::class)->folder() === null ? ['class' => 'tonal-step'] : [], merge: true)
             ->visible(fn () => self::canDownload())
             ->modalHeading('Copia extra en otra carpeta')
             ->modalDescription('Cada día, apenas se crea la copia, se guarda otra igual en esta carpeta. Elige una que no se quede solo en esta computadora: la de OneDrive o Google Drive, que la suben solas a la nube, o un USB. Las copias traen los datos de todos los pacientes: usa una cuenta o un USB que sea solo del consultorio.')
@@ -312,7 +312,7 @@ class Backups extends Page
                 default => 'success',
             },
             'text' => match (true) {
-                $latest === null => 'Todavía no hay copias de seguridad',
+                $latest === null => 'Aún no hay copias de seguridad',
                 $database->isStale() => 'Copia de seguridad atrasada: la última es de '.$latest->diffForHumans(),
                 $latest->isToday() => 'Copia de seguridad de hoy ✓',
                 default => 'Copia de seguridad de ayer ✓',

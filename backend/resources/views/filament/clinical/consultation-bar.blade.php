@@ -116,14 +116,15 @@
         </div>
 
         <div class="cb-actions">
+            {{-- Las herramientas y "Terminar" miden 36 px, como los demás botones del panel: con 28 costaba acertarles. --}}
             <div class="cb-tools">
-                <x-filament::button size="xs" color="gray" icon="heroicon-o-document-duplicate" tooltip="Usar plantilla" aria-label="Usar plantilla" wire:click="mountAction('template')"><span class="cb-tool-label">Plantilla</span></x-filament::button>
+                <x-filament::button color="gray" icon="heroicon-o-document-duplicate" tooltip="Usar plantilla" aria-label="Usar plantilla" wire:click="mountAction('template')"><span class="cb-tool-label">Plantilla</span></x-filament::button>
                 @if ($historyUrl)
-                    <x-filament::button size="xs" color="gray" icon="heroicon-o-folder-open" tooltip="Historia clínica (se abre en otra pestaña)" tag="a" :href="$historyUrl" aria-label="Historia clínica" target="_blank"><span class="cb-tool-label">Historia</span></x-filament::button>
-                    <x-filament::button size="xs" color="gray" icon="heroicon-o-magnifying-glass" tooltip="Buscar en su historia: una pieza, un medicamento, un tratamiento" aria-label="Buscar en su historia" wire:click="mountAction('historySearch')"><span class="cb-tool-label">Buscar</span></x-filament::button>
+                    <x-filament::button color="gray" icon="heroicon-o-folder-open" tooltip="Historia clínica (se abre en otra pestaña)" tag="a" :href="$historyUrl" aria-label="Historia clínica" target="_blank"><span class="cb-tool-label">Historia</span></x-filament::button>
+                    <x-filament::button color="gray" icon="heroicon-o-magnifying-glass" tooltip="Buscar en su historia: una pieza, un medicamento, un tratamiento" aria-label="Buscar en su historia" wire:click="mountAction('historySearch')"><span class="cb-tool-label">Buscar</span></x-filament::button>
                 @endif
                 @if ($presentUrl)
-                    <x-filament::button size="xs" color="gray" icon="heroicon-o-tv" tooltip="Mostrar al paciente: su odontograma, fotos y plan, sin notas internas (se abre en otra pestaña)" tag="a" :href="$presentUrl" aria-label="Mostrar al paciente" target="_blank"><span class="cb-tool-label">Mostrar</span></x-filament::button>
+                    <x-filament::button color="gray" icon="heroicon-o-tv" tooltip="Mostrar al paciente: su odontograma, fotos y plan, sin notas internas (se abre en otra pestaña)" tag="a" :href="$presentUrl" aria-label="Mostrar al paciente" target="_blank"><span class="cb-tool-label">Mostrar</span></x-filament::button>
                 @endif
             </div>
 
@@ -154,7 +155,7 @@
                 </x-filament::dropdown.list>
             </x-filament::dropdown>
 
-            <x-filament::button size="sm" color="success" icon="heroicon-o-check-circle" class="cb-finish" x-on:click="$wire.mountAction('close')">
+            <x-filament::button color="success" icon="heroicon-o-check-circle" class="cb-finish" x-on:click="$wire.mountAction('close')">
                 <span class="cb-long">Terminar atención</span><span class="cb-short">Terminar</span>
             </x-filament::button>
         </div>

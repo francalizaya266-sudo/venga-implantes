@@ -58,7 +58,7 @@
                         <div class="backup-actions">
                             @if ($canDownload)
                                 {{-- La descarga es un enlace normal: la página se vuelve a leer sola para mostrar que ya se bajó. --}}
-                                <x-filament::button tag="a" :href="$backup['url']" :color="$loop->first ? 'primary' : 'gray'" size="sm" icon="heroicon-o-arrow-down-tray" x-on:click="[3000, 15000].forEach((wait) => setTimeout(() => $wire.$refresh(), wait))">
+                                <x-filament::button tag="a" :href="$backup['url']" :color="$loop->first ? 'primary' : 'gray'" @class(['tonal-step' => $loop->first]) size="sm" icon="heroicon-o-arrow-down-tray" x-on:click="[3000, 15000].forEach((wait) => setTimeout(() => $wire.$refresh(), wait))">
                                     Descargar
                                 </x-filament::button>
                             @endif
@@ -126,7 +126,7 @@
                             <div class="backup-meta">{{ $part['summary'] }}{{ $part['done'] ? ' · Ya descargada' : '' }}</div>
                         </div>
                         @if ($canDownload)
-                            <x-filament::button tag="a" :href="$part['url']" :color="$part['done'] ? 'gray' : 'primary'" size="sm" icon="heroicon-o-arrow-down-tray" x-on:click="[3000, 15000].forEach((wait) => setTimeout(() => $wire.$refresh(), wait))">
+                            <x-filament::button tag="a" :href="$part['url']" :color="$part['done'] ? 'gray' : 'primary'" @class(['tonal-step' => ! $part['done']]) size="sm" icon="heroicon-o-arrow-down-tray" x-on:click="[3000, 15000].forEach((wait) => setTimeout(() => $wire.$refresh(), wait))">
                                 Descargar
                             </x-filament::button>
                         @endif

@@ -10,10 +10,11 @@ use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
- * El documento con que abre la web. El frontend (React) pinta las páginas en el navegador, pero Google y la vista
- * previa de WhatsApp no ejecutan JavaScript: por eso Laravel escribe en el HTML el título, la descripción y los
- * datos estructurados de la página, y deja a mano los mismos datos que el frontend le pediría a la API, para que
- * la página salga completa a la primera. De ahí en adelante el frontend navega pidiéndole a la API.
+ * El documento con que abre la web. El frontend (React) pinta las páginas en el navegador, pero la vista previa de
+ * WhatsApp y los robots de los asistentes (ChatGPT, Claude, Perplexity) no ejecutan JavaScript: por eso Laravel
+ * escribe en el HTML el título, la descripción, los datos estructurados y el contenido de la página en texto simple
+ * (PlainPage), y deja a mano los mismos datos que el frontend le pediría a la API, para que la página salga completa
+ * a la primera. De ahí en adelante el frontend navega pidiéndole a la API.
  *
  * Cada página de la web tiene su recurso en la API (routes/api.php): aquí se ejecuta esa misma acción, sin otra
  * petición, y su respuesta viaja dentro del documento.
@@ -27,6 +28,7 @@ final class SpaDocument
         private readonly Router $router,
         private readonly PageMeta $meta,
         private readonly ClinicInfo $clinic,
+        private readonly PlainPage $plain,
     ) {}
 
     /**
@@ -35,7 +37,7 @@ final class SpaDocument
      * @param  string  $resource  El nombre de la ruta de la API que entrega los datos de la página.
      * @param  array<string, mixed>  $parameters  Los parámetros de la dirección ("slug", "token"…).
      * @param  array<string, string>  $query  Los parámetros de consulta que la página le pasa a la API.
-     * @return array{meta: array<string, mixed>, preload: array<string, array{status: int, body: mixed}>, status: int, error: int|null, clinic: string, contact: array{phone: string|null, phone_href: string|null, address: string|null}}
+     * @return array{meta: array<string, mixed>, preload: array<string, array{status: int, body: mixed}>, status: int, error: int|null, clinic: string, contact: array{phone: string|null, phone_href: string|null, address: string|null}, text: array<string, mixed>}
      */
     public function forPage(Request $request, string $resource, array $parameters = [], array $query = []): array
     {
@@ -46,13 +48,15 @@ final class SpaDocument
             preload: [$page['url'] => ['status' => $page['status'], 'body' => $page['body']]],
             request: $request,
             status: in_array($page['status'], [403, 404], true) ? $page['status'] : 200,
+            resource: $resource,
+            page: $page['status'] === 200 ? (array) $page['body'] : [],
         );
     }
 
     /**
      * El documento de un error (403, 404, 429…): la web, con su encabezado y su pie, diciendo qué pasó.
      *
-     * @return array{meta: array<string, mixed>, preload: array<string, array{status: int, body: mixed}>, status: int, error: int|null, clinic: string, contact: array{phone: string|null, phone_href: string|null, address: string|null}}
+     * @return array{meta: array<string, mixed>, preload: array<string, array{status: int, body: mixed}>, status: int, error: int|null, clinic: string, contact: array{phone: string|null, phone_href: string|null, address: string|null}, text: array<string, mixed>}
      */
     public function forError(Request $request, int $status): array
     {
@@ -79,9 +83,11 @@ final class SpaDocument
     /**
      * @param  array<string, mixed>  $meta
      * @param  array<string, array{status: int, body: mixed}>  $preload
-     * @return array{meta: array<string, mixed>, preload: array<string, array{status: int, body: mixed}>, status: int, error: int|null, clinic: string, contact: array{phone: string|null, phone_href: string|null, address: string|null}}
+     * @param  string|null  $resource  El recurso de la API de la página, para escribirla en texto simple.
+     * @param  array<array-key, mixed>  $page  Lo que respondió ese recurso; vacío si no hay o respondió con un error.
+     * @return array{meta: array<string, mixed>, preload: array<string, array{status: int, body: mixed}>, status: int, error: int|null, clinic: string, contact: array{phone: string|null, phone_href: string|null, address: string|null}, text: array<string, mixed>}
      */
-    private function document(array $meta, array $preload, Request $request, int $status, ?int $error = null): array
+    private function document(array $meta, array $preload, Request $request, int $status, ?int $error = null, ?string $resource = null, array $page = []): array
     {
         $site = $this->call($request, self::SITE);
         $phone = $this->clinic->internationalPhone();
@@ -98,6 +104,8 @@ final class SpaDocument
                 'phone_href' => $phone ? 'tel:'.preg_replace('/[^\d+]/', '', $phone) : null,
                 'address' => $this->clinic->fullAddress(),
             ],
+            // Lo mismo que va a pintar el frontend, en texto simple: lo que lee quien no ejecuta JavaScript.
+            'text' => $this->plain->for($resource, (array) $site['body'], $page, $meta),
         ];
     }
 

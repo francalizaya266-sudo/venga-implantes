@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Reviews;
 
 use App\Enums\ReviewSource;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\WebHub;
 use App\Filament\Resources\Reviews\Pages\ManageReviews;
 use App\Models\Review;
 use BackedEnum;
@@ -40,7 +41,7 @@ class ReviewResource extends Resource
 
     protected static ?string $pluralModelLabel = 'opiniones';
 
-    protected static ?string $navigationParentItem = 'Página web';
+    protected static ?string $cluster = WebHub::class;
 
     protected static ?int $navigationSort = 5;
 
@@ -129,7 +130,7 @@ class ReviewResource extends Resource
                 ]),
             ])
             ->emptyStateHeading('Todavía no hay opiniones')
-            ->emptyStateDescription('Copia aquí las mejores opiniones de su perfil de Google. La web también enlaza a ese perfil (Página web › Puesta a punto).');
+            ->emptyStateDescription('Copia aquí las mejores opiniones de su perfil de Google. La web también enlaza a ese perfil (Página web › Puesta a punto de la web).');
     }
 
     public static function getPages(): array

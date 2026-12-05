@@ -3,8 +3,8 @@
 namespace App\Filament\Resources\Users;
 
 use App\Enums\UserRole;
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Filament\Support\DoubleCheck;
 use App\Models\User;
@@ -28,11 +28,12 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Table;
 use Illuminate\Validation\Rules\Password;
+use UnitEnum;
 
 /** Personas que entran al panel. Nadie se borra: se desactiva para conservar el historial. */
 class UserResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'usuarios';
 
@@ -42,16 +43,13 @@ class UserResource extends Resource
 
     protected static ?string $pluralModelLabel = 'usuarios';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Equipo';
 
     protected static ?int $navigationSort = 6;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserCircle;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Equipo';
-    }
 
     public static function form(Schema $schema): Schema
     {

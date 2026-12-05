@@ -386,6 +386,10 @@ export interface BookedAppointment {
   price_line: string | null;
   phone: string;
   remembered: boolean;
+  /** La asistencia ya está confirmada. */
+  confirmed: boolean;
+  /** "Confirmar asistencia" en la misma pantalla: solo desde el celular de la familia y mientras siga por confirmar. */
+  confirm_url: string | null;
   calendar_url: string;
   whatsapp_message: string;
   origins: { value: string; label: string }[];

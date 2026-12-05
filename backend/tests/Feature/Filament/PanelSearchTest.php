@@ -4,6 +4,12 @@ namespace Tests\Feature\Filament;
 
 use App\Enums\AppointmentStatus;
 use App\Filament\Pages\Agenda;
+use App\Filament\Pages\CashClosing;
+use App\Filament\Resources\Expenses\ExpenseResource;
+use App\Filament\Resources\Expenses\Pages\ManageExpenses;
+use App\Filament\Resources\Patients\PatientResource;
+use App\Filament\Resources\Payments\Pages\ManagePayments;
+use App\Filament\Resources\Payments\PaymentResource;
 use App\Filament\Support\PanelSearch;
 use App\Models\Appointment;
 use App\Models\Doctor;
@@ -18,7 +24,10 @@ use Livewire\Livewire;
 use Tests\Concerns\CreatesAgenda;
 use Tests\TestCase;
 
-/** Ctrl + K también hace: "nueva cita", "llegó sin cita", ir a una fecha y las próximas citas del paciente. */
+/**
+ * Ctrl + K también hace: "nueva cita", "llegó sin cita", "cobrar", "nuevo paciente", "anotar gasto", "cerrar el día",
+ * ir a una fecha y las próximas citas del paciente.
+ */
 class PanelSearchTest extends TestCase
 {
     use CreatesAgenda, LazilyRefreshDatabase;
@@ -40,7 +49,8 @@ class PanelSearchTest extends TestCase
     {
         $this->actingAs(User::factory()->reception()->create());
 
-        $this->assertSame(['Nueva cita'], $this->titles('nue', 'Acciones'));
+        // Primero las que se llaman así y después las que se buscan con esa palabra ("nuevo gasto").
+        $this->assertSame(['Nueva cita', 'Nuevo paciente', 'Anotar gasto'], $this->titles('nue', 'Acciones'));
         $this->assertSame(['Nueva cita', 'Llegó sin cita'], $this->titles('cita', 'Acciones'));
         $this->assertSame(['Llegó sin cita'], $this->titles('llego', 'Acciones'));
         $this->assertSame(['Acciones'], $this->categories('nueva'));
@@ -52,6 +62,69 @@ class PanelSearchTest extends TestCase
         // Es el buscador del panel.
         $this->assertInstanceOf(PanelSearch::class, Filament::getGlobalSearchProvider());
         Livewire::test(GlobalSearch::class)->set('search', 'llegó')->assertSee(['Acciones', 'Llegó sin cita']);
+    }
+
+    public function test_charging_a_new_patient_an_expense_and_closing_the_day_are_one_search_away(): void
+    {
+        $this->actingAs(User::factory()->reception()->create());
+
+        foreach ([
+            'cobrar' => ['Cobrar', PaymentResource::getUrl('index', ['action' => 'registerPayment'])],
+            'nuevo paciente' => ['Nuevo paciente', PatientResource::getUrl('create')],
+            'anotar gasto' => ['Anotar gasto', ExpenseResource::getUrl('index', ['action' => 'create'])],
+            'cerrar el día' => ['Cerrar el día', CashClosing::getUrl()],
+            // También con las palabras de todos los días.
+            'registrar un pago' => ['Cobrar', PaymentResource::getUrl('index', ['action' => 'registerPayment'])],
+            'nuevo gasto' => ['Anotar gasto', ExpenseResource::getUrl('index', ['action' => 'create'])],
+            'cierre' => ['Cerrar el día', CashClosing::getUrl()],
+        ] as $typed => [$title, $url]) {
+            $this->assertSame([$title], $this->titles($typed, 'Acciones'), $typed);
+            $this->assertSame($url, $this->results($typed, 'Acciones')[0]->url, $typed);
+        }
+
+        $this->assertSame(['Abre' => 'La ventana para cobrar, en Caja'], $this->results('cobrar', 'Acciones')[0]->details);
+
+        // Cobrar y Anotar gasto abren su ventana sobre su lista, apenas carga.
+        Livewire::withQueryParams(['action' => 'registerPayment'])->test(ManagePayments::class)
+            ->call('mountDefaultActions')
+            ->assertSet('mountedActions.0.name', 'registerPayment')
+            ->assertMountedActionModalSee(['Cobrar', 'Paciente']);
+        Livewire::withQueryParams(['action' => 'create'])->test(ManageExpenses::class)
+            ->call('mountDefaultActions')
+            ->assertSet('mountedActions.0.name', 'create')
+            ->assertMountedActionModalSee('Anotar gasto');
+    }
+
+    public function test_an_action_only_shows_to_who_can_do_it(): void
+    {
+        // Un doctor registra pacientes, pero no cobra, no anota gastos ni cierra la caja.
+        $this->actingAs($this->doctor->user);
+
+        $this->assertSame(['Nuevo paciente'], $this->titles('nuevo', 'Acciones'));
+
+        foreach (['cobrar', 'pago', 'gasto', 'cerrar el día', 'cierre'] as $typed) {
+            $this->assertSame([], $this->titles($typed, 'Acciones'), $typed);
+        }
+    }
+
+    public function test_the_first_letters_of_a_name_do_not_fill_the_list_with_actions(): void
+    {
+        $this->actingAs(User::factory()->reception()->create());
+
+        // Con una letra no sale ninguna, y con dos solo la que se llama así: "re" de Renato o "pa" de Paola no traen
+        // todo lo que se "registra" o se "paga".
+        $this->assertSame([], $this->titles('c', 'Acciones'));
+        $this->assertSame([], $this->titles('re', 'Acciones'));
+        $this->assertSame(['Nuevo paciente'], $this->titles('pa', 'Acciones'));
+        $this->assertSame(['Cobrar'], $this->titles('co', 'Acciones'));
+
+        // Desde tres letras cuentan también las otras palabras de cada acción; la que se llama así va primera.
+        $this->assertSame(['Cobrar', 'Nuevo paciente', 'Anotar gasto'], $this->titles('reg', 'Acciones'));
+        $this->assertSame(['Nuevo paciente', 'Llegó sin cita'], $this->titles('paciente', 'Acciones'));
+
+        // Las palabras que no dicen nada no cuentan: "el" no trae todas las acciones.
+        $this->assertSame([], $this->titles('el', 'Acciones'));
+        $this->assertSame([], $this->titles('de la', 'Acciones'));
     }
 
     public function test_a_date_written_as_said_goes_to_that_day(): void

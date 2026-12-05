@@ -6,6 +6,7 @@ use App\Enums\PatientRelationship;
 use App\Enums\PlanItemStatus;
 use App\Enums\PlanPaymentMode;
 use App\Exceptions\ClinicalException;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\PaymentTermsFields;
 use App\Filament\Forms\SignaturePad;
 use App\Models\TreatmentPlan;
@@ -107,10 +108,8 @@ final class SignPlanAction
                         Grid::make(['default' => 2, 'lg' => 4])
                             ->visible(fn (Get $get) => self::mode($get) === PlanPaymentMode::Installments)
                             ->schema(PaymentTermsFields::make(fn () => self::scheduledTotal($record), withFirstDueDate: true)),
-                        TextInput::make('upfront_discount')
+                        MoneyInput::make('upfront_discount')
                             ->label('Descuento por pagar todo junto')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->maxValue(fn () => self::scheduledTotal($record))
                             ->visible(fn (Get $get) => self::mode($get) === PlanPaymentMode::Upfront)

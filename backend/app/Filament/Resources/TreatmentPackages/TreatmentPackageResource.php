@@ -2,9 +2,10 @@
 
 namespace App\Filament\Resources\TreatmentPackages;
 
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\PaymentTermsFields;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\TreatmentPackages\Pages\ManageTreatmentPackages;
 use App\Models\Treatment;
 use App\Models\TreatmentPackage;
@@ -12,6 +13,7 @@ use App\Models\TreatmentPackageItem;
 use App\Services\Clinical\TreatmentPlanService;
 use App\Support\Money;
 use BackedEnum;
+use Closure;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -38,11 +40,12 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 /** Paquetes: qué incluye cada uno, a qué precio y cómo se puede pagar. Los arma el administrador; los doctores los ven. */
 class TreatmentPackageResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'paquetes';
 
@@ -52,16 +55,13 @@ class TreatmentPackageResource extends Resource
 
     protected static ?string $pluralModelLabel = 'paquetes';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Catálogo';
 
     protected static ?int $navigationSort = 4;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedGift;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Catálogo';
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -133,10 +133,8 @@ class TreatmentPackageResource extends Resource
                 Grid::make(['default' => 1, 'md' => 3])->schema([
                     Text::make(fn (Get $get) => 'Precio normal: '.Money::format(self::normalPrice($get('items') ?? [])))
                         ->weight(FontWeight::Medium),
-                    TextInput::make('price')
+                    MoneyInput::make('price')
                         ->label('Precio del paquete')
-                        ->prefix('S/')
-                        ->numeric()
                         ->minValue(0)
                         ->required()
                         ->live(onBlur: true)
@@ -173,13 +171,16 @@ class TreatmentPackageResource extends Resource
                                 ->default(true)
                                 ->live()
                                 ->afterStateUpdated(fn (Get $get, Set $set) => self::syncPerSession($get, $set)),
-                            TextInput::make('upfront_discount')
+                            MoneyInput::make('upfront_discount')
                                 ->label('Descuento si paga todo junto')
-                                ->prefix('S/')
-                                ->numeric()
                                 ->minValue(0)
                                 ->default(0)
-                                ->lte('price')
+                                // Sin precio todavía no hay con qué comparar: el aviso que toca es el del precio.
+                                ->rule(fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                    if (filled($get('price')) && (float) $value > (float) $get('price')) {
+                                        $fail('El descuento no puede ser mayor que el precio del paquete.');
+                                    }
+                                })
                                 ->visible(fn (Get $get) => (bool) $get('allows_upfront'))
                                 ->live(onBlur: true),
                         ]),

@@ -8,7 +8,7 @@
             </div>
         @else
             <div class="dash-week" x-data="{ day: @js($selected) }">
-                <div class="dash-week-strip" role="tablist" aria-label="Días de la semana" style="--days: {{ count($days) }}">
+                <div class="dash-week-strip" role="tablist" aria-label="Días de la semana" data-days="{{ count($days) }}" style="--days: {{ count($days) }}">
                     @foreach ($days as $i => $day)
                         <button
                             type="button"

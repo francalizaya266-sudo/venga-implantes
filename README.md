@@ -118,7 +118,7 @@ La carpeta tiene que existir, dejar guardar archivos y estar fuera de `backend/`
 | `app/Services/Reports` | Ganancias (cobrado y realizado, por día, doctor, tratamiento y medio de pago) y los números del Resumen. Las mismas tablas alimentan el panel, la hoja para imprimir o guardar en PDF y el Excel (`app/Support/Spreadsheet`, sin librerías extra). |
 | `app/Services/Backup` | Copia de seguridad de la base de datos en `.sql.gz`, sin depender de `mysqldump`, y su restauración. |
 | `app/Http/Controllers/Api/V1`, `app/Http/Resources/V1`, `routes/api.php` | La API de la web: el contenido de cada página (inicio con el próximo horario libre, tratamientos con precio "desde", equipo con COP, promociones, antes y después, opiniones, preguntas frecuentes), reservar en 3 pasos, Mi cuenta y el enlace personal de WhatsApp. El contenido se edita en el panel, grupo **Web** (solo quien administra). |
-| `app/Http/Controllers/Site`, `app/Services/Web`, `routes/web.php` | El documento de cada página de la web (`SpaController`, `SpaDocument`): carga el frontend y lleva escritos el título, la descripción, los datos para Google (schema.org `Dentist`, `FAQPage`) y los datos de la página, para que se pinte sin esperar. También `sitemap.xml`, `robots.txt` y el archivo para guardar la cita en el calendario. |
+| `app/Http/Controllers/Site`, `app/Services/Web`, `routes/web.php` | El documento de cada página de la web (`SpaController`, `SpaDocument`): carga el frontend y lleva escritos el título, la descripción, los datos para Google (schema.org `Dentist`, `FAQPage`), el contenido de la página en texto simple para quien no ejecuta JavaScript (`PlainPage`) y los datos de la página, para que se pinte sin esperar. También `sitemap.xml`, `robots.txt` y el archivo para guardar la cita en el calendario. |
 | `config/consultorio.php` | Valores por defecto (plazos, topes, tiempos). Se pueden cambiar desde el panel (tabla `settings`). |
 
 ### `frontend/src/`
@@ -151,7 +151,7 @@ La web le pide todo a Laravel en `/api/v1`, dentro del mismo dominio. El contrat
 ## Reglas del negocio que implementa
 
 - **Familias:** un celular (`accounts`) puede tener varios pacientes a cargo; cada uno con su propia historia y odontograma.
-- **Reserva web al instante** si el horario está libre. Queda *pendiente* hasta que el paciente confirma con su enlace; el día anterior, si no confirmó, se marca *sin confirmar* para que recepción llame.
+- **Reserva web al instante** si el horario está libre. Queda *pendiente* hasta que el paciente confirma: con su enlace o, desde el celular de la familia (el que ya tocó un enlace de su número), con "Confirmar asistencia" en la misma pantalla de la reserva. El día anterior, si no confirmó, se marca *sin confirmar* para que recepción llame.
 - **Topes:** 2 citas web futuras por paciente y un tope por celular (configurable). Recepción puede bloquear números.
 - **Primera cita** en la web (evaluación o tratamiento simple). Las siguientes las programa el doctor; un paciente con plan en curso no reserva sesiones solo.
 - **Mi cuenta sin contraseñas:** el celular queda recordado al tocar el enlace personal que llega por WhatsApp, o al reservar la primera cita con un número que el consultorio no tenía. Ese celular queda sin verificar hasta que toque un enlace: sus reservas no cuentan como hechas desde el celular de la familia, y si el dueño del número toca un enlace desde otro celular, deja de estar recordado. Las citas pasadas, los pagos y los datos siempre piden un enlace nuevo.

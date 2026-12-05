@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAction } from '@/api/actions';
 import { post } from '@/api/client';
 import type { BookedAppointment, Clinic } from '@/api/types';
 import { AppLink } from '@/components/ui/AppLink';
+import { Icon } from '@/components/ui/Icon';
 import { artUrl } from '@/lib/art';
 import { paths } from '@/lib/paths';
 import { whatsappUrl } from '@/lib/whatsapp';
@@ -14,9 +16,28 @@ interface Props {
 
 /** Paso 4: listo. La cita quedó hecha: qué sigue, cómo guardarla y dónde es. */
 export function Booked({ appointment, clinic, howToPay }: Props) {
+  const { run, busy } = useAction();
   const [toldOrigin, setToldOrigin] = useState(false);
+  // La confirmó aquí mismo: se dice al instante, y se sigue diciendo aunque la página no alcance a pedirla de nuevo.
+  const [confirmedHere, setConfirmedHere] = useState(false);
+  const [confirmProblem, setConfirmProblem] = useState<string | null>(null);
+  const confirmedTitle = useRef<HTMLElement>(null);
   const whatsapp = whatsappUrl(clinic, appointment.whatsapp_message);
-  const { origin_url: originUrl } = appointment;
+  const { origin_url: originUrl, confirm_url: confirmUrl } = appointment;
+  const confirmed = appointment.confirmed || confirmedHere;
+
+  // El botón se va al confirmar: el foco pasa a lo que quedó en su lugar, y el lector de pantalla lo dice.
+  useEffect(() => {
+    if (confirmedHere) {
+      confirmedTitle.current?.focus();
+    }
+  }, [confirmedHere]);
+
+  function confirm(url: string) {
+    setConfirmProblem(null);
+    // Lo que diga la API se muestra junto al botón, no arriba de la página: ahí es donde está mirando.
+    void run(url, {}, { onDone: () => setConfirmedHere(true), onRejected: setConfirmProblem });
+  }
 
   function tellOrigin(origin: string) {
     setToldOrigin(true);
@@ -55,22 +76,56 @@ export function Booked({ appointment, clinic, howToPay }: Props) {
       <div className="stack">
         <h3>Qué sigue</h3>
         <ol className="next-steps">
-          <li>
-            <strong>Confirma tu asistencia.</strong>{' '}
-            {appointment.remembered ? (
-              // En su primera reserva, el WhatsApp trae su enlace de Mi cuenta; después, el de la cita. Con los dos la
-              // confirma, y el número va a la vista para que note si lo escribió mal.
-              <>
-                Tu cita queda por confirmar. Confírmala en <AppLink href={paths.account}>Mi cuenta</AppLink>, desde este
-                celular o con el enlace que te enviaremos por WhatsApp al {appointment.phone}.
-              </>
-            ) : (
-              <>
-                Tu cita queda por confirmar. Te escribiremos por WhatsApp al {appointment.phone} con un enlace para
-                confirmarla, cambiar el horario o cancelar.
-              </>
-            )}
-          </li>
+          {confirmed ? (
+            <li className="done">
+              <span className="done-mark">
+                <Icon name="check" />
+              </span>
+              <strong ref={confirmedTitle} tabIndex={-1}>
+                Asistencia confirmada.
+              </strong>{' '}
+              {appointment.remembered ? (
+                <>
+                  Te esperamos. Si necesitas cambiar el horario o cancelar, hazlo en{' '}
+                  <AppLink href={paths.account}>Mi cuenta</AppLink>.
+                </>
+              ) : (
+                'Te esperamos.'
+              )}
+            </li>
+          ) : (
+            <li>
+              <strong>Confirma tu asistencia.</strong>{' '}
+              {confirmUrl ? (
+                // El celular de la familia (ya tocó un enlace de su número) la confirma aquí, sin ir a otra página ni
+                // esperar el WhatsApp.
+                <>
+                  Tu cita queda por confirmar. Confírmala ahora con un toque, o más tarde en{' '}
+                  <AppLink href={paths.account}>Mi cuenta</AppLink>.
+                  <button type="button" className="btn block" disabled={busy} onClick={() => confirm(confirmUrl)}>
+                    Confirmar asistencia
+                  </button>
+                </>
+              ) : appointment.remembered ? (
+                // En su primera reserva, el WhatsApp trae su enlace de Mi cuenta; después, el de la cita. Con los dos
+                // la confirma, y el número va a la vista para que note si lo escribió mal.
+                <>
+                  Tu cita queda por confirmar. Confírmala en <AppLink href={paths.account}>Mi cuenta</AppLink>, desde
+                  este celular o con el enlace que te enviaremos por WhatsApp al {appointment.phone}.
+                </>
+              ) : (
+                <>
+                  Tu cita queda por confirmar. Te escribiremos por WhatsApp al {appointment.phone} con un enlace para
+                  confirmarla, cambiar el horario o cancelar.
+                </>
+              )}
+              {confirmProblem ? (
+                <p className="flash bad" role="alert">
+                  {confirmProblem}
+                </p>
+              ) : null}
+            </li>
+          )}
           <li>
             <strong>Guárdala para no olvidarla.</strong> <a href={appointment.calendar_url}>Guardar en mi calendario</a>
           </li>
@@ -87,7 +142,7 @@ export function Booked({ appointment, clinic, howToPay }: Props) {
         </ol>
       </div>
 
-      {!appointment.remembered && whatsapp ? (
+      {!confirmed && !appointment.remembered && whatsapp ? (
         <>
           <p>¿Quieres adelantarte? Escríbenos y te respondemos con tu enlace.</p>
           <a href={whatsapp} className="btn whatsapp block" rel="noopener">

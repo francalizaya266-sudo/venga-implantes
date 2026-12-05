@@ -29,10 +29,9 @@ class AccountsTable
                     ->weight('medium'),
                 TextColumn::make('patients_list')
                     ->label('Pacientes')
-                    ->state(fn (Account $record) => $record->patients->map(fn ($p) => $p->full_name)->all())
-                    ->listWithLineBreaks()
-                    ->limitList(3)
-                    ->expandableLimitedList(),
+                    // La familia seguida, en una o dos líneas, y no un renglón por persona: la fila mide como las demás.
+                    ->state(fn (Account $record) => $record->patients->map(fn ($p) => $p->full_name)->join(', ', ' y ') ?: null)
+                    ->wrap(),
                 IconColumn::make('phone_verified_at')
                     ->label('Verificado')
                     ->boolean()

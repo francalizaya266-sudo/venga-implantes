@@ -64,7 +64,7 @@ class SystemHealth extends Widget
         if ($backups->isStale()) {
             $latest = $backups->latestAt();
             $issues[] = [
-                'heading' => $latest ? 'La última copia de seguridad es de '.$latest->diffForHumans() : 'Todavía no hay copias de seguridad',
+                'heading' => $latest ? 'La última copia de seguridad es de '.$latest->diffForHumans() : 'Aún no hay copias de seguridad',
                 'description' => $tasks->areRunning()
                     ? 'Las tareas automáticas están corriendo, pero la copia no se creó. Entra a «Ver copias» y toca «Crear copia ahora»: si sale un error, avísale a quien instaló el sistema.'
                     : 'La copia automática no corrió: revisa que las tareas automáticas '.$tasks->ofMachine().' estén encendidas. Mientras tanto, entra a «Ver copias» y toca «Crear copia ahora».',

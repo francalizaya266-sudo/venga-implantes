@@ -14,7 +14,9 @@ class PanelTouchTargetsTest extends TestCase
     /**
      * Lo que se toca y, de fábrica o por su estilo, quedaba más bajo: los botones (salvo el siguiente paso de una cita en
      * la agenda, que tiene su propia zona para el dedo), la "x" que quita un tratamiento elegido, las opciones de Hoy, las
-     * etiquetas y el filtro de la ficha, y lo que se toca en la barra de Atender.
+     * etiquetas y el filtro de la ficha, y lo que se toca en la barra de Atender. Desde la auditoría de diciembre de 2026,
+     * también los campos (medían 36), las entradas del menú (40), el nombre de la clínica arriba, la celda de una lista
+     * que hace otra cosa que abrir la ficha y las opciones que se eligen con un toque.
      */
     private const TOUCHED = [
         '.fi-btn:not(.agenda-appt-step .fi-btn)',
@@ -29,6 +31,20 @@ class PanelTouchTargetsTest extends TestCase
         '.cb-unsaved',
         '.cb-sections a',
         '.dictate-btn',
+        'input.fi-input:not([type=range])',
+        'select.fi-select-input',
+        '.fi-select-input .fi-select-input-btn',
+        '.fi-fo-date-time-picker-display-text-input',
+        '.odv-omni input',
+        '.fi-sidebar-item-btn',
+        '.fi-sidebar-group-btn',
+        '.fi-topbar-start > a',
+        '.fi-ta-col.fi-ta-col-has-column-url',
+        '.fi-copyable',
+        '.color-swatch',
+        '.choice-chip',
+        '.dash-health summary',
+        '.dash-month',
     ];
 
     public function test_with_a_finger_what_is_touched_in_the_panel_measures_44_px(): void

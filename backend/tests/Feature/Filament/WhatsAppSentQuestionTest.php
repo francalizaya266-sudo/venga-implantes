@@ -162,7 +162,7 @@ class WhatsAppSentQuestionTest extends TestCase
 
         Livewire::test(ListWhatsappMessages::class)
             ->assertCanSeeTableRecords([$message])
-            ->assertSee('Se abrió en WhatsApp hace 0 segundos: ¿se envió?')
+            ->assertSee('¿Se envió? Se abrió en WhatsApp hace 0 segundos')
             ->assertActionVisible(TestAction::make('confirmSent')->table($message))
             ->callAction(TestAction::make('confirmSent')->table($message))
             ->assertNotified('Pasó a "Enviados"');

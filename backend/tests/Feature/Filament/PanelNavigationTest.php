@@ -4,6 +4,8 @@ namespace Tests\Feature\Filament;
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\Settings;
+use App\Filament\Pages\SettingsHub;
+use App\Filament\Pages\WebHub;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Campaigns\CampaignResource;
 use App\Filament\Resources\Patients\PatientResource;
@@ -36,17 +38,22 @@ class PanelNavigationTest extends TestCase
             ->assertSeeInOrder(['Hoy', 'Agenda', 'Pacientes', 'Caja', 'Inventario', 'Avisos', 'Reportes', 'Configuración', 'Página web'])
             ->assertDontSee(['Bloqueos de horario', 'Lista de espera', 'Presupuestos y planes', 'Cuotas por cobrar', 'Cierre del día', 'Copias de seguridad', 'Preguntas frecuentes', 'Proveedores']);
 
+        // "Configuración" y "Página web" no se despliegan en el menú: abren una pantalla con sus opciones en tarjetas.
         // Lo de la página web va aparte de la configuración de la clínica.
         $this->get(TreatmentResource::getUrl('index'))
             ->assertOk()
-            ->assertSeeInOrder(['Configuración', 'Ajustes', 'Tratamientos', 'Textos de consentimiento', 'Página web'])
-            ->assertDontSee(['Campañas', 'Antes y después', 'Opiniones', 'Preguntas frecuentes']);
+            ->assertSeeInOrder(['Reportes', 'Configuración', 'Página web'])
+            ->assertDontSee(['Copias de seguridad', 'Historial de cambios', 'Campañas', 'Antes y después', 'Opiniones', 'Preguntas frecuentes']);
 
-        // La web se edita desde un solo lugar: primero su puesta a punto, los textos de cada página y el enlace para verla.
+        // La web se edita desde un solo lugar: primero su puesta a punto y los textos de cada página; arriba, el enlace para verla.
+        $this->get(WebHub::getUrl())
+            ->assertOk()
+            ->assertSeeInOrder(['Página web', 'Ver la página', 'Puesta a punto de la web', 'Textos de las páginas', 'Campañas', 'Antes y después', 'Opiniones', 'Preguntas frecuentes'])
+            ->assertSee([route('site.home'), 'href="'.e(CampaignResource::getUrl('index')).'" class="hub-card"'], false);
+
         $this->get(CampaignResource::getUrl('index'))
             ->assertOk()
-            ->assertSeeInOrder(['Página web', 'Puesta a punto', 'Textos de las páginas', 'Ver la página', 'Campañas', 'Antes y después', 'Opiniones', 'Preguntas frecuentes'])
-            ->assertSee(route('site.home'));
+            ->assertDontSee(['Antes y después', 'Preguntas frecuentes', 'Copias de seguridad']);
 
         $this->get(Settings::getUrl())
             ->assertOk()
@@ -83,9 +90,15 @@ class PanelNavigationTest extends TestCase
         $patient = Patient::factory()->create();
         $this->actingAs(User::factory()->admin()->create());
 
-        foreach ([PatientResource::class, AppointmentResource::class, CampaignResource::class] as $resource) {
+        foreach ([PatientResource::class, AppointmentResource::class] as $resource) {
             $this->get($resource::getUrl('index'))->assertOk()->assertDontSee(['fi-breadcrumbs', 'Listado'], false);
         }
+
+        // La lista que se abre desde las tarjetas de su sección sí dice de dónde viene: es el camino de vuelta.
+        $this->get(CampaignResource::getUrl('index'))
+            ->assertOk()
+            ->assertSeeInOrder(['fi-breadcrumbs', 'href="'.e(WebHub::getUrl()).'"', 'Página web', 'Campañas'], false)
+            ->assertDontSee('Listado');
 
         // Adentro sí sirve para volver.
         $this->get(PatientResource::getUrl('edit', ['record' => $patient]))
@@ -110,9 +123,15 @@ class PanelNavigationTest extends TestCase
 
         $this->get(Dashboard::getUrl())
             ->assertOk()
-            ->assertSee(TreatmentResource::getUrl('index'))
+            ->assertSee(SettingsHub::getUrl())
             ->assertSee('Configuración')
             ->assertDontSee('Caja');
+
+        // Sus tarjetas: lo que puede abrir, sin lo de administración.
+        $this->get(SettingsHub::getUrl())
+            ->assertOk()
+            ->assertSee(TreatmentResource::getUrl('index'))
+            ->assertDontSee([Settings::getUrl(), 'Usuarios', 'Copias de seguridad']);
     }
 
     public function test_each_patient_found_with_ctrl_k_offers_a_new_appointment_and_whatsapp(): void

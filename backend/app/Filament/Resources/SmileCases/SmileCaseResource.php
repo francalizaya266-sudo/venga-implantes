@@ -4,6 +4,7 @@ namespace App\Filament\Resources\SmileCases;
 
 use App\Filament\Concerns\HasSpanishLabels;
 use App\Filament\Forms\WebPhotoUpload;
+use App\Filament\Pages\WebHub;
 use App\Filament\Resources\SmileCases\Pages\ManageSmileCases;
 use App\Models\Patient;
 use App\Models\SmileCase;
@@ -42,7 +43,7 @@ class SmileCaseResource extends Resource
 
     protected static ?string $pluralModelLabel = 'antes y después';
 
-    protected static ?string $navigationParentItem = 'Página web';
+    protected static ?string $cluster = WebHub::class;
 
     protected static ?int $navigationSort = 4;
 

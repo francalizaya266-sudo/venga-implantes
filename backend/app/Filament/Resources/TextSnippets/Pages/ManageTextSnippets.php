@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TextSnippets\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\TextSnippets\TextSnippetResource;
 use App\Filament\Support\TextsMap;
 use Filament\Actions\CreateAction;
@@ -10,6 +11,8 @@ use Illuminate\Contracts\Support\Htmlable;
 
 class ManageTextSnippets extends ManageRecords
 {
+    use HasSectionTrail;
+
     protected static string $resource = TextSnippetResource::class;
 
     public function getSubheading(): string|Htmlable|null

@@ -2,8 +2,8 @@
 
 namespace App\Filament\Resources\AuditLogs;
 
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\AuditLogs\Pages\ManageAuditLogs;
 use App\Filament\Support\ChangeHistory;
 use App\Models\AuditLog;
@@ -17,6 +17,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use UnitEnum;
 
 /**
  * Historial de cambios de Configuración: quién cambió qué y cuándo, en Ajustes, la página web, usuarios, doctores,
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  */
 class AuditLogResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'historial-de-cambios';
 
@@ -35,16 +36,13 @@ class AuditLogResource extends Resource
 
     protected static ?string $pluralModelLabel = 'historial de cambios';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Consultorio';
 
     protected static ?int $navigationSort = 2;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Consultorio';
-    }
 
     public static function table(Table $table): Table
     {
@@ -75,7 +73,6 @@ class AuditLogResource extends Resource
                 TextColumn::make('summary')
                     ->label('Cambio')
                     ->state(fn (AuditLog $record) => ChangeHistory::summary($record))
-                    ->lineClamp(3)
                     ->wrap(),
             ])
             ->filters([

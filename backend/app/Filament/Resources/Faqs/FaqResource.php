@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Faqs;
 
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Pages\WebHub;
 use App\Filament\Resources\Faqs\Pages\ManageFaqs;
 use App\Models\Faq;
 use BackedEnum;
@@ -38,7 +39,7 @@ class FaqResource extends Resource
 
     protected static ?string $pluralModelLabel = 'preguntas frecuentes';
 
-    protected static ?string $navigationParentItem = 'Página web';
+    protected static ?string $cluster = WebHub::class;
 
     protected static ?int $navigationSort = 6;
 

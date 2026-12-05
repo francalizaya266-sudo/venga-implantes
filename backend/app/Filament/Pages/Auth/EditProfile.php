@@ -123,6 +123,8 @@ class EditProfile extends BaseEditProfile
                     Action::make('createCalendarLink')
                         ->label('Crear mi enlace')
                         ->icon(Heroicon::OutlinedLink)
+                        // Celeste suave: el botón relleno de esta pantalla es "Guardar cambios".
+                        ->extraAttributes(['class' => 'tonal-step'], merge: true)
                         ->visible(fn () => $this->calendarUrl() === null)
                         ->action(function (): void {
                             app(DoctorCalendarFeed::class)->renew($this->doctor());
@@ -132,6 +134,7 @@ class EditProfile extends BaseEditProfile
                     Action::make('copyCalendarLink')
                         ->label('Copiar el enlace')
                         ->icon(Heroicon::OutlinedClipboardDocument)
+                        ->extraAttributes(['class' => 'tonal-step'], merge: true)
                         ->visible(fn () => $this->calendarUrl() !== null)
                         ->alpineClickHandler(fn () => CopyLink::js((string) $this->calendarUrl())),
                     Action::make('addToIphone')

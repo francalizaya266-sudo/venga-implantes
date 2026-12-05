@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Patients\Schemas;
 
 use App\Enums\PlanItemStatus;
 use App\Enums\TreatmentKind;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Patient;
 use App\Models\Treatment;
 use App\Models\TreatmentPackage;
@@ -141,11 +142,9 @@ class TreatmentPlanForm
                             })
                             ->columnSpan(['default' => 4, 'lg' => 2]),
                         // Lo del paquete no lleva precio a la vista: va en el precio del paquete, debajo.
-                        TextInput::make('unit_price')
+                        MoneyInput::make('unit_price')
                             ->disabled(fn (Get $get) => self::isAgreed($get))
                             ->label('Precio')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->required()
@@ -153,11 +152,9 @@ class TreatmentPlanForm
                             ->hidden(fn (Get $get) => filled($get('treatment_package_id')))
                             ->dehydratedWhenHidden()
                             ->columnSpan(['default' => 8, 'lg' => 3]),
-                        TextInput::make('discount')
+                        MoneyInput::make('discount')
                             ->disabled(fn (Get $get) => self::isAgreed($get))
                             ->label('Descuento')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->live(onBlur: true)
@@ -189,11 +186,9 @@ class TreatmentPlanForm
                     ]),
 
                 // El paquete con un solo precio: si se cambia, se reparte solo entre lo que incluye.
-                TextInput::make('package_price')
+                MoneyInput::make('package_price')
                     ->label(fn (Get $get) => collect(self::packageRows($get('items') ?? []))->pluck('treatment_package_id')->unique()->count() > 1 ? 'Precio de los paquetes' : 'Precio del paquete')
                     ->helperText('Lo que paga por todo el paquete. Lo que no es del paquete va aparte, con su precio.')
-                    ->prefix('S/')
-                    ->numeric()
                     ->minValue(0)
                     ->maxValue(999999)
                     ->dehydrated(false)

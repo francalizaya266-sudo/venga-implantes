@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\Doctors\Pages;
 
-use App\Filament\Concerns\HasNoBreadcrumbs;
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\Doctors\DoctorResource;
 use App\Filament\Resources\Doctors\Schemas\DoctorForm;
 use App\Models\Doctor;
@@ -13,7 +13,7 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListDoctors extends ListRecords
 {
-    use HasNoBreadcrumbs;
+    use HasSectionTrail;
 
     protected static string $resource = DoctorResource::class;
 

@@ -166,7 +166,7 @@ final class SendWhatsAppAction
         Notification::make()
             ->success()
             ->title("Aviso para {$to} abierto en WhatsApp")
-            ->body('Si al final no se envió, búscalo en Avisos › Enviados y toca «No se envió».')
+            ->body('Si al final no se envió, búscalo en Avisos › Enviados y elige «No se envió» en el menú de su fila.')
             ->actions([
                 Action::make('reopen')->label('Abrir de nuevo')->url($url, shouldOpenInNewTab: true)->link(),
             ])

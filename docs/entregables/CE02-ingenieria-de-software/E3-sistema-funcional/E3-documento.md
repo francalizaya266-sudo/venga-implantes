@@ -56,7 +56,7 @@ El backend se ordena en capas: las **entradas** (controladores de la API, págin
 | Billing | `BillingService`, `CashClosing`, `PaymentReceipt` | Cargos, pagos, constancias y cierre de caja. |
 | WhatsApp | `WhatsAppOutbox`, `CloudApiChannel`, `CampaignBroadcast` | Los avisos: etapa 1 con `wa.me` y etapa 2 con la API de Meta. |
 | Patients | `PatientRegistrar`, `DniLookup`, `PatientInsights` | Registro con los nombres de RENIEC y datos del paciente para el panel. |
-| Web | `SpaDocument`, `PageMeta`, `StructuredData`, `ClinicInfo` | El HTML de cada página con su título, sus datos para Google y sus datos precargados. |
+| Web | `SpaDocument`, `PageMeta`, `StructuredData`, `PlainPage`, `ClinicInfo` | El HTML de cada página con su título, sus datos para Google, su contenido en texto simple y sus datos precargados. |
 | Inventory, Reports, Dashboard, Backup, Database | `InventoryService`, `EarningsReport`, `TodayPulse`, `DatabaseBackup`, `DatabaseObjects` | Stock, reportes, tarjetas de "Hoy", copias de seguridad y objetos de MySQL. |
 
 El frontend (`frontend/src`, 69 archivos y 6 320 líneas sin contar las pruebas) separa igual sus capas: `api/` habla con el servidor (`client.ts`, `queries.ts`, `actions.ts` y los tipos de cada respuesta), `pages/` tiene las páginas de las 16 rutas de la web, `components/` las piezas compartidas y `lib/` las funciones puras (fechas, textos, enlaces de WhatsApp). Ninguna página llama a `fetch` por su cuenta: todo pasa por `api/`. La vista de componentes del E1 (figuras 14 y 15) los detalla.
@@ -100,6 +100,7 @@ La web y la API son dos programas escritos en dos lenguajes; si uno cambia la fo
 - **En el backend**, `TestCase` compara con el contrato cada respuesta JSON de `/api/v1` que pide cualquier prueba (`tests/Concerns/ChecksApiContract.php`): la ruta, el estado y la forma del cuerpo. Así, las pruebas que ya existían también prueban el contrato. `OpenApiTest` comprueba que cada ruta tenga su operación con el mismo nombre y que nada sobre, que las listas de valores sean las del código y que una respuesta fuera del contrato haga fallar la prueba que la pidió.
 - **En la web**, `src/test/contract.ts` compara con el mismo archivo cada respuesta de mentira que usan las pruebas de React. Al activarlo encontró siete diferencias reales entre lo que las pruebas suponían y lo que la API responde (por ejemplo, la reserva responde 201 y no 200, y un horario que se ocupó al cambiar una cita responde 422 y no 409); se corrigieron en las pruebas.
 - **La primera carga no espera a la API.** `SpaDocument` ejecuta dentro del mismo pedido la acción de la API que la página necesita y la deja en el HTML junto con el título y los datos para Google; la web la usa sin otro pedido y de ahí en adelante navega pidiéndole a la API (`SpaControllerTest`).
+- **La web se lee sin JavaScript.** Con esas mismas respuestas, `PlainPage` escribe en el HTML el contenido de la página en texto simple (servicios, precios, horario, preguntas): es lo que leen los robots de los asistentes, que no ejecutan JavaScript. React lo reemplaza al cargar y, si la carga se corta, aparece a los 5 segundos (`SpaPlainTextTest`).
 
 # Funcionalidad del sistema
 

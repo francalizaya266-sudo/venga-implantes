@@ -9,6 +9,7 @@
     error: el estado, si Laravel está respondiendo con un error (403, 404, 429…).
     clinic: el nombre del consultorio.
     contact: su teléfono con +51 (y el enlace para llamar) y su dirección, para quien abre la web sin JavaScript.
+    text: la página en texto simple (App\Services\Web\PlainPage): lo que lee quien no ejecuta JavaScript.
     module: el código de la página, si el frontend lo baja aparte (SpaController::MODULES).
 --}}
 <!DOCTYPE html>
@@ -45,6 +46,20 @@
     <link rel="preload" href="{{ asset('fonts/poppins-latin-700.woff2') }}" as="font" type="font/woff2" crossorigin>
     {{-- Con JavaScript, las secciones aparecen suaves al llegar a ellas. --}}
     <script>document.documentElement.classList.add('js')</script>
+    {{--
+        La página en texto simple se lee bien sin el diseño. Con JavaScript no se ve, porque el diseño la reemplaza
+        al cargar; si a los 5 segundos sigue ahí (la carga se cortó o tarda), aparece: con el teléfono y el horario.
+    --}}
+    <style>
+        .plain-page { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; font: 1rem/1.6 Inter, system-ui, sans-serif; }
+        .plain-page :is(h1, p, ul) { margin: 0 0 .75rem; }
+        .plain-page h2 { margin: 2rem 0 .5rem; }
+        .plain-page h3 { margin: 1.25rem 0 .25rem; font-size: 1.0625rem; }
+        .plain-page nav { margin-bottom: 2rem; }
+        .plain-page nav a { display: inline-block; margin: 0 .75rem .25rem 0; }
+        .js .plain-page { visibility: hidden; height: 0; overflow: hidden; padding-block: 0; animation: plain-page-in 0s linear 5s forwards; }
+        @keyframes plain-page-in { to { visibility: visible; height: auto; overflow: visible; padding-block: 1.5rem 3rem; } }
+    </style>
     @viteReactRefresh
     @vite('src/main.tsx', 'app')
     @if ($module ?? null)
@@ -56,10 +71,9 @@
     @endforeach
 </head>
 <body>
-<div id="app"@if ($error) data-error="{{ $error }}"@endif></div>
 <noscript>
-    <p style="max-width: 40rem; margin: 3rem auto; padding: 0 1.25rem; font: 1rem/1.5 system-ui, sans-serif;">
-        Para ver {{ $clinic }} y reservar tu cita, activa JavaScript en tu navegador.
+    <p style="max-width: 44rem; margin: 1.5rem auto 0; padding: 0 1.25rem; font: 1rem/1.5 system-ui, sans-serif;">
+        Para reservar tu cita en línea en {{ $clinic }}, activa JavaScript en tu navegador.
         @if ($contact['phone'])
             También puedes llamarnos al <a href="{{ $contact['phone_href'] }}">{{ $contact['phone'] }}</a>.
         @endif
@@ -68,6 +82,8 @@
         @endif
     </p>
 </noscript>
+{{-- La página en texto simple va dentro de #app: el frontend la reemplaza apenas carga. --}}
+<div id="app"@if ($error) data-error="{{ $error }}"@endif><div class="plain-page">@include('spa-text', ['text' => $text, 'contact' => $contact])</div></div>
 {{-- Los datos de la página: JSON_HEX_TAG no deja cerrar la etiqueta desde un texto. --}}
 <script id="preload" type="application/json">{!! json_encode($preload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) !!}</script>
 </body>

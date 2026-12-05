@@ -77,8 +77,8 @@ class SpaControllerTest extends TestCase
             ->assertSee('<meta property="og:title" content="Limpieza dental en Juliaca">', false)
             ->assertSee('<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList"', false)
             ->assertDontSee('name="robots"', false)
-            // La página la pinta el frontend dentro de #app.
-            ->assertSee('<div id="app"></div>', false);
+            // La página la pinta el frontend dentro de #app, en lugar del texto simple que trae (SpaPlainTextTest).
+            ->assertSee('<div id="app"><div class="plain-page">', false);
 
         $preloaded = $this->preloaded($response);
         $this->assertSame(['/api/v1/site', '/api/v1/treatments/limpieza'], array_keys($preloaded));
@@ -374,7 +374,7 @@ class SpaControllerTest extends TestCase
     {
         $response = $this->get('/esto-no-existe');
 
-        $response->assertNotFound()->assertSee('<div id="app" data-error="404"></div>', false);
+        $response->assertNotFound()->assertSee('<div id="app" data-error="404"><div class="plain-page">', false);
         $this->assertSame(['/api/v1/site'], array_keys($this->preloaded($response)));
     }
 
@@ -393,6 +393,6 @@ class SpaControllerTest extends TestCase
         $this->get(route('site.account'))
             ->assertTooManyRequests()
             ->assertSee('<title>Demasiados intentos seguidos · ', false)
-            ->assertSee('<div id="app" data-error="429"></div>', false);
+            ->assertSee('<div id="app" data-error="429"><div class="plain-page">', false);
     }
 }

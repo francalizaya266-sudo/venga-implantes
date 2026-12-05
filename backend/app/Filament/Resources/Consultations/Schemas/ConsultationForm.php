@@ -14,6 +14,7 @@ use App\Filament\Actions\IncludeInPackageAction;
 use App\Filament\Actions\SendWhatsAppAction;
 use App\Filament\Actions\TomographyLinkAction;
 use App\Filament\Actions\UploadClinicalFilesAction;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\QuickTextarea;
 use App\Filament\Resources\Consultations\ConsultationResource;
 use App\Filament\Resources\Consultations\Pages\EditConsultation;
@@ -1048,13 +1049,9 @@ class ConsultationForm
             $rows[] = Flex::make([
                 $label,
                 $line['editable']
-                    ? TextInput::make('prices.'.$line['key'])
+                    ? MoneyInput::make('prices.'.$line['key'])
                         ->label('Precio de '.$line['label'])
                         ->hiddenLabel()
-                        ->prefix('S/')
-                        ->numeric()
-                        ->inputMode('decimal')
-                        ->step(0.01)
                         ->minValue(0)
                         ->maxValue(99999)
                         ->live(onBlur: true)
@@ -1228,10 +1225,8 @@ class ConsultationForm
                         ->label('Pieza')
                         ->placeholder('Opcional')
                         ->maxLength(10),
-                    TextInput::make('unit_price')
+                    MoneyInput::make('unit_price')
                         ->label(fn (Get $get) => self::addsControls($get) ? 'Precio por control' : 'Precio')
-                        ->prefix('S/')
-                        ->numeric()
                         ->minValue(0)
                         ->required()
                         ->live(onBlur: true),

@@ -7,22 +7,7 @@ use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\RequestPasswordReset;
 use App\Filament\Pages\Auth\SetUpTwoFactor;
 use App\Filament\Pages\Backups;
-use App\Filament\Pages\ClinicSetup;
 use App\Filament\Pages\Dashboard;
-use App\Filament\Pages\Settings;
-use App\Filament\Pages\WebPages;
-use App\Filament\Pages\WebSetup;
-use App\Filament\Resources\AuditLogs\AuditLogResource;
-use App\Filament\Resources\Campaigns\CampaignResource;
-use App\Filament\Resources\ConsentTemplates\ConsentTemplateResource;
-use App\Filament\Resources\Doctors\DoctorResource;
-use App\Filament\Resources\Faqs\FaqResource;
-use App\Filament\Resources\Reviews\ReviewResource;
-use App\Filament\Resources\SmileCases\SmileCaseResource;
-use App\Filament\Resources\TextSnippets\TextSnippetResource;
-use App\Filament\Resources\TreatmentPackages\TreatmentPackageResource;
-use App\Filament\Resources\Treatments\TreatmentResource;
-use App\Filament\Resources\Users\UserResource;
 use App\Filament\Support\InitialsAvatarProvider;
 use App\Filament\Support\MobileBar;
 use App\Filament\Support\PanelSearch;
@@ -55,10 +40,8 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Navigation\NavigationItem;
 use Filament\Panel;
 use Filament\PanelProvider;
-use Filament\Resources\Resource;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentIcon;
@@ -78,34 +61,6 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 /** Panel interno único: lo que ve cada persona depende de su rol (políticas en app/Policies). */
 class AdminPanelProvider extends PanelProvider
 {
-    /**
-     * @var list<class-string> Páginas y secciones que van dentro de "Configuración", en el orden del menú:
-     *                         Consultorio (Ajustes, Copias, Historial), Catálogo (Tratamientos, Paquetes), Equipo (Doctores, Usuarios) y Textos.
-     *                         La puesta a punto va arriba de todo en el menú, pero "Configuración" sigue abriendo Ajustes.
-     */
-    private const SETTINGS = [
-        Settings::class,
-        ClinicSetup::class,
-        Backups::class,
-        AuditLogResource::class,
-        TreatmentResource::class,
-        TreatmentPackageResource::class,
-        DoctorResource::class,
-        UserResource::class,
-        TextSnippetResource::class,
-        ConsentTemplateResource::class,
-    ];
-
-    /** @var list<class-string> Todo lo de la página web, en un solo lugar: primero su puesta a punto y los textos de cada página. */
-    private const WEB = [
-        WebSetup::class,
-        WebPages::class,
-        CampaignResource::class,
-        SmileCaseResource::class,
-        ReviewResource::class,
-        FaqResource::class,
-    ];
-
     /**
      * Escala del azul de la marca armada a mano: Color::hex() deja #1e4f91 en el tono 800 y los
      * botones (tono 600) salían celestes con texto oscuro.
@@ -222,25 +177,8 @@ class AdminPanelProvider extends PanelProvider
             ->globalSearch(PanelSearch::class)
             ->globalSearchKeyBindings(['mod+k'])
             ->globalSearchFieldKeyBindingSuffix()
-            // Nueve entradas en el menú; lo demás aparece dentro de cada una al entrar.
-            ->navigationItems([
-                NavigationItem::make('Configuración')
-                    ->sort(7)
-                    ->icon(Heroicon::OutlinedCog6Tooth)
-                    ->url(fn () => self::firstUrl(self::SETTINGS))
-                    ->visible(fn () => self::firstUrl(self::SETTINGS) !== null),
-                NavigationItem::make('Página web')
-                    ->sort(8)
-                    ->icon(Heroicon::OutlinedGlobeAlt)
-                    ->url(fn () => self::firstUrl(self::WEB))
-                    ->visible(fn () => self::firstUrl(self::WEB) !== null),
-                NavigationItem::make('Ver la página')
-                    ->parentItem('Página web')
-                    ->sort(2)
-                    ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
-                    ->url(fn () => route('site.home'), shouldOpenInNewTab: true)
-                    ->visible(fn () => self::firstUrl(self::WEB) !== null),
-            ])
+            // Nueve entradas en el menú; lo demás aparece dentro de cada una al entrar. "Configuración" y "Página web"
+            // (SettingsHub y WebHub) abren una pantalla con sus opciones en tarjetas: en el menú no cabían.
             ->renderHook(PanelsRenderHook::HEAD_END, fn () => view('filament.panel-styles'))
             // Las pantallas de entrada (entrar, olvidé mi contraseña) llevan la marca de la clínica a la izquierda.
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_START, fn () => auth()->check() ? '' : view('filament.auth-aside'))
@@ -306,23 +244,6 @@ class AdminPanelProvider extends PanelProvider
                     ->whereNumber('part')
                     ->name('backups.files.download');
             });
-    }
-
-    /**
-     * Una entrada del menú lleva a lo primero de su grupo que la persona puede ver
-     * (en "Configuración": al admin, a Ajustes; al doctor, a sus tratamientos).
-     *
-     * @param  list<class-string>  $classes
-     */
-    private static function firstUrl(array $classes): ?string
-    {
-        foreach ($classes as $class) {
-            if ($class::canAccess()) {
-                return is_subclass_of($class, Resource::class) ? $class::getUrl('index') : $class::getUrl();
-            }
-        }
-
-        return null;
     }
 
     /**

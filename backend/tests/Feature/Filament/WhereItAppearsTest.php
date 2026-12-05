@@ -163,10 +163,10 @@ class WhereItAppearsTest extends TestCase
 
         Livewire::test(ManageTreatments::class)
             ->assertSeeInOrder(['Duración de la cita', 'Precio normal', 'Dónde aparece'])
-            ->assertTableColumnHasDescription('duration_minutes', '+20 min para preparar el sillón (tiempo propio) · Dra. Ana Torres: 90 min', $own)
-            ->assertTableColumnHasDescription('duration_minutes', '+10 min para preparar el sillón (tiempo general)', $general)
+            ->assertTableColumnHasDescription('duration_minutes', '+20 min para el sillón (propio) · Dra. Ana Torres: 90 min', $own)
+            ->assertTableColumnHasDescription('duration_minutes', '+10 min para el sillón', $general)
             // Con 0 no se suma nada: no un "+0 min".
-            ->assertTableColumnHasDescription('duration_minutes', 'Sin tiempo para preparar el sillón', $quick)
+            ->assertTableColumnHasDescription('duration_minutes', 'Sin tiempo para el sillón', $quick)
             // En su ficha, la misma cuenta con palabras.
             ->mountAction(TestAction::make('edit')->table($own))
             ->assertMountedActionModalSee('A Dra. Ana Torres se le reservan 90 min (puesta en su ficha). Con los demás doctores se reserva esta duración.')

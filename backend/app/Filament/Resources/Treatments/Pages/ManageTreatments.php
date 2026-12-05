@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Treatments\Pages;
 
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Resources\Treatments\TreatmentResource;
 use App\Models\Treatment;
 use App\Services\Catalog\TreatmentCatalog;
@@ -14,6 +15,8 @@ use Filament\Support\Icons\Heroicon;
 
 class ManageTreatments extends ManageRecords
 {
+    use HasSectionTrail;
+
     protected static string $resource = TreatmentResource::class;
 
     protected function getHeaderActions(): array

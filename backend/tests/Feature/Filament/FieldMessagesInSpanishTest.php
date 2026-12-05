@@ -11,6 +11,8 @@ use Tests\TestCase;
 /**
  * El aviso de un campo vacío o mal escrito sale en español aunque el navegador esté en inglés (antes decía "Please
  * fill out this field"): lo pone validation-messages.js, que va en todas las pantallas del panel, también al entrar.
+ * Desde que los errores salen junto a cada campo (FormErrorsNextToTheFieldTest), el globo del navegador queda para lo
+ * que un componente le pide revisar en el momento, como la hora del selector de fechas.
  */
 class FieldMessagesInSpanishTest extends TestCase
 {

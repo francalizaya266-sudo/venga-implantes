@@ -203,7 +203,7 @@ final class HelpGuide
                 ],
                 [
                     'question' => '¿Cómo pongo el botón para reservar desde Google?',
-                    'answer' => 'En Página web › Puesta a punto, en «Reservar desde Google», están tu enlace para copiar y los pasos. Se hace una sola vez, en el perfil del consultorio en Google.',
+                    'answer' => 'En Página web › Puesta a punto de la web, en «Reservar desde Google», están tu enlace para copiar y los pasos. Se hace una sola vez, en el perfil del consultorio en Google.',
                 ],
                 [
                     'question' => '¿Dónde pongo los videos de esta ayuda?',
@@ -233,7 +233,7 @@ final class HelpGuide
             'Cierra cada atención con «Terminar atención»: recepción cobra y agenda lo que sigue.',
         ],
         'admin' => [
-            'Completa la Puesta a punto, en Configuración: lo que falta sale ahí con su enlace.',
+            'Completa la Puesta a punto del consultorio, en Configuración: lo que falta sale ahí con su enlace.',
             'Crea las cuentas del equipo: recepción en Usuarios y cada doctor en Doctores.',
             'Revisa los tratamientos y sus precios en Configuración › Tratamientos.',
             'Al terminar la semana, mira Reportes y revisa que la copia de seguridad esté al día.',

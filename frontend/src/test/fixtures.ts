@@ -208,6 +208,8 @@ export function bookedAppointment(changes: Partial<BookedAppointment> = {}): Boo
     price_line: 'Precio: desde S/ 120.',
     phone: '987 654 321',
     remembered: false,
+    confirmed: false,
+    confirm_url: null,
     calendar_url: '/reservar/cita/9/calendario?signature=abc',
     whatsapp_message: 'Hola, acabo de reservar una cita para el miércoles 4 de noviembre a las 9:00 a. m.',
     origins: [

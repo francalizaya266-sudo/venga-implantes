@@ -30,6 +30,13 @@
 /* La caja de acciones de arriba de una lista, vacía hasta que se marcan filas, no deja un hueco. */
 .fi-ta-header-toolbar > .fi-ta-actions:not(:has(*)) { display: none; }
 
+/*
+ * Un campo que recibe el cursor, o el primero con error al guardar, no queda debajo de la barra de arriba ni de la
+ * barra fija de "Guardar" (o la de abajo, en el celular): el navegador deja ese aire al traerlo a la vista. Es el
+ * criterio 2.4.11 de WCAG 2.2, "el foco no queda tapado".
+ */
+[data-field-wrapper], .fi-fo-field :is(input, select, textarea, button, [tabindex]) { scroll-margin-block: calc(var(--topbar-height, 4rem) + 1rem) 6.5rem; }
+
 /* El rojo de "No asistió" y de los demás botones y enlaces en rojo, un tono más oscuro en modo claro: el de fábrica
    (600) no llegaba a 4.5:1 sobre la pastilla gris de las filas ni sobre el fondo de la página. */
 .fi-btn.fi-outlined.fi-color-danger, .fi-link.fi-color-danger { --text: var(--danger-700); }
@@ -76,6 +83,11 @@
     :root :is(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=hidden]), select, textarea, [contenteditable="true"]) { font-size: 16px; }
 }
 
+/* Toda la celda abre la ficha, no solo el renglón del texto: en una fila alta (un nombre en dos líneas) quedaban franjas
+   que no hacían nada, y en la tarjeta del celular solo respondía la mitad derecha, la del dato. Con mouse y con el dedo. */
+.fi-ta-cell:has(> .fi-ta-cell-content > :is(a, button).fi-ta-col) { position: relative; }
+.fi-ta-cell > .fi-ta-cell-content > :is(a, button).fi-ta-col::after { content: ""; position: absolute; inset: 0; }
+
 /* En el celular, cada fila de una lista es una tarjeta: la primera columna, en negrita y sin etiqueta;
    las demás, etiqueta y dato en la misma línea. Lo que está vacío no ocupa lugar. */
 @media (max-width: 39.99rem) {
@@ -115,6 +127,12 @@
     .dark .mobile-bar-item.is-primary { color: var(--gray-200); }
     /* Que lo último de la página no quede tapado por la barra. */
     body:has(.mobile-bar) .fi-main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+    /*
+     * Donde "Guardar" va fijo abajo (el formulario del doctor), la barra de accesos se esconde, como al contar el
+     * inventario: las dos iban en el mismo lugar y la de accesos tapaba "Guardar". Para ir a otra pantalla está el menú.
+     */
+    body:has(.fi-sc-actions.fi-sticky) .mobile-bar { display: none; }
+    .fi-sc-actions.fi-sticky .fi-ac { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
     /* Con el celular de costado, los botones de las puntas no quedan bajo la muesca. */
     .mobile-bar { padding-inline: max(.4rem, env(safe-area-inset-left)) max(.4rem, env(safe-area-inset-right)); }
 }
@@ -382,6 +400,7 @@ ul.fi-in-text.is-steps, .fi-in-text.is-steps ul { list-style-type: decimal; }
 /* El siguiente paso de una cita larga, abajo a la derecha de su tarjeta (encima, no dentro: es otro botón). */
 .agenda-appt-step { position: absolute; right: .5rem; z-index: 2; transform: translateY(-100%); }
 .agenda-appt-step .fi-btn { box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.agenda-appt-step .fi-btn.fi-color.tonal-step { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-300) 55%, transparent), 0 1px 2px rgb(0 0 0 / .12); }
 .agenda-frame.is-dragging .agenda-appt-step { pointer-events: none; opacity: .4; }
 /* En una columna angosta (dos doctores en el celular) el botón con su nombre tapaba la hora y el estado de la cita:
    ahí va solo su ícono, en la esquina, y las líneas de la tarjeta le dejan lugar. El lector de pantalla sigue
@@ -737,11 +756,12 @@ button.agenda-slot:focus-visible { outline: 2px solid var(--primary-600); outlin
 
 /* ---------- Al pie del menú: el respaldo, para el administrador ---------- */
 
-.backup-status { display: flex; align-items: flex-start; gap: .5rem; margin: .25rem .75rem .75rem; padding: .55rem .65rem; border-radius: .6rem; font-size: .75rem; line-height: 1.3; text-decoration: none; background: rgb(255 255 255 / .06); color: rgb(255 255 255 / .84); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .08); }
+/* En una línea: el aviso de tres renglones le quitaba al menú el lugar de dos entradas. El detalle sale al pasar el mouse y está en Copias de seguridad. */
+.backup-status { display: flex; align-items: center; gap: .5rem; margin: .25rem .75rem .75rem; padding: .5rem .65rem; border-radius: .6rem; font-size: .75rem; line-height: 1.3; text-decoration: none; background: rgb(255 255 255 / .06); }
 .backup-status:hover { background: rgb(255 255 255 / .1); }
-.backup-status strong { display: block; font-weight: 600; color: #fff; }
-.backup-status small { display: block; font-size: .75rem; color: rgb(255 255 255 / .65); }
-.backup-status-icon { width: 1rem; height: 1rem; flex: none; margin-top: .05rem; color: var(--success-400); }
+.backup-status strong { display: block; overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; color: #fff; }
+.backup-status > span { min-width: 0; }
+.backup-status-icon { width: 1rem; height: 1rem; flex: none; color: var(--success-400); }
 .backup-status.is-warning .backup-status-icon { color: var(--warning-400); }
 .backup-status.is-danger { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger-400) 60%, transparent); }
 .backup-status.is-danger .backup-status-icon { color: var(--danger-400); }
@@ -817,8 +837,9 @@ button.agenda-slot:focus-visible { outline: 2px solid var(--primary-600); outlin
 .dark .cb-meta { color: var(--gray-400); }
 .cb-actions { display: flex; gap: .4rem; align-items: center; }
 .cb-tools { display: flex; align-items: center; gap: .3rem; }
-/* Con poco ancho, las herramientas quedan solo con su ícono (el nombre sale al pasar el mouse). */
-@media (max-width: 79.99rem) {
+/* Con poco ancho, las herramientas quedan solo con su ícono (el nombre sale al pasar el mouse). Desde que miden 36 px
+   de alto, eso empieza un poco antes (1360 px): a 1280 sus nombres mandaban las alertas a otra línea y la barra crecía. */
+@media (max-width: 84.99rem) {
     .cb-tool-label { display: none; }
 }
 .cb-short { display: none; }
@@ -996,7 +1017,7 @@ button.sc-main:focus-visible, .sc-choice:focus-visible, .sc-link:focus-visible {
  * "Dictar" (public/js/dictation.js), junto al nombre de cada nota y en el buscador del odontograma. Mientras
  * escucha se pone en rojo y el micrófono late; debajo de la nota, el aviso de que la voz pasa a texto por internet.
  */
-.dictate-btn { display: inline-flex; align-items: center; gap: .3rem; min-height: 1.75rem; padding: .15rem .65rem; border-radius: 9999px; font-size: .75rem; font-weight: 600; line-height: 1; white-space: nowrap; color: var(--primary-700); background: var(--primary-50); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.dictate-btn { display: inline-flex; align-items: center; gap: .3rem; min-height: 2.25rem; padding: .15rem .75rem; border-radius: 9999px; font-size: .75rem; font-weight: 600; line-height: 1; white-space: nowrap; color: var(--primary-700); background: var(--primary-50); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
 .dictate-btn svg { flex: none; width: 1rem; height: 1rem; }
 .dictate-btn:hover { background: var(--primary-100); }
 .dictate-btn.is-on { color: #fff; background: #dc2626; }
@@ -1829,6 +1850,14 @@ button.pt-chip { transition: transform 160ms ease-out; }
 .fi-ta-actions > .fi-link.appt-main-step:hover { --text: #fff; color: #fff; background: var(--primary-600); text-decoration: none; }
 .dark .fi-ta-actions > .fi-link.appt-main-step { --text: var(--primary-200); color: var(--primary-200); background: color-mix(in oklab, var(--primary-400) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-400) 30%, transparent); }
 .dark .fi-ta-actions > .fi-link.appt-main-step:hover { --text: #fff; color: #fff; background: var(--primary-500); }
+/*
+ * Lo mismo fuera de las tablas (.tonal-step): el paso de una cita en la Agenda, "Cobrar" a quien se fue debiendo en el
+ * cierre del día, "Descargar" la última copia. Celeste suave con borde, sea cual sea el paso: relleno queda solo el
+ * botón principal de cada pantalla (auditoría de diciembre de 2026).
+ */
+.fi-btn.fi-color.tonal-step { --bg: var(--primary-50); --text: var(--primary-700); --hover-bg: var(--primary-600); --hover-text: #fff; --dark-bg: color-mix(in oklab, var(--primary-400) 22%, var(--gray-900)); --dark-text: var(--primary-200); --dark-hover-bg: var(--primary-500); --dark-hover-text: #fff; font-weight: 600; box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-300) 55%, transparent); }
+.fi-btn.fi-color.tonal-step:not(.fi-disabled):not([disabled]):hover > .fi-icon { color: #fff; }
+.dark .fi-btn.fi-color.tonal-step { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-400) 30%, transparent); }
 
 /* Lista de espera: en ámbar solo lo que pide hacer algo ya ("Vence mañana"). */
 .waitlist-alert { color: var(--warning-700); font-weight: 600; white-space: nowrap; }
@@ -2379,6 +2408,44 @@ a.ap-visit:hover { background: var(--gray-50); }
     .setup-link { margin-left: 2rem; }
 }
 
+/* ---------- Configuración y Página web: sus opciones en tarjetas (SectionHub) ---------- */
+
+/* Dos columnas, para leer de corrido el nombre y para qué sirve; el ancho se queda en el de un texto cómodo. */
+.hub { display: grid; gap: 1.25rem; max-width: 66rem; }
+.hub-group { display: grid; gap: .625rem; }
+.hub-group-title { margin: 0; font-size: .875rem; font-weight: 600; color: var(--gray-600); }
+.hub-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 0; padding: 0; list-style: none; }
+.hub-card { display: flex; align-items: center; gap: .875rem; height: 100%; min-height: 4.25rem; padding: .75rem 1rem; border-radius: 1rem; text-decoration: none; background: #fff; box-shadow: var(--app-card-shadow); transition: box-shadow .15s ease; }
+.hub-card:hover { box-shadow: 0 0 0 1px var(--primary-300), 0 1px 2px rgb(16 41 79 / .04), 0 12px 32px -20px rgb(16 41 79 / .4); }
+.hub-card:focus-visible { outline: 2px solid var(--primary-600); outline-offset: 2px; }
+.hub-card-icon { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: .75rem; background: var(--primary-50); color: var(--primary-600); }
+.hub-card-icon svg { width: 1.3rem; height: 1.3rem; }
+.hub-card-text { display: grid; flex: 1; gap: .125rem; min-width: 0; }
+.hub-card-text strong { font-size: .875rem; font-weight: 600; line-height: 1.4; color: var(--gray-950); }
+.hub-card-text span { font-size: .8125rem; line-height: 1.4; color: var(--gray-600); }
+.hub-card-pending { flex: none; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; background: var(--warning-50); color: var(--warning-800); box-shadow: inset 0 0 0 1px var(--warning-200); }
+.hub-card-arrow { flex: none; width: 1.1rem; height: 1.1rem; color: var(--gray-400); transition: transform .15s ease, color .15s ease; }
+.hub-card:hover .hub-card-arrow { color: var(--primary-600); transform: translateX(2px); }
+@media (prefers-reduced-motion: no-preference) {
+    .hub-card:active { transform: scale(.99); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .hub-card, .hub-card-arrow { transition: none; }
+    .hub-card:hover .hub-card-arrow { transform: none; }
+}
+@container page (max-width: 44rem) {
+    .hub-cards { grid-template-columns: minmax(0, 1fr); }
+}
+.dark .hub-group-title { color: var(--gray-400); }
+.dark .hub-card { background: var(--gray-900); box-shadow: 0 0 0 1px rgb(255 255 255 / .08); }
+.dark .hub-card:hover { box-shadow: 0 0 0 1px var(--primary-400); }
+.dark .hub-card:focus-visible { outline-color: var(--primary-400); }
+.dark .hub-card-icon { background: color-mix(in oklab, var(--primary-400) 16%, transparent); color: var(--primary-300); }
+.dark .hub-card-text strong { color: #fff; }
+.dark .hub-card-text span { color: var(--gray-400); }
+.dark .hub-card-pending { background: rgb(245 158 11 / .12); color: var(--warning-300); box-shadow: inset 0 0 0 1px rgb(245 158 11 / .3); }
+.dark .hub-card:hover .hub-card-arrow { color: var(--primary-300); }
+
 /* ---------- Hoy según la hora: antes de abrir y al cerrar ---------- */
 .day-moment .cc-title:first-child { margin-top: 0; }
 .day-moment .cc-note { margin: 0 0 .35rem; font-size: .8125rem; color: var(--warning-700); }
@@ -2417,6 +2484,9 @@ a.ap-visit:hover { background: var(--gray-50); }
     html:root { --sidebar-width: 17rem; }
     .fi-main { padding-inline: 1.25rem; }
     .fi-ta-cell.wa-preview .fi-ta-text { max-width: 13rem; }
+    /* El nombre del aviso tampoco: uno muy largo ("Primera reserva web: su enlace de Mi cuenta") termina en "…". */
+    .fi-ta-cell.wa-kind .fi-ta-text { max-width: 13.25rem; }
+    .fi-ta-cell.wa-kind .fi-badge { display: inline-block; max-width: 100%; text-overflow: ellipsis; vertical-align: top; }
 }
 
 /* Quién está conectado: nombre y rol junto a la foto (en pantallas anchas) y al abrir el menú del usuario. */
@@ -2681,16 +2751,25 @@ a.ap-visit:hover { background: var(--gray-50); }
 .fi-main-sidebar .fi-sidebar-item-grouped-border-part-not-first,
 .fi-main-sidebar .fi-sidebar-item-grouped-border-part-not-last { background: rgb(255 255 255 / .18); }
 .fi-main-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn .fi-sidebar-item-grouped-border-part { background: var(--menu-accent); }
-/* Dentro de "Configuración", el nombre del grupo (Consultorio, Catálogo, Equipo, Textos) va sobre su primera entrada. */
-.fi-main-sidebar .fi-sidebar-item[data-menu-group]::before { content: attr(data-menu-group); display: block; padding: .7rem .75rem .2rem 3.1rem; font-size: .8125rem; font-weight: 600; color: rgb(255 255 255 / .55); }
-.fi-main-sidebar .fi-sidebar-item[data-menu-group]:first-child::before { padding-top: .3rem; }
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Consultorio"] ~ .fi-sidebar-item[data-menu-group="Consultorio"]::before,
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Catálogo"] ~ .fi-sidebar-item[data-menu-group="Catálogo"]::before,
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Equipo"] ~ .fi-sidebar-item[data-menu-group="Equipo"]::before,
-.fi-main-sidebar .fi-sidebar-item[data-menu-group="Textos"] ~ .fi-sidebar-item[data-menu-group="Textos"]::before { content: none; }
 /* En el celular el menú se abre encima de la página: su cabecera también va en azul, con la marca en blanco. */
 .fi-body-has-topbar .fi-main-sidebar .fi-sidebar-header { background: transparent; box-shadow: inset 0 -1px 0 rgb(255 255 255 / .1); }
-.fi-main-sidebar .fi-sidebar-header .fi-logo { color: #fff; }
+/* El nombre también: trae su propio color oscuro y, en modo claro, en el menú del celular quedaba azul sobre azul. */
+.fi-main-sidebar .fi-sidebar-header :is(.fi-logo, .brand-name) { color: #fff; }
+/*
+ * En una ventana baja las entradas del menú van más juntas, para que entre completo sin moverlo aunque haya una sección
+ * abierta: una laptop de 768 de alto deja unos 650 al navegador, y una de 720, unos 600. Solo con mouse: el dedo
+ * necesita su tamaño.
+ */
+@media (min-width: 64rem) and (max-height: 46rem) and (pointer: fine) {
+    .fi-main-sidebar .fi-sidebar-nav { padding-block: .75rem; }
+    .fi-main-sidebar .fi-sidebar-group-items,
+    .fi-main-sidebar .fi-sidebar-sub-group-items { row-gap: .125rem; }
+    .fi-main-sidebar .fi-sidebar-item-btn { padding-block: .4rem; }
+}
+@media (min-width: 64rem) and (max-height: 40.5rem) and (pointer: fine) {
+    .fi-main-sidebar .fi-sidebar-nav { padding-block: .5rem; }
+    .fi-main-sidebar .fi-sidebar-item-btn { padding-block: .25rem; }
+}
 
 /* La barra de arriba: blanca, con una línea fina en vez de sombra. */
 .fi-topbar { box-shadow: 0 1px 0 rgb(15 23 42 / .07); }
@@ -2958,6 +3037,8 @@ a.ap-visit:hover { background: var(--gray-50); }
 :root:not(.dark) .fi-topbar .fi-global-search-field input::placeholder { color: rgb(255 255 255 / .62); }
 :root:not(.dark) .fi-topbar .fi-global-search-field :is(.fi-input-wrp-prefix, .fi-input-wrp-suffix) { color: rgb(255 255 255 / .62); }
 :root:not(.dark) .fi-topbar .fi-global-search-field :is(.fi-input-wrp-prefix, .fi-input-wrp-suffix) .fi-icon { color: rgb(255 255 255 / .62); }
+/* La pista «CTRL+K» trae su propio gris, pensado para un campo blanco: sobre el azul casi no se leía (1.6 a 1; el mínimo es 4.5). */
+:root:not(.dark) .fi-topbar .fi-global-search-field .fi-input-wrp-suffix .fi-input-wrp-label { color: rgb(255 255 255 / .72); }
 @media (min-width: 64rem) {
     :root:not(.dark) .fi-body.fi-body-has-navigation.fi-body-has-topbar { background: var(--menu-from); }
     :root:not(.dark) .fi-body-has-navigation.fi-body-has-topbar .fi-main-ctn { background: var(--app-bg); border-start-start-radius: 1.25rem; min-height: calc(100dvh - 4rem); }
@@ -3258,6 +3339,8 @@ a.ap-visit:hover { background: var(--gray-50); }
     .patients-sheet :is(.fi-ta-header-cell, .fi-ta-cell) + :is(.fi-ta-header-cell, .fi-ta-cell) { border-inline-start: 1px solid var(--sheet-line); }
     .patients-sheet .fi-ta-cell { border-bottom: 1px solid var(--sheet-line); }
     .patients-sheet .fi-ta-row .fi-ta-text { padding: .4375rem .625rem; }
+    /* La fila de una línea mide lo mismo que en las demás listas (57 px con su borde). */
+    .patients-sheet .fi-ta-row > .fi-ta-cell { height: 3.5625rem; }
     .patients-sheet .fi-ta-header-cell { padding-inline: .625rem; }
     .patients-sheet .fi-ta-row .fi-ta-text-item { white-space: nowrap; }
     .patients-sheet .fi-ta-row.fi-clickable:hover { background-color: var(--sheet-hover); }
@@ -3310,6 +3393,8 @@ a.ap-visit:hover { background: var(--gray-50); }
     .fi-ta-table { border-collapse: separate; border-spacing: 0; }
     .fi-ta-table > thead > tr { background: var(--sheet-head); box-shadow: none; }
     .fi-ta-table > thead > tr > th { padding-block: .625rem; border-bottom: 1px solid var(--sheet-line); font-size: .75rem; font-weight: 600; letter-spacing: .005em; color: var(--gray-600); white-space: nowrap; }
+    /* El título que una columna deja partir (wrapHeader) baja de línea antes que ensanchar la tabla. */
+    .fi-ta-table > thead > tr > th.fi-wrapped { white-space: normal; }
     .dark .fi-ta-table > thead > tr > th { color: var(--gray-300); }
     .fi-ta-table > :is(thead, tbody) > tr > :is(th, td) + :is(th, td) { border-inline-start: 1px solid var(--sheet-line); }
     .fi-ta-table > tbody > tr > td { border-bottom: 1px solid var(--sheet-line); }
@@ -3324,6 +3409,46 @@ a.ap-visit:hover { background: var(--gray-50); }
     .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover > td:first-child { box-shadow: inset 2px 0 0 var(--sheet-hover-edge); }
     /* En Pacientes el nombre queda fijo al correr la tabla: conserva su línea derecha también bajo el puntero. */
     .patients-sheet .fi-ta-table > tbody > .fi-ta-row:not(.fi-ta-group-header-row):hover > td:first-child { box-shadow: inset 2px 0 0 var(--sheet-hover-edge), inset -1px 0 0 var(--sheet-line); }
+}
+/*
+ * Dos alturas de fila en todo el panel (auditoría de diciembre de 2026): una línea (57 px) o dos (81 px). Antes cada lista
+ * tenía la suya, de 53 a 161 px, según cuánto se partía un nombre o lo que va debajo. En una celda, el dato va en una
+ * línea y lo de abajo en otra; un dato sin nada debajo puede ocupar las dos. Lo que no entra termina en "…" y se lee
+ * entero al pasar el mouse (public/js/list-cells.js) o al abrir la ficha. Una columna puede pedir otra cosa con
+ * lineClamp(). En el celular cada fila sigue siendo una tarjeta y muestra todo.
+ */
+@media (min-width: 40rem) {
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-item { --line-clamp: 2; }
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-has-descriptions > .fi-ta-text-item { --line-clamp: 1; }
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+    /* Una lista con un renglón por dato (las formas de pago de un paquete, los horarios que propone un paciente): cada
+       renglón en su línea. Con dos renglones la fila mide 81 px; con tres o más crece, que ahí cada uno es una opción. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-has-line-breaks .fi-ta-text-item { --line-clamp: 1; }
+    /* Un dato suelto lleva su espacio de arriba y de abajo en el mismo recuadro que se recorta, y la tercera línea
+       asomaba en ese espacio: pasa a ser un borde transparente, que no deja ver texto. La fila mide lo mismo. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text.fi-ta-text-item.fi-wrapped:not(.fi-inline) { padding-block: 0; border-block: 1rem solid transparent; }
+    /* El nombre no se corta (.wraps-name): su columna recibe primero el ancho que haya, hasta 14rem, y si aun así no
+       entra baja a una segunda línea: ahí la fila puede pasar de 81 px. */
+    .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell.wraps-name { width: 14rem; }
+    .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell.wraps-name .fi-ta-text-item { --line-clamp: 2; }
+    /* Otra columna que no debe quedarse sin sitio ("Hace 9 días sin respuesta") pide el suyo con .keeps-width. */
+    .fi-ta-table > tbody > .fi-ta-row > .fi-ta-cell.keeps-width { width: var(--col-width, 12rem); }
+    /* Un interruptor medía 3 px más que una línea de texto, por el hueco de su renglón. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-toggle { display: flex; align-items: center; }
+    /* Una etiqueta con algo debajo medía 2 px más que dos líneas de texto. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-has-badges.fi-ta-text-has-descriptions { row-gap: .375rem; }
+    /* Un aviso de algo por corregir ("Nadie lo atiende: no se puede agendar") se lee entero: esa fila sí crece. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-description:has(.help-warning) { display: block; }
+    /* Bajo el monto de un presupuesto, solo lo que falta o lo que debe; lo pagado se ve en el celular y en su ficha. */
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text-description > .plan-pay:not(:last-child) { display: none; }
+}
+/* En una laptop (menos de 1440 de ancho), las celdas de todas las listas un poco más juntas, como ya iban las de
+   Pacientes: son 8 px más por columna para los nombres. */
+@media (min-width: 40rem) and (max-width: 89.99rem) {
+    .fi-ta-table > tbody > .fi-ta-row .fi-ta-text:not(.fi-inline) { padding-inline: .5rem; }
+    .fi-ta-table > thead > tr > .fi-ta-header-cell { padding-inline: .5rem; }
+    .fi-ta-table > thead > tr > .fi-ta-header-cell:first-of-type { padding-inline-start: 1.25rem; }
+    .fi-ta-table > thead > tr > .fi-ta-header-cell:last-of-type { padding-inline-end: 1.25rem; }
 }
 /*
  * Las tablas de Reportes, Ingresos y el cierre del día, con la misma hoja: encabezado con fondo y esquinas redondas,
@@ -3380,3 +3505,53 @@ a.ap-visit:hover { background: var(--gray-50); }
 /* Al escribir en un campo, un halo del azul de la marca alrededor del borde: se ve dónde está el cursor. */
 .fi-main .fi-input-wrp:focus-within { outline: 3px solid color-mix(in oklab, var(--primary-500) 18%, transparent); outline-offset: 0; }
 .dark .fi-main .fi-input-wrp:focus-within { outline-color: color-mix(in oklab, var(--primary-400) 28%, transparent); }
+
+/* Con el dedo, lo que faltaba llevar a 44 px (auditoría de diciembre de 2026): los campos medían 36, las entradas del
+   menú 40, los interruptores 24 y varios enlaces sueltos de 16 a 34. Con mouse todo queda del tamaño de siempre. */
+@media (pointer: coarse) {
+    /* Los campos: escribir, elegir de una lista (la del sistema y la que busca), la fecha y el buscador del odontograma. */
+    input.fi-input:not([type=range]),
+    select.fi-select-input,
+    .fi-select-input .fi-select-input-btn,
+    .fi-select-input div[x-ref="select"],
+    .fi-select-input .fi-select-input-ctn-multiple .fi-select-input-value-ctn,
+    .fi-fo-date-time-picker-display-text-input,
+    .odv-omni input { min-height: 2.75rem; }
+    /* El botón de dentro de un campo (ver la contraseña, copiar): 44 × 44. El campo ya mide eso, así que no crece. */
+    .fi-input-wrp .fi-input-wrp-actions .fi-icon-btn { min-width: 2.75rem; min-height: 2.75rem; }
+    /* El menú: cada entrada y el aviso de las copias al pie. */
+    .fi-sidebar-item-btn, .fi-sidebar-group-btn, .backup-status { min-width: 2.75rem; min-height: 2.75rem; }
+    /* El nombre de la clínica en la barra de arriba, que lleva a Hoy: medía 36. */
+    .fi-topbar-start > a { display: flex; align-items: center; min-height: 2.75rem; }
+    /* El interruptor se ve igual, pero responde también un poco por encima y por debajo: 44 px en total. */
+    .fi-toggle::after { content: ""; position: absolute; inset: -.75rem -.125rem; }
+    /* En una lista, la celda que hace otra cosa que abrir la ficha ("Debe S/ 50.00" abre el cobro, un celular llama) y
+       el título de la tarjeta del celular, que a veces es lo único que se toca en ella. */
+    .fi-ta-row:has(a.fi-ta-col) button.fi-ta-col,
+    .fi-ta-col.fi-ta-col-has-column-url,
+    .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell:is(:first-child, .fi-ta-selection-cell + .fi-ta-cell) :is(a, button).fi-ta-col { min-height: 2.75rem; align-items: center; }
+    /* Los botones de solo ícono traen un margen negativo de 8 px (ocupan menos lugar del que miden). Con 44 px, dos
+       vecinos se pisaban hasta 8 px en las acciones de una fila y arriba de la tabla: ahí van sin ese margen a los lados. */
+    .fi-ta-actions .fi-icon-btn, .fi-ta-header-toolbar .fi-icon-btn:not(.fi-input-wrp .fi-icon-btn) { margin-inline: 0; }
+    /* Lo que se copia con un toque (la dirección de la página web). */
+    .fi-copyable { display: inline-flex; align-items: center; min-height: 2.75rem; }
+    /* El título de cada columna, para ordenar: toda la celda del encabezado, que en la tableta medía de 36 a 40 de alto. */
+    .fi-ta-header-cell:has(> .fi-ta-header-cell-sort-btn) { position: relative; height: 2.75rem; }
+    .fi-ta-header-cell-sort-btn::after { content: ""; position: absolute; inset: 0; }
+    /* El camino de arriba ("Pacientes > Nuevo"): la letra queda igual y responde 12 px por encima y por debajo. */
+    .fi-breadcrumbs-item-label { position: relative; }
+    .fi-breadcrumbs-item-label::after { content: ""; position: absolute; inset: -.75rem 0; }
+    /* Las opciones que se eligen con un toque: el color de un doctor y las tarjetas de opción de los formularios. */
+    .color-swatch, .choice-chip { min-height: 2.75rem; }
+    /* Los nombres que llevan a la ficha (Hoy, la lista de la agenda, los reportes): responden también 14 px por encima y
+       por debajo de la letra. El margen negativo devuelve ese espacio, así que nada se mueve de su sitio. */
+    a.dash-name, .agenda-item-name, .dash-room-overrun, .report-link { padding-block: .875rem; margin-block: -.875rem; }
+    /* En Hoy, el aviso de arriba que se despliega y la línea de lo cobrado en el mes: medían 42. */
+    .dash-health summary, .dash-month { min-height: 2.75rem; }
+    /* Huecos de la semana: en la columna angosta de una tableta en vertical cada día medía 30 px de ancho, y en un celular
+       chico, 39. Cuando los días no entran a 44, van en dos filas. */
+    .dash-week { container: week / inline-size; }
+    @container week (max-width: 20.3rem) { .dash-week-strip[data-days="7"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    @container week (max-width: 17.4rem) { .dash-week-strip[data-days="6"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @container week (max-width: 14.4rem) { .dash-week-strip[data-days="5"] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+}

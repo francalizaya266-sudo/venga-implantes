@@ -2,7 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Concerns\HasSettingsMenuGroup;
+use App\Filament\Concerns\HasSectionTrail;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\ClinicSetupChecklist;
@@ -12,34 +12,31 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
+use UnitEnum;
 
 /**
  * La puesta a punto del consultorio, como la de la página web: lo que hay que dejar listo antes de atender con el
- * sistema, cada cosa con el enlace a donde se hace y "x de y listos". Va primera en Configuración, con el número de lo
- * que falta en el menú; Configuración igual sigue abriendo Ajustes.
+ * sistema, cada cosa con el enlace a donde se hace y "x de y listos". Es la primera tarjeta de Configuración, con lo
+ * que falta ("Faltan 4").
  */
 class ClinicSetup extends Page
 {
-    use HasSettingsMenuGroup;
+    use HasSectionTrail;
 
     protected string $view = 'filament.pages.clinic-setup';
 
+    /** Hay dos puestas a punto (esta y la de la web): el nombre dice cuál es, también en su tarjeta y en el buscador. */
     protected static ?string $title = 'Puesta a punto del consultorio';
-
-    protected static ?string $navigationLabel = 'Puesta a punto';
 
     protected static ?string $slug = 'puesta-a-punto';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Consultorio';
 
     protected static ?int $navigationSort = -1;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCheckCircle;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Consultorio';
-    }
 
     public static function canAccess(): bool
     {
@@ -49,7 +46,7 @@ class ClinicSetup extends Page
         return (bool) $user?->isAdmin();
     }
 
-    /** Cuántas cosas faltan para empezar a atender: se ve en el menú sin tener que entrar. */
+    /** Cuántas cosas faltan para empezar a atender: se ve en su tarjeta de Configuración sin tener que entrar. */
     public static function getNavigationBadge(): ?string
     {
         $missing = count(app(ClinicSetupChecklist::class)->missing());

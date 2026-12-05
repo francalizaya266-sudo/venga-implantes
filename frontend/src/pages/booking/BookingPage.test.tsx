@@ -23,6 +23,8 @@ const BOOK = 'POST /api/v1/booking/appointments';
 const DETAILS = '/reservar?tratamiento=limpieza-dental&fecha=2026-11-04&hora=09:00';
 /** La cita reservada, en su propia dirección firmada. */
 const BOOKED = '/api/v1/booking/appointments/9?signature=abc';
+/** "Confirmar asistencia" desde el celular de la familia: la misma dirección que en Mi cuenta. */
+const CONFIRM = '/api/v1/account/appointments/9/confirm';
 
 /** La reserva hecha: lo que responde la API al reservar y lo que muestra después su propia dirección. */
 function booked(appointment: BookedAppointment = bookedAppointment()) {
@@ -115,6 +117,68 @@ describe('BookingPage', () => {
     // Se confirma en Mi cuenta o con el enlace del WhatsApp, y el número va a la vista por si se escribió mal.
     expect(screen.getByText(/con el enlace que te enviaremos por WhatsApp al 987 654 321\./)).toBeInTheDocument();
     expect(calls.map((call) => call.url)).toContain(BOOKED);
+  });
+
+  it('from the phone of the family the attendance is confirmed on the booked screen itself', async () => {
+    let confirmed = false;
+    const calls = mockApi({
+      [BOOKED]: () => ({
+        body: page(bookedAppointment({ remembered: true, confirmed, confirm_url: confirmed ? null : CONFIRM })),
+      }),
+      [`POST ${CONFIRM}`]: () => {
+        confirmed = true;
+
+        return { body: { message: '¡Listo! La cita de Rosa quedó confirmada.' } };
+      },
+    });
+    const { user } = renderApp('/reservar/cita/9?signature=abc');
+
+    await step('¡Tu cita quedó reservada!');
+    expect(screen.getByText(/Confírmala ahora con un toque/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmar asistencia' }));
+
+    // Queda dicho en el mismo paso y con el foco ahí: el botón ya no está, y la página no salta arriba con un aviso.
+    const done = await screen.findByText('Asistencia confirmada.');
+    await waitFor(() => expect(done).toHaveFocus());
+    expect(screen.queryByRole('button', { name: 'Confirmar asistencia' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/queda por confirmar/)).not.toBeInTheDocument();
+    expect(screen.queryByText('¡Listo! La cita de Rosa quedó confirmada.')).not.toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.url)).toEqual([CONFIRM]);
+  });
+
+  it('says next to the button why the attendance could not be confirmed there', async () => {
+    let refused = false;
+    mockApi({
+      [BOOKED]: () => ({
+        body: page(bookedAppointment(refused ? {} : { remembered: true, confirm_url: CONFIRM })),
+      }),
+      [`POST ${CONFIRM}`]: () => {
+        refused = true;
+
+        return { status: 403, body: { message: 'No tienes permiso para ver o cambiar esto.' } };
+      },
+    });
+    const { user } = renderApp('/reservar/cita/9?signature=abc');
+
+    await step('¡Tu cita quedó reservada!');
+    await user.click(screen.getByRole('button', { name: 'Confirmar asistencia' }));
+
+    // El celular dejó de ser el de la familia (salió de Mi cuenta en otra pestaña): se dice ahí y queda el WhatsApp.
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tienes permiso para ver o cambiar esto.');
+    expect(screen.getByText(/Te escribiremos por WhatsApp al 987 654 321 con un enlace/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar asistencia' })).not.toBeInTheDocument();
+  });
+
+  it('says the attendance is already confirmed when the booked screen is opened again later', async () => {
+    mockApi({ [BOOKED]: page(bookedAppointment({ confirmed: true })) });
+    renderApp('/reservar/cita/9?signature=abc');
+
+    await step('¡Tu cita quedó reservada!');
+    expect(screen.getByText('Asistencia confirmada.')).toBeInTheDocument();
+    // Ya no hay nada que confirmar ni enlace por el que adelantarse.
+    expect(screen.queryByText(/queda por confirmar/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar asistencia' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/¿Quieres adelantarte\?/)).not.toBeInTheDocument();
   });
 
   it('says it when the address of a booked appointment is not valid or the appointment was cancelled', async () => {

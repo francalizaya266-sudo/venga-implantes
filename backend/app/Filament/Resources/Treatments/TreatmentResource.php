@@ -4,9 +4,10 @@ namespace App\Filament\Resources\Treatments;
 
 use App\Enums\TreatmentKind;
 use App\Enums\WebPresence;
-use App\Filament\Concerns\HasSettingsMenuGroup;
 use App\Filament\Concerns\HasSpanishLabels;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\WebPhotoUpload;
+use App\Filament\Pages\SettingsHub;
 use App\Filament\Resources\Treatments\Pages\ManageTreatments;
 use App\Models\Doctor;
 use App\Models\Setting;
@@ -47,10 +48,11 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Arr;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use UnitEnum;
 
 class TreatmentResource extends Resource
 {
-    use HasSettingsMenuGroup, HasSpanishLabels;
+    use HasSpanishLabels;
 
     protected static ?string $slug = 'tratamientos';
 
@@ -60,16 +62,13 @@ class TreatmentResource extends Resource
 
     protected static ?string $pluralModelLabel = 'tratamientos';
 
-    protected static ?string $navigationParentItem = 'Configuración';
+    protected static ?string $cluster = SettingsHub::class;
+
+    protected static string|UnitEnum|null $navigationGroup = 'Catálogo';
 
     protected static ?int $navigationSort = 3;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSparkles;
-
-    public static function settingsMenuGroup(): string
-    {
-        return 'Catálogo';
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -103,6 +102,7 @@ class TreatmentResource extends Resource
                             ->minValue(5)
                             ->maxValue(480)
                             ->step(5)
+                            ->multipleOf(5)
                             ->default(30)
                             ->required()
                             ->helperText(fn (?Treatment $record) => self::durationHelp($record)),
@@ -138,10 +138,8 @@ class TreatmentResource extends Resource
                     ->columns(2)
                     ->schema([
                         // El mismo nombre que en Paquetes: "Precio normal" es lo que suman sus tratamientos.
-                        TextInput::make('price_from')
+                        MoneyInput::make('price_from')
                             ->label('Precio normal')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->disabled(fn () => ! self::decidesTheOffer())
                             ->helperText('El que proponen los presupuestos y suman los paquetes. En la web sale como "desde S/ …".'),
@@ -412,9 +410,11 @@ class TreatmentResource extends Resource
                     ->wrapHeader()
                     ->suffix(' min')
                     ->description(fn (Treatment $record) => collect([
+                        // En pocas palabras, para que entre en una línea: el tiempo general del consultorio no lleva nada
+                        // al lado y el que es solo de este tratamiento dice "(propio)".
                         $record->bufferMinutes() > 0
-                            ? '+'.$record->bufferMinutes().' min para preparar el sillón'.($record->buffer_minutes === null ? ' (tiempo general)' : ' (tiempo propio)')
-                            : 'Sin tiempo para preparar el sillón',
+                            ? '+'.$record->bufferMinutes().' min para el sillón'.($record->buffer_minutes === null ? '' : ' (propio)')
+                            : 'Sin tiempo para el sillón',
                         ...array_map(fn (array $duration) => "{$duration['doctor']}: {$duration['minutes']} min", $record->ownDurations()),
                     ])->implode(' · '))
                     ->wrap(),
@@ -437,14 +437,16 @@ class TreatmentResource extends Resource
                     })
                     ->icon(fn (Treatment $record) => self::missesWebDoctor($record) ? Heroicon::OutlinedExclamationTriangle : null)
                     ->description(fn (Treatment $record) => self::missesWebDoctor($record)
-                        ? 'No aparece en la reserva: ningún doctor que reciba reservas en línea lo atiende.'
+                        ? new HtmlString('<span class="help-warning">No aparece en la reserva: ningún doctor que reciba reservas en línea lo atiende.</span>')
                         : null)
                     ->wrap(),
                 // Lo que usa cada atención: lo descuenta del inventario al terminarla.
+                // "Por atención" va en el título: debajo de la cantidad solo queda lo que cuestan, que entra en una línea.
                 TextColumn::make('supplies_count')
-                    ->label('Materiales')
+                    ->label('Materiales por atención')
+                    ->wrapHeader()
                     ->state(fn (Treatment $record) => $record->supplies->count() ?: null)
-                    ->description(fn (Treatment $record) => $record->supplies->isNotEmpty() && auth()->user()->can('viewCosts', Supply::class) ? Money::format(app(InventoryService::class)->recipeCost($record)).' por atención' : null)
+                    ->description(fn (Treatment $record) => $record->supplies->isNotEmpty() && auth()->user()->can('viewCosts', Supply::class) ? Money::format(app(InventoryService::class)->recipeCost($record)) : null)
                     ->placeholder('Sin receta')
                     ->wrap()
                     ->visible(fn () => Supply::query()->exists()),

@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Enums\PaymentMethod;
+use App\Filament\Forms\MoneyInput;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\User;
@@ -39,10 +40,8 @@ final class RefundAction
                 'paid_at' => now()->toDateTimeString(),
             ])
             ->schema([
-                TextInput::make('amount')
+                MoneyInput::make('amount')
                     ->label('Devuelve')
-                    ->prefix('S/')
-                    ->numeric()
                     ->minValue(0.01)
                     ->maxValue(fn () => -$patient()->balance())
                     ->required(),

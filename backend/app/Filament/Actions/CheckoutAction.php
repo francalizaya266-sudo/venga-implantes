@@ -3,6 +3,7 @@
 namespace App\Filament\Actions;
 
 use App\Enums\AppointmentStatus;
+use App\Filament\Forms\MoneyInput;
 use App\Filament\Forms\PaymentFields;
 use App\Models\Appointment;
 use App\Models\Charge;
@@ -107,18 +108,14 @@ final class CheckoutAction
                             ->label('Concepto')
                             ->required()
                             ->maxLength(255),
-                        TextInput::make('amount')
+                        MoneyInput::make('amount')
                             ->label('Precio')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->required()
                             ->live(onBlur: true)
                             ->afterStateUpdated(fn (Get $get, Set $set) => self::refreshAmount($get, $set, '../../')),
-                        TextInput::make('discount')
+                        MoneyInput::make('discount')
                             ->label('Descuento')
-                            ->prefix('S/')
-                            ->numeric()
                             ->minValue(0)
                             ->default(0)
                             ->rule(fn (Get $get) => function (string $attribute, mixed $value, Closure $fail) use ($get) {

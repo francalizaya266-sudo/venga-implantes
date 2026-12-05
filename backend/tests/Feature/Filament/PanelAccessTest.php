@@ -260,7 +260,7 @@ class PanelAccessTest extends TestCase
         $this->get('/esto-no-existe')
             ->assertNotFound()
             ->assertSee('<title>No encontramos esta página · ', false)
-            ->assertSee('<div id="app" data-error="404"></div>', false);
+            ->assertSee('<div id="app" data-error="404"><div class="plain-page">', false);
 
         // En el panel, sin el menú de la web y de vuelta al panel.
         $this->actingAs(User::factory()->reception()->create())

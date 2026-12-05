@@ -34,10 +34,8 @@ final class PaymentFields
     public static function make(bool $amountRequired = true, bool $focusAmount = false): array
     {
         return [
-            TextInput::make('amount')
+            MoneyInput::make('amount')
                 ->label('Monto')
-                ->prefix('S/')
-                ->numeric()
                 ->minValue($amountRequired ? 0.01 : 0)
                 ->maxValue(999999)
                 ->required($amountRequired)
@@ -58,11 +56,9 @@ final class PaymentFields
                 })
                 ->required(fn (Get $get) => (float) $get('amount') > 0),
             // Solo para la cuenta del vuelto: no se guarda.
-            TextInput::make('received')
+            MoneyInput::make('received')
                 ->label('¿Con cuánto paga?')
                 ->placeholder('Opcional: para calcular el vuelto')
-                ->prefix('S/')
-                ->numeric()
                 ->minValue(0)
                 ->maxValue(999999)
                 ->dehydrated(false)

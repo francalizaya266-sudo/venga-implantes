@@ -705,6 +705,86 @@ class BookingControllerTest extends TestCase
         $this->getJson(route('api.v1.booking.show', ['appointment' => $appointment, 'signature' => $signature]))->assertNotFound();
     }
 
+    /** La dirección con que la API muestra otra vez "¡Tu cita quedó reservada!". */
+    private function bookedScreen(TestResponse $booked, Appointment $appointment): string
+    {
+        return route('api.v1.booking.show', ['appointment' => $appointment, 'signature' => (string) str($booked->json('data.page_url'))->after('signature=')]);
+    }
+
+    public function test_the_familys_phone_confirms_the_attendance_on_the_booked_screen(): void
+    {
+        $this->freezeMonday();
+        $evaluation = Treatment::factory()->evaluation()->create();
+        $this->doctorOffering($evaluation);
+        [, $mother] = $this->rememberedFamily();
+
+        $booked = $this->book(['treatment_id' => $evaluation->id, 'date' => '2026-11-02', 'time' => '10:00', 'patient_id' => $mother->id, 'relationship' => PatientRelationship::Self->value])
+            ->assertCreated()
+            ->assertJsonPath('data.confirmed', false);
+        $appointment = Appointment::sole();
+
+        // Es la misma dirección con que se confirma en Mi cuenta.
+        $this->assertSame(route('api.v1.account.appointments.confirm', $appointment, absolute: false), $booked->json('data.confirm_url'));
+        $this->postJson($booked->json('data.confirm_url'))
+            ->assertOk()
+            ->assertJsonPath('message', '¡Listo! La cita de Rosa quedó confirmada.');
+        $this->assertSame(AppointmentStatus::Confirmed, $appointment->fresh()->status);
+
+        // Al recargar, la pantalla ya lo dice y no ofrece confirmarla otra vez.
+        $this->getJson($this->bookedScreen($booked, $appointment))
+            ->assertOk()
+            ->assertJsonPath('data.confirmed', true)
+            ->assertJsonPath('data.confirm_url', null);
+    }
+
+    public function test_a_first_booking_is_confirmed_on_the_booked_screen_only_after_the_phone_touches_a_link_of_its_number(): void
+    {
+        $this->freezeMonday();
+        $evaluation = Treatment::factory()->evaluation()->create();
+        $this->doctorOffering($evaluation);
+
+        // Un número nuevo: el celular queda recordado, pero nadie comprobó todavía que ese número es suyo.
+        $booked = $this->book($this->booking($evaluation))
+            ->assertCreated()
+            ->assertJsonPath('data.remembered', true)
+            ->assertJsonPath('data.confirmed', false)
+            ->assertJsonPath('data.confirm_url', null);
+        $appointment = Appointment::sole();
+
+        $this->withCookie(DeviceService::COOKIE, $booked->getCookie(DeviceService::COOKIE)->getValue());
+        $this->getJson($this->bookedScreen($booked, $appointment))->assertOk()->assertJsonPath('data.confirm_url', null);
+
+        // Tocó el enlace que llegó a su WhatsApp: desde entonces la confirma en la misma pantalla.
+        app(DeviceService::class)->verify(RememberedDevice::sole());
+        $this->getJson($this->bookedScreen($booked, $appointment))
+            ->assertOk()
+            ->assertJsonPath('data.confirm_url', route('api.v1.account.appointments.confirm', $appointment, absolute: false));
+    }
+
+    public function test_the_booked_screen_does_not_offer_to_confirm_from_another_familys_phone_or_once_the_time_has_passed(): void
+    {
+        $this->freezeMonday();
+        $evaluation = Treatment::factory()->evaluation()->create();
+        $this->doctorOffering($evaluation);
+        [, $mother] = $this->rememberedFamily();
+
+        $booked = $this->book(['treatment_id' => $evaluation->id, 'date' => '2026-11-02', 'time' => '10:00', 'patient_id' => $mother->id, 'relationship' => PatientRelationship::Self->value])->assertCreated();
+        $appointment = Appointment::sole();
+        $this->assertNotNull($booked->json('data.confirm_url'));
+
+        // La hora ya pasó y nadie la confirmó: la pantalla sigue ahí, sin el botón.
+        $this->travelTo('2026-11-02 10:30');
+        $this->getJson($this->bookedScreen($booked, $appointment))->assertOk()->assertJsonPath('data.confirmed', false)->assertJsonPath('data.confirm_url', null);
+
+        // A quien le reenviaron la dirección la ve, pero su celular (el de otra familia) no confirma la cita.
+        $this->travelTo('2026-11-02 08:00');
+        RememberedDevice::create(['account_id' => Account::factory()->verified()->create()->id, 'token_hash' => hash('sha256', 'celular-de-otra-familia'), 'expires_at' => now()->addMonth(), 'verified_at' => now()]);
+        $this->withCookie(DeviceService::COOKIE, 'celular-de-otra-familia');
+        $this->getJson($this->bookedScreen($booked, $appointment))->assertOk()->assertJsonPath('data.confirm_url', null);
+        $this->postJson(route('api.v1.account.appointments.confirm', $appointment))->assertForbidden();
+        $this->assertSame(AppointmentStatus::Pending, $appointment->fresh()->status);
+    }
+
     public function test_how_they_found_us_is_asked_once_after_booking(): void
     {
         $this->freezeMonday();

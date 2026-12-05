@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\AppointmentOrigin;
+use App\Filament\Concerns\HasSectionTrail;
 use App\Filament\Forms\WebPhotoUpload;
 use App\Filament\Pages\Concerns\EditsSettings;
 use App\Filament\Support\CopyLink;
@@ -32,22 +33,20 @@ use Filament\Support\Icons\Heroicon;
  */
 class WebSetup extends Page
 {
-    use EditsSettings;
+    use EditsSettings, HasSectionTrail;
 
-    /** Hay dos puestas a punto (la del consultorio y esta): el título dice cuál es; en el menú, su grupo ya lo dice. */
+    /** Hay dos puestas a punto (la del consultorio y esta): el nombre dice cuál es, también en su tarjeta y en el buscador. */
     protected static ?string $title = 'Puesta a punto de la web';
-
-    protected static ?string $navigationLabel = 'Puesta a punto';
 
     protected static ?string $slug = 'pagina-web';
 
-    protected static ?string $navigationParentItem = 'Página web';
+    protected static ?string $cluster = WebHub::class;
 
     protected static ?int $navigationSort = 0;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedAdjustmentsHorizontal;
 
-    /** Cuántas cosas faltan para que la web dé confianza: se ve en el menú sin tener que entrar. */
+    /** Cuántas cosas faltan para que la web dé confianza: se ve en su tarjeta de Página web sin tener que entrar. */
     public static function getNavigationBadge(): ?string
     {
         $missing = count(app(SetupChecklist::class)->missing());
@@ -233,6 +232,8 @@ class WebSetup extends Page
                             Action::make('copyGoogleBookingLink')
                                 ->label('Copiar el enlace')
                                 ->icon(Heroicon::OutlinedClipboardDocument)
+                                // Celeste suave: el botón relleno de esta pantalla es "Guardar".
+                                ->extraAttributes(['class' => 'tonal-step'], merge: true)
                                 ->alpineClickHandler(fn () => CopyLink::js(self::googleBookingLink())),
                             Action::make('openGoogleBusiness')
                                 ->label('Abrir mi perfil de Google')

@@ -1,7 +1,9 @@
 /*
- * Los avisos de los campos, en español. Si se deja vacío un campo obligatorio o se escribe algo que no va, el navegador
- * lo dice en su propio idioma: en una computadora en inglés salía "Please fill out this field". Aquí el panel pone su
- * mensaje en cada caso. Vale para todas las pantallas y ventanas, también las de entrar. Se carga en el <head> del panel.
+ * Los avisos del navegador, en español. Los formularios del panel ya no usan el globo del navegador: sus errores salen
+ * junto a cada campo (form-errors.js). El globo queda para lo que un componente le pide revisar al navegador en el
+ * momento, como la hora del selector de fechas ("Pon 23 o menos."). Ahí el navegador lo diría en su propio idioma, y
+ * en una computadora en inglés salía "Please fill out this field": aquí el panel pone su mensaje en cada caso. Vale
+ * para todas las pantallas y ventanas, también las de entrar. Se carga en el <head> del panel.
  */
 (() => {
     const isField = (element) => element instanceof HTMLInputElement
