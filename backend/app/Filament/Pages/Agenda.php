@@ -49,6 +49,7 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Size;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -604,6 +605,8 @@ class Agenda extends Page
             ->modalSubmitAction(false)
             // Se cierra con la X o tocando fuera: un botón "Cerrar" más empujaba los del día a otra línea en el celular.
             ->modalCancelAction(false)
+            // No es un formulario: su pie es la fila de pasos del día, con el principal primero y "Más" al final.
+            ->modalFooterActionsAlignment(Alignment::Start)
             ->extraModalFooterActions(fn () => AppointmentActions::panel());
     }
 

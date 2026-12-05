@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\Auth;
 
+use App\Filament\Concerns\KeepsSaveInView;
 use App\Filament\Forms\WebPhotoUpload;
 use App\Filament\Forms\WeeklySchedule;
 use App\Filament\Support\CopyLink;
@@ -33,6 +34,8 @@ use SensitiveParameter;
  */
 class EditProfile extends BaseEditProfile
 {
+    use KeepsSaveInView;
+
     /** Lo que cada doctor cambia de su propia ficha. Lo demás (especialidad, colegiatura, horario) es del administrador. */
     private const OWN = ['photo_path', 'bio', 'education'];
 

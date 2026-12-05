@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Patients\Pages;
 
+use App\Filament\Concerns\KeepsSaveInView;
 use App\Filament\Resources\Appointments\AppointmentResource;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Models\Patient;
@@ -13,6 +14,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CreatePatient extends CreateRecord
 {
+    use KeepsSaveInView;
+
     protected static string $resource = PatientResource::class;
 
     protected static ?string $title = 'Nuevo paciente';
@@ -21,7 +24,7 @@ class CreatePatient extends CreateRecord
 
     protected static bool $canCreateAnother = false;
 
-    /** Si al crearlo se pasa a agendarle la cita ("Crear y agendar cita"). Solo dura esa petición. */
+    /** Si al guardarlo se pasa a agendarle la cita ("Guardar y agendar cita"). Solo dura esa petición. */
     private bool $bookAfterCreating = false;
 
     /** El celular agrupa a la familia: si ya existe, el paciente se suma a esa cuenta. */
@@ -31,9 +34,10 @@ class CreatePatient extends CreateRecord
     }
 
     /**
-     * Casi siempre se registra a alguien que está en el mostrador o al teléfono esperando su horario: "Crear y agendar
-     * cita" va primero, en azul, y deja abierta la cita nueva con el paciente puesto. "Volver", como en el resto del
-     * panel. Sin permiso para agendar, "Crear" es el principal.
+     * Casi siempre se registra a alguien que está en el mostrador o al teléfono esperando su horario: "Guardar y
+     * agendar cita" es el principal, en azul y en la esquina, y deja abierta la cita nueva con el paciente puesto.
+     * "Volver", como en el resto del panel. Sin permiso para agendar, "Guardar" es el principal. Se dice "Guardar",
+     * como en todas las ventanas de alta: aquí decía "Crear".
      */
     protected function getFormActions(): array
     {
@@ -41,12 +45,12 @@ class CreatePatient extends CreateRecord
 
         return [
             Action::make('createAndBook')
-                ->label('Crear y agendar cita')
+                ->label('Guardar y agendar cita')
                 ->icon(Heroicon::OutlinedCalendarDays)
                 ->visible($canBook)
                 ->action(fn () => $this->createAndBook()),
             $this->getCreateFormAction()
-                ->label('Crear')
+                ->label('Guardar')
                 ->color($canBook ? 'gray' : 'primary'),
             $this->getCancelFormAction()
                 ->label('Volver'),

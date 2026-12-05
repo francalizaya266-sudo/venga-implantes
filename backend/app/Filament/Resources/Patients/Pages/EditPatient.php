@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Patients\Pages;
 
+use App\Filament\Concerns\KeepsSaveInView;
 use App\Filament\Resources\Patients\PatientResource;
 use App\Filament\Resources\Patients\Schemas\PatientForm;
 use App\Models\Patient;
@@ -17,6 +18,8 @@ use Filament\Support\Icons\Heroicon;
 
 class EditPatient extends EditRecord
 {
+    use KeepsSaveInView;
+
     protected static string $resource = PatientResource::class;
 
     protected function getHeaderActions(): array

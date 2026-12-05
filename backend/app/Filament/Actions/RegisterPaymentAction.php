@@ -32,7 +32,6 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
-use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Size;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Carbon;
@@ -62,7 +61,6 @@ final class RegisterPaymentAction
             ->modalHeading(fn (Action $action) => ($found = $resolve($action)) ? 'Cobrar a '.$found->full_name : 'Cobrar')
             // "Cobrar" grande a la derecha, como "Agendar" y "Pasar a sala".
             ->modalSubmitAction(fn (Action $action) => $action->label('Cobrar')->color('primary')->size(Size::Large))
-            ->modalFooterActionsAlignment(Alignment::End)
             ->modalWidth('lg')
             ->fillForm(function (Action $action) use ($resolve, $amount) {
                 $found = $resolve($action);

@@ -133,6 +133,10 @@
      */
     body:has(.fi-sc-actions.fi-sticky) .mobile-bar { display: none; }
     .fi-sc-actions.fi-sticky .fi-ac { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
+    /* En el celular la barra fija es de una sola fila: el botón principal y el que le sigue. En Nuevo paciente el
+       tercero ("Volver") bajaba a otra fila y la barra tapaba el doble; sigue al final del formulario, donde los
+       botones no van fijos. */
+    @media (max-width: 39.99rem) { .fi-sc-actions.fi-sticky .fi-ac > :nth-child(n+3) { display: none; } }
     /* Con el celular de costado, los botones de las puntas no quedan bajo la muesca. */
     .mobile-bar { padding-inline: max(.4rem, env(safe-area-inset-left)) max(.4rem, env(safe-area-inset-right)); }
 }
@@ -2152,6 +2156,9 @@ a.dash-name:hover { color: var(--primary-600); }
 .dark .quiet-toggle .fi-fo-field-label-content { color: var(--gray-400); }
 /* "Cancelar" a la izquierda y "Agendar cita", el más grande, en la esquina. */
 .appointment-window .fi-modal-footer-actions { flex-direction: row-reverse; justify-content: flex-start; }
+/* Todas las ventanas llevan el pie fijo, con el botón principal en la esquina. En las que solo preguntan (título y
+   botones, sin nada en medio) el pie fijo quedaba pegado al texto: se le devuelve el aire de arriba. */
+.fi-modal-has-sticky-footer > .fi-modal-window-ctn > .fi-modal-window:not(.fi-modal-window-has-content) > .fi-modal-header { padding-bottom: 1.25rem; }
 
 /* "Otra hora": la hora y los minutos también se tocan, como un teclado de seis por fila. Así las horas quedan en
    mañana, tarde y noche, y los minutos en dos medias horas. */

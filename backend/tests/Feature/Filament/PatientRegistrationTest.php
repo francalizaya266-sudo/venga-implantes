@@ -209,7 +209,7 @@ class PatientRegistrationTest extends TestCase
 
         Livewire::test(CreatePatient::class)
             ->assertActionVisible($createAndBook)
-            ->assertSee(['Crear y agendar cita', 'Volver'])
+            ->assertSee(['Guardar y agendar cita', 'Volver'])
             ->assertDontSee('Crear y crear otro')
             ->fillForm(['first_name' => 'Lucía', 'last_name' => 'Quispe', 'document_number' => '72849102'])
             ->callAction($createAndBook)
@@ -217,7 +217,7 @@ class PatientRegistrationTest extends TestCase
             ->assertNotified('Se registró a Lucía Quispe: ahora elige su horario')
             ->assertRedirect(AppointmentResource::newUrl(['patient' => Patient::query()->sole()->id]));
 
-        // "Crear" a secas abre su ficha, como antes.
+        // "Guardar" a secas abre su ficha, como antes.
         Livewire::test(CreatePatient::class)
             ->fillForm(['first_name' => 'Luis', 'last_name' => 'Paz'])
             ->call('create')

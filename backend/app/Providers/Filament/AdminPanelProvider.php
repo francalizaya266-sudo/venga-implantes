@@ -43,6 +43,7 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
 use Filament\Support\Facades\FilamentIcon;
 use Filament\Support\Icons\Heroicon;
@@ -116,10 +117,13 @@ class AdminPanelProvider extends PanelProvider
 
         CreateAction::configureUsing(fn (CreateAction $action) => $action
             ->modalHeading(fn (CreateAction $action): string => (string) $action->getLabel())
-            ->modalSubmitActionLabel('Guardar'));
+            ->modalSubmitActionLabel('Guardar')
+            ->createAnother(false));
 
         Action::configureUsing(fn (Action $action) => $action
-            ->unsavedChangesAlert(fn (Action $action): ?bool => $action->getModalSubmitAction() === null ? false : null));
+            ->unsavedChangesAlert(fn (Action $action): ?bool => $action->getModalSubmitAction() === null ? false : null)
+            ->modalFooterActionsAlignment(fn (Action $action): ?Alignment => $action->isConfirmationRequired() ? null : Alignment::End)
+            ->stickyModalFooter(fn (Action $action): ?bool => $action->isConfirmationRequired() ? null : true));
 
         DateTimePicker::configureUsing(fn (DateTimePicker $picker) => $picker instanceof DatePicker ? $picker : $picker
             ->native(false)

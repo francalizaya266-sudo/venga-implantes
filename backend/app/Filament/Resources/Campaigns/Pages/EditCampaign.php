@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Campaigns\Pages;
 
+use App\Filament\Concerns\KeepsSaveInView;
 use App\Filament\Resources\Campaigns\CampaignResource;
 use App\Filament\Resources\WhatsappMessages\WhatsappMessageResource;
 use App\Filament\Support\CopyLink;
@@ -18,6 +19,8 @@ use Filament\Support\Icons\Heroicon;
 /** @property Campaign $record */
 class EditCampaign extends EditRecord
 {
+    use KeepsSaveInView;
+
     protected static string $resource = CampaignResource::class;
 
     protected function getHeaderActions(): array

@@ -166,9 +166,6 @@ class DoctorWeekScheduleTest extends TestCase
     {
         $this->actingAs(User::factory()->admin()->create());
 
-        $this->assertTrue(CreateDoctor::$formActionsAreSticky);
-        $this->assertTrue(EditDoctor::$formActionsAreSticky);
-
         $page = Livewire::test(CreateDoctor::class)
             ->assertSee('Pásalo a la página web cuando su ficha esté completa: foto, horario y tratamientos.');
 
